@@ -2,6 +2,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.FFmpeg;
 using ErsatzTV.Infrastructure.Streaming.Graphics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,8 +20,22 @@ public class GraphicsCanvasContextTests
     [TestCase(1760, 40)]
     public async Task Should_keep_scheduled_stop_independent_of_chunk(int offsetSeconds, int durationSeconds)
     {
-        var loader = new GraphicsElementLoader(null!, null!, Substitute.For<ITemplateDataRepository>(),
-            NullLogger<GraphicsElementLoader>.Instance);
+        var loader = Substitute.For<IGraphicsElementLoader>();
+        loader.LoadAll(Arg.Any<GraphicsEngineContext>(), Arg.Any<List<PlayoutItemGraphicsElement>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var ctx = (GraphicsEngineContext)call[0];
+                return Task.FromResult(ctx with
+                {
+                    Elements = [Substitute.For<GraphicsElementContext>()],
+                    TemplateVariables = new Dictionary<string, object>
+                    {
+                        [MediaItemTemplateDataKey.Stop] = ctx.ContentFinishTime,
+                        [MediaItemTemplateDataKey.StreamSeek] = ctx.Seek
+                    }
+                });
+            });
+
         var factory = new GraphicsEngineContextFactory(loader);
         var start = new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
         DateTimeOffset finish = start.AddMinutes(30);
@@ -31,10 +46,14 @@ public class GraphicsCanvasContextTests
             FFmpegProfile = new FFmpegProfile { Resolution = resolution, ScalingBehavior = ScalingBehavior.Stretch }
         };
 
+        var elements = new List<PlayoutItemGraphicsElement>
+        {
+            new() { GraphicsElement = new() }
+        };
+
         var result = await factory.Create(
             channel, new Movie(), new MediaVersion(),
-            [new WatermarkOptions(new ChannelWatermark(), "watermark.png", LanguageExt.Option<int>.None)],
-            [], new FrameRate("24000/1001"), start, start, finish,
+            elements, new FrameRate("24000/1001"), start, start, finish,
             TimeSpan.FromSeconds(offsetSeconds), TimeSpan.FromSeconds(durationSeconds),
             TimeSpan.FromMinutes(30), CancellationToken.None);
 

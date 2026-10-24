@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Serilog;
 
 namespace ErsatzTV.Core;
@@ -37,7 +37,6 @@ public static class FileSystemLayout
     public static readonly string ThumbnailCacheFolder;
     public static readonly string LogoCacheFolder;
     public static readonly string FanArtCacheFolder;
-    public static readonly string WatermarkCacheFolder;
 
     public static readonly string StreamsCacheFolder;
 
@@ -168,7 +167,6 @@ public static class FileSystemLayout
         ThumbnailCacheFolder = Path.Combine(ArtworkCacheFolder, "thumbnails");
         LogoCacheFolder = Path.Combine(ArtworkCacheFolder, "logos");
         FanArtCacheFolder = Path.Combine(ArtworkCacheFolder, "fanart");
-        WatermarkCacheFolder = Path.Combine(ArtworkCacheFolder, "watermarks");
 
         StreamsCacheFolder = Path.Combine(AppDataFolder, "cache", "streams");
 

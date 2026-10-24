@@ -245,7 +245,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             maybeFillerKind = fk;
         }
 
-        engine.AddAll(request.Content, maybeFillerKind, request.CustomTitle, request.DisableWatermarks);
+        engine.AddAll(request.Content, maybeFillerKind, request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -274,8 +274,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             request.Content,
             request.Count,
             maybeFillerKind,
-            request.CustomTitle,
-            request.DisableWatermarks);
+            request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -309,8 +308,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             request.StopBeforeEnd,
             request.OfflineTail,
             maybeFillerKind,
-            request.CustomTitle,
-            request.DisableWatermarks);
+            request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -342,8 +340,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             request.StopBeforeEnd,
             request.OfflineTail,
             maybeFillerKind,
-            request.CustomTitle,
-            request.DisableWatermarks);
+            request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -376,8 +373,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             request.StopBeforeEnd,
             request.OfflineTail,
             maybeFillerKind,
-            request.CustomTitle,
-            request.DisableWatermarks);
+            request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -411,8 +407,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             request.StopBeforeEnd,
             request.OfflineTail,
             maybeFillerKind,
-            request.CustomTitle,
-            request.DisableWatermarks);
+            request.CustomTitle);
         return GetContextInternal(engine);
     }
 
@@ -507,36 +502,6 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
         }
 
         await engine.GraphicsOff(request.Graphics, cancellationToken);
-        return Ok();
-    }
-
-    [HttpPost("watermark_on", Name = "WatermarkOn")]
-    [Tags("Scripted Control")]
-    [EndpointSummary("Turn on watermarks")]
-    public async Task<IActionResult> WatermarkOn([FromRoute] Guid buildId, [FromBody] ControlWatermarkOn request)
-    {
-        ISchedulingEngine engine = scriptedPlayoutBuilderService.GetEngine(buildId);
-        if (engine == null)
-        {
-            return NotFound($"Active build engine not found for build {buildId}.");
-        }
-
-        await engine.WatermarkOn(request.Watermark);
-        return Ok();
-    }
-
-    [HttpPost("watermark_off", Name = "WatermarkOff")]
-    [Tags("Scripted Control")]
-    [EndpointSummary("Turn off watermarks")]
-    public async Task<IActionResult> WatermarkOff([FromRoute] Guid buildId, [FromBody] ControlWatermarkOff request)
-    {
-        ISchedulingEngine engine = scriptedPlayoutBuilderService.GetEngine(buildId);
-        if (engine == null)
-        {
-            return NotFound($"Active build engine not found for build {buildId}.");
-        }
-
-        await engine.WatermarkOff(request.Watermark);
         return Ok();
     }
 

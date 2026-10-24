@@ -25,8 +25,6 @@ public record GraphicsEngineContext(
 
 public abstract record GraphicsElementContext;
 
-public record WatermarkElementContext(WatermarkOptions Options) : GraphicsElementContext;
-
 public record TextElementDataContext(TextGraphicsElement TextElement) : GraphicsElementContext, ITemplateDataContext
 {
     public int EpgEntries => TextElement.EpgEntries;

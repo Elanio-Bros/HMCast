@@ -1,4 +1,4 @@
-﻿using ErsatzTV.FFmpeg.Environment;
+using ErsatzTV.FFmpeg.Environment;
 using ErsatzTV.FFmpeg.Pipeline;
 
 namespace ErsatzTV.FFmpeg.Filter;
@@ -9,13 +9,11 @@ public class ComplexFilter : IPipelineStep
     private readonly Option<GraphicsEngineInput> _maybeGraphicsEngineInput;
     private readonly Option<SubtitleInputFile> _maybeSubtitleInputFile;
     private readonly Option<VideoInputFile> _maybeVideoInputFile;
-    private readonly Option<WatermarkInputFile> _maybeWatermarkInputFile;
     private readonly PipelineContext _pipelineContext;
 
     public ComplexFilter(
         Option<VideoInputFile> maybeVideoInputFile,
         Option<AudioInputFile> maybeAudioInputFile,
-        Option<WatermarkInputFile> maybeWatermarkInputFile,
         Option<SubtitleInputFile> maybeSubtitleInputFile,
         Option<GraphicsEngineInput> maybeGraphicsEngineInput,
         PipelineContext pipelineContext,
@@ -23,7 +21,6 @@ public class ComplexFilter : IPipelineStep
     {
         _maybeVideoInputFile = maybeVideoInputFile;
         _maybeAudioInputFile = maybeAudioInputFile;
-        _maybeWatermarkInputFile = maybeWatermarkInputFile;
         _maybeSubtitleInputFile = maybeSubtitleInputFile;
         _maybeGraphicsEngineInput = maybeGraphicsEngineInput;
         _pipelineContext = pipelineContext;
@@ -48,7 +45,6 @@ public class ComplexFilter : IPipelineStep
     {
         var audioLabel = "0:a";
         var videoLabel = "0:v";
-        string? watermarkLabel = null;
         string? subtitleLabel = null;
         string? graphicsEngineLabel = null;
 
@@ -56,8 +52,6 @@ public class ComplexFilter : IPipelineStep
 
         string audioFilterComplex = string.Empty;
         string videoFilterComplex = string.Empty;
-        string watermarkFilterComplex = string.Empty;
-        string watermarkOverlayFilterComplex = string.Empty;
         string subtitleFilterComplex = string.Empty;
         string subtitleOverlayFilterComplex = string.Empty;
         string graphicsEngineFilterComplex = string.Empty;
@@ -78,14 +72,6 @@ public class ComplexFilter : IPipelineStep
             if (!distinctPaths.Contains(path) ||
                 // use audio as a separate input with intel vaapi/qsv
                 _pipelineContext.IsIntelVaapiOrQsv)
-            {
-                distinctPaths.Add(path);
-            }
-        }
-
-        foreach ((string path, _) in _maybeWatermarkInputFile)
-        {
-            if (!distinctPaths.Contains(path))
             {
                 distinctPaths.Add(path);
             }
@@ -121,29 +107,6 @@ public class ComplexFilter : IPipelineStep
                         FilterChain.VideoFilterSteps.Select(f => f.Filter).Filter(s => !string.IsNullOrWhiteSpace(s)));
                     videoLabel = "[v]";
                     videoFilterComplex += videoLabel;
-                }
-            }
-        }
-
-        foreach (WatermarkInputFile watermarkInputFile in _maybeWatermarkInputFile)
-        {
-            int inputIndex = distinctPaths.IndexOf(watermarkInputFile.Path);
-            foreach ((int index, _, _) in watermarkInputFile.Streams)
-            {
-                watermarkLabel = $"{inputIndex}:{index}";
-                if (FilterChain.WatermarkFilterSteps.Any(f => !string.IsNullOrWhiteSpace(f.Filter)))
-                {
-                    watermarkFilterComplex += $"[{inputIndex}:{index}]";
-                    watermarkFilterComplex += string.Join(
-                        ",",
-                        FilterChain.WatermarkFilterSteps.Select(f => f.Filter)
-                            .Filter(s => !string.IsNullOrWhiteSpace(s)));
-                    watermarkLabel = "[wm]";
-                    watermarkFilterComplex += watermarkLabel;
-                }
-                else
-                {
-                    watermarkLabel = $"[{watermarkLabel}]";
                 }
             }
         }
@@ -204,18 +167,6 @@ public class ComplexFilter : IPipelineStep
             subtitleOverlayFilterComplex += videoLabel;
         }
 
-        // overlay watermark
-        if (!string.IsNullOrWhiteSpace(watermarkLabel) && FilterChain.WatermarkOverlayFilterSteps.Count != 0)
-        {
-            watermarkOverlayFilterComplex += $"{ProperLabel(videoLabel)}{ProperLabel(watermarkLabel)}";
-            watermarkOverlayFilterComplex += string.Join(
-                ",",
-                FilterChain.WatermarkOverlayFilterSteps.Select(f => f.Filter)
-                    .Filter(s => !string.IsNullOrWhiteSpace(s)));
-            videoLabel = "[vwm]";
-            watermarkOverlayFilterComplex += videoLabel;
-        }
-
         // overlay graphics engine
         if (!string.IsNullOrWhiteSpace(graphicsEngineLabel) && FilterChain.GraphicsEngineOverlayFilterSteps.Count != 0)
         {
@@ -265,10 +216,8 @@ public class ComplexFilter : IPipelineStep
                 audioFilterComplex,
                 videoFilterComplex,
                 subtitleFilterComplex,
-                watermarkFilterComplex,
                 graphicsEngineFilterComplex,
                 subtitleOverlayFilterComplex,
-                watermarkOverlayFilterComplex,
                 graphicsEngineOverlayFilterComplex,
                 pixelFormatFilterComplex
             }.Where(s => !string.IsNullOrWhiteSpace(s)));

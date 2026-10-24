@@ -23,7 +23,7 @@ public abstract class GraphicsElement : IGraphicsElement
         CancellationToken cancellationToken);
 
     protected static SKPointI CalculatePosition(
-        WatermarkLocation location,
+        ScreenLocation location,
         int frameWidth,
         int frameHeight,
         int imageWidth,
@@ -32,18 +32,18 @@ public abstract class GraphicsElement : IGraphicsElement
         int verticalMargin) =>
         location switch
         {
-            WatermarkLocation.BottomLeft => new SKPointI(horizontalMargin, frameHeight - imageHeight - verticalMargin),
-            WatermarkLocation.TopLeft => new SKPointI(horizontalMargin, verticalMargin),
-            WatermarkLocation.TopRight => new SKPointI(frameWidth - imageWidth - horizontalMargin, verticalMargin),
-            WatermarkLocation.TopMiddle => new SKPointI((frameWidth - imageWidth) / 2, verticalMargin),
-            WatermarkLocation.RightMiddle => new SKPointI(
+            ScreenLocation.BottomLeft => new SKPointI(horizontalMargin, frameHeight - imageHeight - verticalMargin),
+            ScreenLocation.TopLeft => new SKPointI(horizontalMargin, verticalMargin),
+            ScreenLocation.TopRight => new SKPointI(frameWidth - imageWidth - horizontalMargin, verticalMargin),
+            ScreenLocation.TopMiddle => new SKPointI((frameWidth - imageWidth) / 2, verticalMargin),
+            ScreenLocation.RightMiddle => new SKPointI(
                 frameWidth - imageWidth - horizontalMargin,
                 (frameHeight - imageHeight) / 2),
-            WatermarkLocation.BottomMiddle => new SKPointI(
+            ScreenLocation.BottomMiddle => new SKPointI(
                 (frameWidth - imageWidth) / 2,
                 frameHeight - imageHeight - verticalMargin),
-            WatermarkLocation.LeftMiddle => new SKPointI(horizontalMargin, (frameHeight - imageHeight) / 2),
-            WatermarkLocation.MiddleCenter => new SKPointI(
+            ScreenLocation.LeftMiddle => new SKPointI(horizontalMargin, (frameHeight - imageHeight) / 2),
+            ScreenLocation.MiddleCenter => new SKPointI(
                 (frameWidth - imageWidth) / 2 + horizontalMargin,
                 (frameHeight - imageHeight) / 2 + verticalMargin),
             _ => new SKPointI(
@@ -51,7 +51,7 @@ public abstract class GraphicsElement : IGraphicsElement
                 frameHeight - imageHeight - verticalMargin)
         };
 
-    protected static WatermarkMargins NormalMargins(
+    protected static ElementMargins NormalMargins(
         Resolution frameSize,
         double horizontalMarginPercent,
         double verticalMarginPercent)
@@ -59,10 +59,10 @@ public abstract class GraphicsElement : IGraphicsElement
         double horizontalMargin = Math.Round(horizontalMarginPercent / 100.0 * frameSize.Width);
         double verticalMargin = Math.Round(verticalMarginPercent / 100.0 * frameSize.Height);
 
-        return new WatermarkMargins((int)Math.Round(horizontalMargin), (int)Math.Round(verticalMargin));
+        return new ElementMargins((int)Math.Round(horizontalMargin), (int)Math.Round(verticalMargin));
     }
 
-    protected static WatermarkMargins SourceContentMargins(
+    protected static ElementMargins SourceContentMargins(
         Resolution squarePixelFrameSize,
         Resolution frameSize,
         double horizontalMarginPercent,
@@ -78,8 +78,8 @@ public abstract class GraphicsElement : IGraphicsElement
             verticalMarginPercent / 100.0 * squarePixelFrameSize.Height
             + verticalPadding / 2.0);
 
-        return new WatermarkMargins((int)Math.Round(horizontalMargin), (int)Math.Round(verticalMargin));
+        return new ElementMargins((int)Math.Round(horizontalMargin), (int)Math.Round(verticalMargin));
     }
 
-    protected sealed record WatermarkMargins(int HorizontalMargin, int VerticalMargin);
+    protected sealed record ElementMargins(int HorizontalMargin, int VerticalMargin);
 }

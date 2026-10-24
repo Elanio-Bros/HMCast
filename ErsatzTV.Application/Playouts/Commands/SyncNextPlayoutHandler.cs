@@ -218,14 +218,8 @@ public partial class SyncNextPlayoutHandler(
             playoutItems = newPlayoutItems;
         }
 
-        Option<ChannelWatermark> maybeGlobalWatermark = await dbContext.ConfigElements
-            .GetValue<int>(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken)
-            .BindT(watermarkId => dbContext.ChannelWatermarks
-                .SelectOneAsync(w => w.Id, w => w.Id == watermarkId, cancellationToken));
-
         Option<Channel> maybeChannelForArtwork = await dbContext.Channels
             .AsNoTracking()
-            .Include(c => c.Watermark)
             .Include(c => c.Artwork)
             .Include(c => c.FFmpegProfile)
             .ThenInclude(ff => ff.Resolution)
@@ -247,7 +241,6 @@ public partial class SyncNextPlayoutHandler(
             {
                 Option<Core.Next.PlayoutItem> maybeNextPlayoutItem = await playoutItemConverter.ToNext(
                     maybeChannelForArtwork,
-                    maybeGlobalWatermark,
                     playoutOffset,
                     playoutItem,
                     Option<List<Subtitle>>.None,

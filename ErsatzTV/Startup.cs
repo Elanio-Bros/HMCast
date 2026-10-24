@@ -970,7 +970,6 @@ public class Startup
         services.AddScoped<IGraphicsElementLoader, GraphicsElementLoader>();
         services.AddScoped<IGraphicsEngineContextFactory, GraphicsEngineContextFactory>();
         services.AddScoped<TemplateFunctions>();
-        services.AddScoped<IWatermarkSelector, WatermarkSelector>();
         services.AddScoped<IGraphicsElementSelector, GraphicsElementSelector>();
         services.AddScoped<IHlsInitSegmentCache, HlsInitSegmentCache>();
         services.AddScoped<IMpegTsScriptService, MpegTsScriptService>();

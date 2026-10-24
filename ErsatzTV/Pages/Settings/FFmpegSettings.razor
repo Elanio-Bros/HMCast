@@ -4,7 +4,6 @@
 @using ErsatzTV.Application.Filler
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Resolutions
-@using ErsatzTV.Application.Watermarks
 @using ErsatzTV.Core.Domain.Filler
 @using ErsatzTV.Core.FFmpeg
 @using ErsatzTV.FFmpeg.OutputFormat
@@ -79,18 +78,6 @@
                     <MudText>Save Troubleshooting Reports To Disk</MudText>
                 </div>
                 <MudCheckBox @bind-Value="_ffmpegSettings.SaveReports" Dense="true"/>
-            </MudStack>
-            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                <div class="d-flex">
-                    <MudText>Global Watermark</MudText>
-                </div>
-                <MudSelect @bind-Value="_ffmpegSettings.GlobalWatermarkId" Clearable="true">
-                    <MudSelectItem T="int?" Value="@((int?)null)">(none)</MudSelectItem>
-                    @foreach (WatermarkViewModel watermark in _watermarks)
-                    {
-                        <MudSelectItem T="int?" Value="@watermark.Id">@watermark.Name</MudSelectItem>
-                    }
-                </MudSelect>
             </MudStack>
             <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                 <div class="d-flex">
@@ -178,7 +165,6 @@
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private FFmpegSettingsViewModel _ffmpegSettings = new();
     private List<LanguageCodeViewModel> _availableCultures = [];
-    private List<WatermarkViewModel> _watermarks = [];
     private List<FillerPresetViewModel> _fillerPresets = [];
     private List<ResolutionViewModel> _customResolutions = [];
     private readonly List<MpegTsScript> _mpegTsScripts = [];
@@ -203,7 +189,6 @@
             _ffmpegSettings = await Mediator.Send(new GetFFmpegSettings(), token);
             _success = File.Exists(_ffmpegSettings.FFmpegPath) && File.Exists(_ffmpegSettings.FFprobePath);
             _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
-            _watermarks = await Mediator.Send(new GetAllWatermarks(), token);
             _fillerPresets = await Mediator.Send(new GetAllFillerPresets(), token)
                 .Map(list => list.Filter(fp => fp.FillerKind == FillerKind.Fallback).ToList());
 

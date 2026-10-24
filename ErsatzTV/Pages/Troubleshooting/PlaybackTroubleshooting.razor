@@ -8,7 +8,6 @@
 @using ErsatzTV.Application.Templates
 @using ErsatzTV.Application.Troubleshooting
 @using ErsatzTV.Application.Troubleshooting.Queries
-@using ErsatzTV.Application.Watermarks
 @using ErsatzTV.Core.Notifications
 @using MediatR.Courier
 @using Microsoft.AspNetCore.WebUtilities
@@ -147,17 +146,6 @@
                 }
                 <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                     <div class="d-flex">
-                        <MudText>Watermarks</MudText>
-                    </div>
-                    <MudSelect T="string" @bind-SelectedValues="_watermarkNames" Clearable="true" MultiSelection="true">
-                        @foreach (WatermarkViewModel watermark in _watermarks)
-                        {
-                            <MudSelectItem T="string" Value="@watermark.Name">@watermark.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
                         <MudText>Graphics Elements</MudText>
                     </div>
                     <MudSelect T="string" @bind-SelectedValues="_graphicsElementNames" Clearable="true"
@@ -249,7 +237,6 @@
     private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
     private readonly List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private readonly List<string> _streamSelectors = [];
-    private readonly List<WatermarkViewModel> _watermarks = [];
     private readonly List<SubtitleViewModel> _subtitleStreams = [];
     private readonly List<GraphicsElementViewModel> _graphicsElements = [];
     private readonly List<string> _musicVideoCreditsTemplates = [];
@@ -260,7 +247,6 @@
     private bool _channelMode;
     private StreamingEngine _streamingEngine = StreamingEngine.Next;
     private string _streamSelector;
-    private IReadOnlyCollection<string> _watermarkNames = new System.Collections.Generic.HashSet<string>();
     private IReadOnlyCollection<string> _graphicsElementNames = new System.Collections.Generic.HashSet<string>();
     private bool _startFromBeginning;
     private int? _subtitleId;
@@ -314,9 +300,6 @@
             _streamSelectors.Clear();
             _streamSelectors.AddRange(await Mediator.Send(new GetChannelStreamSelectors(), token));
             _streamSelector = null;
-
-            _watermarks.Clear();
-            _watermarks.AddRange(await Mediator.Send(new GetAllWatermarks(), token));
 
             await Mediator.Send(new RefreshGraphicsElements(), token);
             _graphicsElements.Clear();
@@ -387,14 +370,6 @@
                 new KeyValuePair<string, string>("mediaItem", (MediaItemId ?? 0).ToString()),
                 new KeyValuePair<string, string>("seekSeconds", _seekSeconds.ToString())
             ]);
-        }
-
-        foreach (string watermarkName in _watermarkNames)
-        {
-            foreach (WatermarkViewModel watermark in _watermarks.Where(wm => wm.Name == watermarkName))
-            {
-                queryString.Add(new KeyValuePair<string, string>("watermark", watermark.Id.ToString()));
-            }
         }
 
         foreach (string graphicsElementName in _graphicsElementNames)

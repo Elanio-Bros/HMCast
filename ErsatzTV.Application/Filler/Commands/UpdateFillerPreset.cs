@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 
@@ -12,7 +12,6 @@ public record UpdateFillerPreset(
     TimeSpan? Duration,
     int? Count,
     int? PadToNearestMinute,
-    bool AllowWatermarks,
     CollectionType CollectionType,
     int? CollectionId,
     int? MediaItemId,

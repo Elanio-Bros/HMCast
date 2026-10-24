@@ -57,9 +57,9 @@ namespace ErsatzTV.Locals.Shared {
             }
         }
         
-        internal static string ButtonWatermarks {
+        internal static string ButtonScreenLayouts {
             get {
-                return ResourceManager.GetString("ButtonWatermarks", resourceCulture);
+                return ResourceManager.GetString("ButtonScreenLayouts", resourceCulture);
             }
         }
         
@@ -302,12 +302,6 @@ namespace ErsatzTV.Locals.Shared {
         internal static string LabelSearchTargetFFmpegProfile {
             get {
                 return ResourceManager.GetString("LabelSearchTargetFFmpegProfile", resourceCulture);
-            }
-        }
-        
-        internal static string LabelSearchTargetChannelWatermark {
-            get {
-                return ResourceManager.GetString("LabelSearchTargetChannelWatermark", resourceCulture);
             }
         }
         

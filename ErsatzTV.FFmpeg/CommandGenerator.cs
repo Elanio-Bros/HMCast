@@ -1,4 +1,4 @@
-﻿using ErsatzTV.FFmpeg.Decoder;
+using ErsatzTV.FFmpeg.Decoder;
 using ErsatzTV.FFmpeg.Encoder;
 using ErsatzTV.FFmpeg.Environment;
 using ErsatzTV.FFmpeg.Filter;
@@ -15,7 +15,6 @@ public static class CommandGenerator
     public static IList<string> GenerateArguments(
         Option<VideoInputFile> maybeVideoInputFile,
         Option<AudioInputFile> maybeAudioInputFile,
-        Option<WatermarkInputFile> maybeWatermarkInputFile,
         Option<ConcatInputFile> maybeConcatInputFile,
         Option<GraphicsEngineInput> maybeGraphicsEngineInput,
         IList<IPipelineStep> pipelineSteps,
@@ -67,19 +66,6 @@ public static class CommandGenerator
                 }
 
                 arguments.AddRange(["-i", audioInputFile.Path]);
-            }
-        }
-
-        foreach (WatermarkInputFile watermarkInputFile in maybeWatermarkInputFile)
-        {
-            if (includedPaths.Add(watermarkInputFile.Path))
-            {
-                foreach (IInputOption step in watermarkInputFile.InputOptions)
-                {
-                    arguments.AddRange(step.InputOptions(watermarkInputFile));
-                }
-
-                arguments.AddRange(["-i", watermarkInputFile.Path]);
             }
         }
 

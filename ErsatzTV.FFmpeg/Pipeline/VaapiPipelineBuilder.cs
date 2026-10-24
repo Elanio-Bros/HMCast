@@ -27,7 +27,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
@@ -38,7 +37,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         hardwareAccelerationMode,
         videoInputFile,
         audioInputFile,
-        watermarkInputFile,
         subtitleInputFile,
         concatInputFile,
         graphicsEngineInput,
@@ -85,11 +83,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
             throw new NotSupportedException("AV1 output is only supported with HLS Segmenter (fmp4)");
         }
 
-        // use software decoding with an extensive pipeline
-        if (context is { HasSubtitleOverlay: true, HasWatermark: true })
-        {
-            decodeCapability = FFmpegCapability.Software;
-        }
+
 
         // use software decode with irregular dimensions and AMD Polaris
         if (videoStream.FrameSize.Width % 32 != 0 &&
@@ -153,7 +147,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
     protected override FilterChain SetVideoFilters(
         VideoInputFile videoInputFile,
         VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         PipelineContext context,
@@ -163,7 +156,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         string fontsFolder,
         ICollection<IPipelineStep> pipelineSteps)
     {
-        var watermarkOverlayFilterSteps = new List<IPipelineFilterStep>();
         var subtitleOverlayFilterSteps = new List<IPipelineFilterStep>();
         var graphicsEngineOverlayFilterSteps = new List<IPipelineFilterStep>();
 
@@ -181,7 +173,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         }
 
         // easier to use nv12 for overlay
-        if (context.HasSubtitleOverlay || context.HasWatermark || context.HasGraphicsEngine)
+        if (context.HasSubtitleOverlay || context.HasGraphicsEngine)
         {
             IPixelFormat pixelFormat = desiredState.PixelFormat.IfNone(
                 context.Is10BitOutput ? new PixelFormatYuv420P10Le() : new PixelFormatYuv420P());
@@ -207,8 +199,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         SetStillImageLoop(videoInputFile, videoStream, ffmpegState, desiredState, pipelineSteps);
 
         // need to upload for hardware overlay
-        bool forceSoftwareOverlay = context is { HasSubtitleOverlay: true, HasWatermark: true }
-                                    || ffmpegState.VaapiDriver == "radeonsi";
+        bool forceSoftwareOverlay = ffmpegState.VaapiDriver == "radeonsi";
 
         if (currentState.FrameDataLocation == FrameDataLocation.Software && context.HasSubtitleOverlay &&
             !forceSoftwareOverlay)
@@ -219,9 +210,8 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         }
         else if (currentState.FrameDataLocation == FrameDataLocation.Hardware &&
                  (!context.HasSubtitleOverlay || forceSoftwareOverlay) &&
-                 (context.HasWatermark || context.HasGraphicsEngine))
+                 context.HasGraphicsEngine)
         {
-            // download for watermark (or forced software subtitle)
             var hardwareDownload = new HardwareDownloadFilter(currentState);
             currentState = hardwareDownload.NextState(currentState);
             videoInputFile.FilterSteps.Add(hardwareDownload);
@@ -236,14 +226,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
             desiredState,
             fontsFolder,
             subtitleOverlayFilterSteps);
-
-        currentState = SetWatermark(
-            videoStream,
-            watermarkInputFile,
-            context,
-            desiredState,
-            currentState,
-            watermarkOverlayFilterSteps);
 
         SetGraphicsEngine(graphicsEngineInput, currentState, desiredState, graphicsEngineOverlayFilterSteps);
 
@@ -293,10 +275,8 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
 
         return new FilterChain(
             videoInputFile.FilterSteps,
-            watermarkInputFile.Map(wm => wm.FilterSteps).IfNone([]),
             subtitleInputFile.Map(st => st.FilterSteps).IfNone([]),
             graphicsEngineInput.Map(ge => ge.FilterSteps).IfNone([]),
-            watermarkOverlayFilterSteps,
             subtitleOverlayFilterSteps,
             graphicsEngineOverlayFilterSteps,
             pixelFormatFilterSteps);
@@ -399,72 +379,6 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
         return result;
     }
 
-    private FrameState SetWatermark(
-        VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
-        PipelineContext context,
-        FrameState desiredState,
-        FrameState currentState,
-        List<IPipelineFilterStep> watermarkOverlayFilterSteps)
-    {
-        if (context.HasWatermark)
-        {
-            WatermarkInputFile watermark = watermarkInputFile.Head();
-
-            foreach (VideoStream watermarkStream in watermark.VideoStreams)
-            {
-                if (!watermarkStream.StillImage)
-                {
-                    watermark.AddOption(new DoNotIgnoreLoopInputOption());
-                }
-                else if (watermark.DesiredState.MaybeFadePoints.Map(fp => fp.Count > 0).IfNone(false))
-                {
-                    // looping is required to fade a static image in and out
-                    watermark.AddOption(new InfiniteLoopInputOption(HardwareAccelerationMode.None));
-                }
-            }
-
-            if (watermark.DesiredState.Size == WatermarkSize.Scaled)
-            {
-                watermark.FilterSteps.Add(
-                    new WatermarkScaleFilter(watermark.DesiredState, currentState.PaddedSize));
-            }
-
-            if (watermark.DesiredState.Opacity != 100)
-            {
-                watermark.FilterSteps.Add(new WatermarkOpacityFilter(watermark.DesiredState));
-            }
-
-            watermark.FilterSteps.Add(new PixelFormatFilter(new PixelFormatYuva420P()));
-
-            foreach (List<WatermarkFadePoint> fadePoints in watermark.DesiredState.MaybeFadePoints)
-            {
-                watermark.FilterSteps.AddRange(fadePoints.Map(fp => new WatermarkFadeFilter(fp)));
-            }
-
-            foreach (IPixelFormat desiredPixelFormat in desiredState.PixelFormat)
-            {
-                IPixelFormat pf = desiredPixelFormat;
-                if (desiredPixelFormat is PixelFormatNv12 nv12)
-                {
-                    foreach (IPixelFormat availablePixelFormat in AvailablePixelFormats.ForPixelFormat(nv12.Name, null))
-                    {
-                        pf = availablePixelFormat;
-                    }
-                }
-
-                var watermarkFilter = new OverlayWatermarkFilter(
-                    watermark.DesiredState,
-                    desiredState.PaddedSize,
-                    videoStream.SquarePixelFrameSize(currentState.PaddedSize),
-                    pf,
-                    _logger);
-                watermarkOverlayFilterSteps.Add(watermarkFilter);
-            }
-        }
-
-        return currentState;
-    }
 
     private static FrameState SetSubtitle(
         VideoInputFile videoInputFile,
@@ -564,13 +478,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
                     subtitleOverlayFilterSteps.Add(subtitlesFilter);
                 }
 
-                if (context.HasWatermark && !forceSoftwareOverlay)
-                {
-                    // download for watermark
-                    var hardwareDownload = new HardwareDownloadFilter(currentState);
-                    currentState = hardwareDownload.NextState(currentState);
-                    subtitleOverlayFilterSteps.Add(hardwareDownload);
-                }
+
             }
         }
 
@@ -645,7 +553,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
             {
                 DecoderHardwareAccelerationMode: HardwareAccelerationMode.None,
                 EncoderHardwareAccelerationMode: HardwareAccelerationMode.None
-            } && context is { HasWatermark: false, HasSubtitleOverlay: false, ShouldDeinterlace: false } ||
+            } && context is { HasSubtitleOverlay: false, ShouldDeinterlace: false } ||
             ffmpegState.DecoderHardwareAccelerationMode != HardwareAccelerationMode.Vaapi)
         {
             scaleStep = new ScaleFilter(
@@ -660,11 +568,7 @@ public class VaapiPipelineBuilder : SoftwarePipelineBuilder
             scaleStep = new ScaleVaapiFilter(
                 currentState with
                 {
-                    PixelFormat = //context.HasWatermark ||
-                    //context.HasSubtitleOverlay ||
-                    // (desiredState.ScaledSize != desiredState.PaddedSize) ||
-                    // context.HasSubtitleText ||
-                    ffmpegState is
+                    PixelFormat = ffmpegState is
                     {
                         DecoderHardwareAccelerationMode: HardwareAccelerationMode.Nvenc,
                         EncoderHardwareAccelerationMode: HardwareAccelerationMode.None

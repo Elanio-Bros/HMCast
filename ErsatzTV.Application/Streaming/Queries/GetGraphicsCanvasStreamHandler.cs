@@ -17,7 +17,6 @@ namespace ErsatzTV.Application.Streaming;
 
 public class GetGraphicsCanvasStreamHandler(
     IDbContextFactory<TvContext> dbContextFactory,
-    IWatermarkSelector watermarkSelector,
     IGraphicsElementSelector graphicsElementSelector,
     IGraphicsEngineContextFactory graphicsEngineContextFactory,
     IGraphicsEngine graphicsEngine,
@@ -39,10 +38,10 @@ public class GetGraphicsCanvasStreamHandler(
         }
 
         Option<CanvasItem> maybeCanvasItem = request.ChannelNumber == FileSystemLayout.TranscodeTroubleshootingChannel
-            ? troubleshootingPlayoutItemStore.Current().Map(t => new CanvasItem(t.Channel, t.PlayoutItem, None))
+            ? troubleshootingPlayoutItemStore.Current().Map(t => new CanvasItem(t.Channel, t.PlayoutItem))
             : await LoadCanvasItem(dbContext, request, cancellationToken);
 
-        foreach ((Channel channel, PlayoutItem playoutItem, Option<ChannelWatermark> maybeGlobalWatermark) in maybeCanvasItem)
+        foreach ((Channel channel, PlayoutItem playoutItem) in maybeCanvasItem)
         {
             DateTimeOffset contentStart = playoutItem.StartOffset;
             DateTimeOffset now = contentStart + request.Offset;
@@ -62,13 +61,6 @@ public class GetGraphicsCanvasStreamHandler(
 
                 finish = now + request.Duration;
             }
-
-            List<WatermarkOptions> watermarks = watermarkSelector.SelectWatermarks(
-                maybeGlobalWatermark,
-                channel,
-                playoutItem,
-                now,
-                shouldLogMessages: false);
 
             List<PlayoutItemGraphicsElement> graphicsElements = graphicsElementSelector.SelectGraphicsElements(
                 channel,
@@ -93,7 +85,6 @@ public class GetGraphicsCanvasStreamHandler(
                 channel,
                 playoutItem.MediaItem,
                 headVersion,
-                watermarks,
                 graphicsElements,
                 request.FrameRate,
                 channelStartTime,
@@ -154,7 +145,7 @@ public class GetGraphicsCanvasStreamHandler(
         return None;
     }
 
-    private sealed record CanvasItem(Channel Channel, PlayoutItem PlayoutItem, Option<ChannelWatermark> GlobalWatermark);
+    private sealed record CanvasItem(Channel Channel, PlayoutItem PlayoutItem);
 
     private static async Task<Option<CanvasItem>> LoadCanvasItem(
         TvContext dbContext,
@@ -165,7 +156,6 @@ public class GetGraphicsCanvasStreamHandler(
             .AsNoTracking()
             .Include(c => c.FFmpegProfile)
             .ThenInclude(p => p.Resolution)
-            .Include(c => c.Watermark)
             .Include(c => c.Artwork)
             .Include(c => c.MirrorSourceChannel)
             .SelectOneAsync(c => c.Number, c => c.Number == request.ChannelNumber, cancellationToken);
@@ -195,12 +185,7 @@ public class GetGraphicsCanvasStreamHandler(
                 playoutItem.Start += playoutOffset;
                 playoutItem.Finish += playoutOffset;
 
-                Option<ChannelWatermark> maybeGlobalWatermark = await dbContext.ConfigElements
-                    .GetValue<int>(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken)
-                    .BindT(watermarkId => dbContext.ChannelWatermarks
-                        .SelectOneAsync(w => w.Id, w => w.Id == watermarkId, cancellationToken));
-
-                return new CanvasItem(channel, playoutItem, maybeGlobalWatermark);
+                return new CanvasItem(channel, playoutItem);
             }
         }
 

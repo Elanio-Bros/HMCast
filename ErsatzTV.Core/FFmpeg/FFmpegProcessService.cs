@@ -33,11 +33,11 @@ public class FFmpegProcessService
         MediaVersion videoVersion,
         string videoPath,
         bool boxBlur,
-        Option<string> watermarkPath,
-        WatermarkLocation watermarkLocation,
+        Option<string> coverArtPath,
+        ScreenLocation coverArtLocation,
         int horizontalMarginPercent,
         int verticalMarginPercent,
-        int watermarkWidthPercent,
+        int coverArtWidthPercent,
         CancellationToken cancellationToken)
     {
         try
@@ -46,24 +46,16 @@ public class FFmpegProcessService
 
             MediaStream videoStream = await _ffmpegStreamSelector.SelectVideoStream(videoVersion);
 
-            Option<WatermarkOptions> watermarkOptions = Option<WatermarkOptions>.None;
+            Option<CoverArtOptions> coverArtOptions = Option<CoverArtOptions>.None;
             if (videoVersion is FallbackMediaVersion or CoverArtMediaVersion)
             {
-                var songWatermark = new ChannelWatermark
-                {
-                    Mode = ChannelWatermarkMode.Permanent,
-                    HorizontalMarginPercent = horizontalMarginPercent,
-                    VerticalMarginPercent = verticalMarginPercent,
-                    Location = watermarkLocation,
-                    Size = WatermarkSize.Scaled,
-                    WidthPercent = watermarkWidthPercent,
-                    Opacity = 100
-                };
-
-                watermarkOptions = new WatermarkOptions(
-                    songWatermark,
-                    await watermarkPath.IfNoneAsync(videoVersion.MediaFiles.Head().Path),
-                    0);
+                string path = await coverArtPath.IfNoneAsync(videoVersion.MediaFiles.Head().Path);
+                coverArtOptions = new CoverArtOptions(
+                    path,
+                    coverArtLocation,
+                    horizontalMarginPercent,
+                    verticalMarginPercent,
+                    coverArtWidthPercent);
             }
 
             FFmpegPlaybackSettings playbackSettings =
@@ -91,7 +83,7 @@ public class FFmpegProcessService
                 .WithQuiet()
                 .WithFormatFlags(playbackSettings.FormatFlags)
                 .WithSongInput(videoPath, videoStream.PixelFormat, boxBlur)
-                .WithWatermark(watermarkOptions, None, channel.FFmpegProfile.Resolution)
+                .WithCoverArt(coverArtOptions, channel.FFmpegProfile.Resolution)
                 .WithSubtitleFile(subtitleFile);
 
             foreach (IDisplaySize scaledSize in scalePlaybackSettings.ScaledSize)

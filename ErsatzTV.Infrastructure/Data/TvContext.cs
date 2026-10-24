@@ -30,7 +30,6 @@ public class TvContext : DbContext
 
     public DbSet<ConfigElement> ConfigElements { get; set; }
     public DbSet<Channel> Channels { get; set; }
-    public DbSet<ChannelWatermark> ChannelWatermarks { get; set; }
     public DbSet<ChannelFallbackSlate> ChannelFallbackSlates { get; set; }
     public DbSet<MediaSource> MediaSources { get; set; }
     public DbSet<LocalMediaSource> LocalMediaSources { get; set; }
@@ -153,7 +152,6 @@ public class TvContext : DbContext
         {
             modelBuilder.Entity<ArtistMetadata>().Property(b => b.Title).UseCollation(collation);
             modelBuilder.Entity<Channel>().Property(c => c.Name).UseCollation(collation);
-            modelBuilder.Entity<ChannelWatermark>().Property(c => c.Name).UseCollation(collation);
             modelBuilder.Entity<Collection>().Property(c => c.Name).UseCollation(collation);
             modelBuilder.Entity<FillerPreset>().Property(fp => fp.Name).UseCollation(collation);
             modelBuilder.Entity<MetadataGuid>().Property(mg => mg.Guid).UseCollation(collation);

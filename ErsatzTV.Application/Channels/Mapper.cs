@@ -27,7 +27,6 @@ internal static class Mapper
             channel.StreamingEngine,
             channel.NextEngineTextSubtitleMode,
             channel.StreamingMode,
-            channel.WatermarkId,
             channel.FallbackFillerId,
             playoutCount,
             channel.PreferredSubtitleLanguageCode,

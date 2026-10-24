@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Search;
@@ -26,11 +26,6 @@ public class QuerySearchTargetsHandler(IDbContextFactory<TvContext> dbContextFac
             .Map(list => list.Map(f => new SearchTargetViewModel(f.Id, f.Name, SearchTargetKind.FFmpegProfile)));
         result.AddRange(ffmpegProfiles);
 
-        IEnumerable<SearchTargetViewModel> channelWatermarks = await dbContext.ChannelWatermarks
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(w => new SearchTargetViewModel(w.Id, w.Name, SearchTargetKind.ChannelWatermark)));
-        result.AddRange(channelWatermarks);
 
         IEnumerable<SearchTargetViewModel> collections = await dbContext.Collections
             .AsNoTracking()

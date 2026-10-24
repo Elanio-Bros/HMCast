@@ -5,7 +5,6 @@
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.ProgramSchedules
 @using ErsatzTV.Application.Search
-@using ErsatzTV.Application.Watermarks
 @using ErsatzTV.Core.Domain.Filler
 @using ErsatzTV.Core.Scheduling
 @implements IDisposable
@@ -806,21 +805,6 @@
     <MudDivider Class="mb-6"/>
     <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
         <div class="d-flex">
-            <MudText>Watermarks</MudText>
-        </div>
-        <MudSelect T="WatermarkViewModel"
-                   @bind-SelectedValues="_selectedItem.Watermarks"
-                   ToStringFunc="@(wm => wm?.Name)"
-                   Clearable="true"
-                   MultiSelection="true">
-            @foreach (WatermarkViewModel watermark in _watermarks)
-            {
-                <MudSelectItem Value="@watermark">@watermark.Name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudStack>
-    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-        <div class="d-flex">
             <MudText>Graphics Elements</MudText>
         </div>
         <MudSelect T="GraphicsElementViewModel"
@@ -892,7 +876,6 @@
 
     private ProgramScheduleItemsEditViewModel _schedule = new();
     private List<FillerPresetViewModel> _fillerPresets = [];
-    private List<WatermarkViewModel> _watermarks = [];
     private List<GraphicsElementViewModel> _graphicsElements = [];
     private List<LanguageCodeViewModel> _availableCultures = [];
     private readonly List<PlaylistViewModel> _playlists = [];
@@ -919,8 +902,6 @@
         {
             // TODO: fix performance
             _fillerPresets = await Mediator.Send(new GetAllFillerPresets(), token)
-                .Map(list => list.OrderBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
-            _watermarks = await Mediator.Send(new GetAllWatermarks(), token)
                 .Map(list => list.OrderBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
             _graphicsElements = await Mediator.Send(new GetAllGraphicsElements(), token)
                 .Map(list => list.OrderBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
@@ -1060,7 +1041,6 @@
             PreferredAudioTitle = item.PreferredAudioTitle,
             PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
             SubtitleMode = item.SubtitleMode,
-            Watermarks = item.Watermarks,
             GraphicsElements = item.GraphicsElements,
             DurationMode = item.DurationMode,
             TargetDuration = item.TargetDuration,
@@ -1093,7 +1073,6 @@
             PlayoutMode = PlayoutMode.One,
             PlaybackOrder = PlaybackOrder.Shuffle,
             CollectionType = CollectionType.Collection,
-            Watermarks = [],
             GraphicsElements = []
         };
 
@@ -1137,7 +1116,6 @@
             PostRollFiller = item.PostRollFiller,
             TailFiller = item.TailFiller,
             FallbackFiller = item.FallbackFiller,
-            Watermarks = item.Watermarks.ToList(),
             GraphicsElements = item.GraphicsElements.ToList(),
             PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
             PreferredAudioTitle = item.PreferredAudioTitle,
@@ -1222,7 +1200,6 @@
             item.PostRollFiller?.Id,
             item.TailFiller?.Id,
             item.FallbackFiller?.Id,
-            item.Watermarks.Map(wm => wm.Id).ToList(),
             item.GraphicsElements.Map(wm => wm.Id).ToList(),
             item.PreferredAudioLanguageCode,
             item.PreferredAudioTitle,

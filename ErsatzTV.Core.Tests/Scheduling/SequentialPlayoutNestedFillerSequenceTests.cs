@@ -68,7 +68,7 @@ public class SequentialPlayoutNestedFillerSequenceTests
             ISequentialScheduleValidator validator = Substitute.For<ISequentialScheduleValidator>();
             validator.ValidateSchedule(Arg.Any<string>(), false).Returns(true);
             var builder = new SequentialPlayoutBuilder(
-                fileSystem, config, media, Substitute.For<IChannelRepository>(),
+                fileSystem, config, media,
                 Substitute.For<IGraphicsElementRepository>(), validator,
                 NullLogger<SequentialPlayoutBuilder>.Instance);
             var channel = new Channel(Guid.NewGuid()) { Id = 1, Number = "1", Name = "Nested filler test" };

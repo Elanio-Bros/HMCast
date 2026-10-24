@@ -159,9 +159,6 @@ public class DynamicPlayoutItemService(
                 FillerKind = FillerKind.Fallback,
                 InPoint = TimeSpan.Zero,
                 OutPoint = duration,
-                DisableWatermarks = !fallbackPreset.AllowWatermarks,
-                Watermarks = [],
-                PlayoutItemWatermarks = [],
                 GraphicsElements = [],
                 PlayoutItemGraphicsElements = []
             };

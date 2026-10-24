@@ -36,14 +36,6 @@ public class GraphicsEngine(
         {
             switch (element)
             {
-                case WatermarkElementContext watermarkElementContext:
-                    var watermark = new WatermarkElement(watermarkElementContext.Options, logger);
-                    if (watermark.IsValid)
-                    {
-                        elements.Add(watermark);
-                    }
-
-                    break;
 
                 case ImageElementDataContext imageElementContext:
                     elements.Add(new ImageElement(imageElementContext.ImageElement, logger));

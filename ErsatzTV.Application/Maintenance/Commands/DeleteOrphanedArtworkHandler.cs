@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.IO.Abstractions;
 using ErsatzTV.Core;
@@ -78,17 +78,6 @@ public class DeleteOrphanedArtworkHandler(
 
         System.Collections.Generic.HashSet<string> validFiles = [];
         System.Collections.Generic.HashSet<string> cacheFiles = [];
-
-        List<string> watermarks = await dbContext.ChannelWatermarks
-            .TagWithCallSite()
-            .AsNoTracking()
-            .Select(c => c.Image)
-            .ToListAsync(cancellationToken);
-
-        foreach (string watermark in watermarks.Where(w => !string.IsNullOrWhiteSpace(w)))
-        {
-            validFiles.Add(watermark);
-        }
 
         var lastId = 0;
         while (true)

@@ -79,8 +79,6 @@ public class ProgramScheduleItem
     public FillerPreset TailFiller { get; set; }
     public int? FallbackFillerId { get; set; }
     public FillerPreset FallbackFiller { get; set; }
-    public List<ChannelWatermark> Watermarks { get; set; }
-    public List<ProgramScheduleItemWatermark> ProgramScheduleItemWatermarks { get; set; }
     public List<GraphicsElement> GraphicsElements { get; set; }
     public List<ProgramScheduleItemGraphicsElement> ProgramScheduleItemGraphicsElements { get; set; }
     public string PreferredAudioLanguageCode { get; set; }

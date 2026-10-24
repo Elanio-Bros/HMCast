@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Application.Filler;
+using ErsatzTV.Application.Filler;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core;
@@ -107,8 +107,6 @@ public class FillerPresetEditViewModel
         set => _padToNearestMinute = value;
     }
 
-    public bool AllowWatermarks { get; set; }
-
     public CollectionType CollectionType
     {
         get => _collectionType;
@@ -149,7 +147,6 @@ public class FillerPresetEditViewModel
             Duration,
             Count,
             PadToNearestMinute,
-            AllowWatermarks,
             CollectionType,
             Collection?.Id,
             MediaItem?.MediaItemId,
@@ -167,7 +164,6 @@ public class FillerPresetEditViewModel
             Duration,
             Count,
             PadToNearestMinute,
-            AllowWatermarks,
             CollectionType,
             Collection?.Id,
             MediaItem?.MediaItemId,

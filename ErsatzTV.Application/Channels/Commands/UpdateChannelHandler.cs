@@ -46,7 +46,7 @@ public class UpdateChannelHandler(
         }
 
         bool hasEpgChange = c.PlayoutSource != update.PlayoutSource || c.ShowInEpg != update.ShowInEpg;
-        bool hasPlayoutChange = hasEpgChange || c.WatermarkId != update.WatermarkId ||
+        bool hasPlayoutChange = hasEpgChange ||
                                 c.FFmpegProfileId != update.FFmpegProfileId ||
                                 c.PreferredAudioLanguageCode != update.PreferredAudioLanguageCode ||
                                 c.PreferredAudioTitle != update.PreferredAudioTitle ||
@@ -171,7 +171,6 @@ public class UpdateChannelHandler(
         c.StreamingEngine = update.StreamingEngine;
         c.NextEngineTextSubtitleMode = update.NextEngineTextSubtitleMode;
         c.StreamingMode = update.StreamingMode;
-        c.WatermarkId = update.WatermarkId;
         c.FallbackFillerId = update.FallbackFillerId;
 
         if (c.StreamingEngine is StreamingEngine.Next &&
@@ -225,7 +224,6 @@ public class UpdateChannelHandler(
         CancellationToken cancellationToken) =>
         dbContext.Channels
             .Include(c => c.Artwork)
-            .Include(c => c.Watermark)
             .Include(c => c.FallbackSlate)
             .Include(c => c.Playouts)
             .SelectOneAsync(c => c.Id, c => c.Id == updateChannel.ChannelId, cancellationToken)

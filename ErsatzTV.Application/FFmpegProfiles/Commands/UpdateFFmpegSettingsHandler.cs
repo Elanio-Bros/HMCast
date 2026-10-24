@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Threading.Channels;
@@ -117,18 +117,6 @@ public class UpdateFFmpegSettingsHandler(
             ConfigElementKey.FFmpegProbeForInterlacedFrames,
             request.Settings.ProbeForInterlacedFrames,
             cancellationToken);
-
-        if (request.Settings.GlobalWatermarkId is not null)
-        {
-            await configElementRepository.Upsert(
-                ConfigElementKey.FFmpegGlobalWatermarkId,
-                request.Settings.GlobalWatermarkId.Value,
-                cancellationToken);
-        }
-        else
-        {
-            await configElementRepository.Delete(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken);
-        }
 
         if (request.Settings.GlobalFallbackFillerId is not null)
         {

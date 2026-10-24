@@ -66,7 +66,7 @@ namespace ErsatzTV.Core.Next
 
         /// <summary>
         /// Ordered media-backed graphics layers. The first entry is lowest and the last entry is
-        /// highest; a compatibility `watermark` is always below this array.
+        /// highest.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         [JsonPropertyName("graphics")]
@@ -97,13 +97,6 @@ namespace ErsatzTV.Core.Next
         /// </summary>
         [JsonPropertyName("tracks")]
         public PlayoutItemTracks? Tracks { get; set; }
-
-        /// <summary>
-        /// Compatibility graphics layer composited below every entry in `graphics`. Omit for no
-        /// legacy watermark.
-        /// </summary>
-        [JsonPropertyName("watermark")]
-        public GraphicsLayer? Watermark { get; set; }
     }
 
     /// <summary>

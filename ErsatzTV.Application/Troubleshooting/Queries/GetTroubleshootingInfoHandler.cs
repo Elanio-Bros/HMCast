@@ -73,10 +73,6 @@ public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingI
             .Include(p => p.Resolution)
             .ToListAsync(cancellationToken);
 
-        List<ChannelWatermark> channelWatermarks = await dbContext.ChannelWatermarks
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
         bool aviSynthDemuxer = false;
         bool aviSynthInstalled = false;
 
@@ -215,7 +211,6 @@ public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingI
             ffmpegSettings,
             ffmpegProfiles,
             channels,
-            channelWatermarks,
             aviSynthDemuxer,
             aviSynthInstalled,
             nvidiaCapabilities,

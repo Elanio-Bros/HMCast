@@ -15,7 +15,6 @@ public record TroubleshootingInfo(
     FFmpegSettingsViewModel FFmpegSettings,
     List<FFmpegProfile> FFmpegProfiles,
     List<Channel> Channels,
-    List<ChannelWatermark> Watermarks,
     bool AviSynthDemuxer,
     bool AviSynthInstalled,
     string NvidiaCapabilities,

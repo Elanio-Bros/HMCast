@@ -53,7 +53,7 @@ public static class YamlPlayoutContextTests
             context.Reset(new PlayoutAnchor
             {
                 NextStart = DateTime.UtcNow,
-                Context = "{\"InstructionIndex\":4,\"ChannelWatermarkIds\":[]}"
+                Context = "{\"InstructionIndex\":4}"
             }, DateTimeOffset.UtcNow);
             context.InstructionIndex.ShouldBe(4);
             context.GetPostRollSequence().IsNone.ShouldBeTrue();
@@ -122,7 +122,7 @@ public static class YamlPlayoutContextTests
             context.Reset(new PlayoutAnchor
             {
                 NextStart = DateTime.UtcNow,
-                Context = "{\"InstructionIndex\":4,\"ChannelWatermarkIds\":[],\"PostRollSequence\":\"idents\"}"
+                Context = "{\"InstructionIndex\":4,\"PostRollSequence\":\"idents\"}"
             }, DateTimeOffset.UtcNow);
             context.InstructionIndex.ShouldBe(4);
             context.GetPostRollSequence().ShouldBe(Some("idents"));
@@ -324,7 +324,7 @@ public static class YamlPlayoutContextTests
                 2,
                 1,
                 false,
-                [],
+                null,
                 null,
                 SequenceOrders: new Dictionary<string, List<YamlPlayoutContext.SequenceOrder>>
                 {
@@ -352,7 +352,7 @@ public static class YamlPlayoutContextTests
                 2,
                 1,
                 false,
-                [],
+                null,
                 null,
                 SequenceOrders: new Dictionary<string, List<YamlPlayoutContext.SequenceOrder>>
                 {
@@ -378,7 +378,7 @@ public static class YamlPlayoutContextTests
             {
                 NextStart = DateTime.UtcNow,
                 Context = "{\"InstructionIndex\":2,\"GuideGroup\":1,\"GuideGroupLocked\":false," +
-                          "\"ChannelWatermarkIds\":[],\"ScheduleIndices\":{\"\":2}}"
+                          "\"ScheduleIndices\":{\"\":2}}"
             };
 
             context.Reset(anchor, DateTimeOffset.Now);

@@ -57,15 +57,13 @@ public interface ISchedulingEngine
     bool AddAll(
         string content,
         Option<FillerKind> fillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     bool AddCount(
         string content,
         int count,
         Option<FillerKind> fillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     bool AddDuration(
         string content,
@@ -76,8 +74,7 @@ public interface ISchedulingEngine
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     bool PadToNext(
         string content,
@@ -88,8 +85,7 @@ public interface ISchedulingEngine
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     bool PadUntil(
         string content,
@@ -101,8 +97,7 @@ public interface ISchedulingEngine
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     bool PadUntilExact(
         string content,
@@ -113,8 +108,7 @@ public interface ISchedulingEngine
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks);
+        string customTitle);
 
     Option<MediaItem> PeekNext(string content);
 
@@ -128,8 +122,6 @@ public interface ISchedulingEngine
         CancellationToken cancellationToken);
 
     Task GraphicsOff(List<string> graphicsElements, CancellationToken cancellationToken);
-    Task WatermarkOn(List<string> watermarks);
-    Task WatermarkOff(List<string> watermarks);
     void PreRollOn(string content);
     void PreRollOff();
 

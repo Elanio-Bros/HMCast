@@ -51,7 +51,6 @@ public class ArtworkController(
                     ArtworkKind.Thumbnail => new RedirectResult("/artwork/thumbnails/" + r.Path),
                     ArtworkKind.Logo => new RedirectResult("/iptv/logos/" + r.Path),
                     ArtworkKind.FanArt => new RedirectResult("/artwork/fanart/" + r.Path),
-                    ArtworkKind.Watermark => new RedirectResult("/artwork/watermarks/" + r.Path),
                     _ => new NotFoundResult()
                 };
             });
@@ -79,23 +78,6 @@ public class ArtworkController(
         Either<BaseError, CachedImagePathViewModel> cachedImagePath =
             await mediator.Send(
                 new GetCachedImagePath(fileName, ArtworkKind.Poster, string.Empty, 440),
-                cancellationToken);
-        return cachedImagePath.Match<IActionResult>(
-            Left: _ => new NotFoundResult(),
-            Right: r => new PhysicalFileResult(r.FileName, r.MimeType));
-    }
-
-    [HttpGet("/artwork/watermarks/{fileName:hex}")]
-    [ServiceFilter(typeof(ConditionalUiAuthorizeFilter))]
-    public async Task<IActionResult> GetWatermark(
-        string fileName,
-        [FromQuery]
-        string contentType,
-        CancellationToken cancellationToken)
-    {
-        Either<BaseError, CachedImagePathViewModel> cachedImagePath =
-            await mediator.Send(
-                new GetCachedImagePath(fileName, ArtworkKind.Watermark, contentType),
                 cancellationToken);
         return cachedImagePath.Match<IActionResult>(
             Left: _ => new NotFoundResult(),

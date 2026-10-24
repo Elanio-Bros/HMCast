@@ -78,7 +78,7 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
-    public void GenerateFilterSteps_Should_Generate_Overlay_For_LogoWatermark()
+    public void GenerateFilterSteps_Should_Generate_Overlay_For_Logo()
     {
         var layout = new ScreenLayout
         {
@@ -88,7 +88,7 @@ public class ScreenLayoutEngineTests
                 {
                     Id = 1,
                     Name = "Logo Top Right",
-                    ElementType = ScreenLayoutElementType.LogoWatermark,
+                    ElementType = ScreenLayoutElementType.Logo,
                     ContentPath = "/media/logos/channel_logo.png",
                     X = 0.9,
                     Y = 0.05,
@@ -164,7 +164,7 @@ public class ScreenLayoutEngineTests
         {
             Id = 3,
             Name = "Persistent Logo",
-            ElementType = ScreenLayoutElementType.LogoWatermark,
+            ElementType = ScreenLayoutElementType.Logo,
             ContentPath = "/media/logo.png",
             X = 100,
             Y = 100
@@ -213,7 +213,7 @@ public class ScreenLayoutEngineTests
         {
             Id = 4,
             Name = "Intro Graphic",
-            ElementType = ScreenLayoutElementType.LogoWatermark,
+            ElementType = ScreenLayoutElementType.Logo,
             ContentPath = "/media/intro.png",
             X = 200,
             Y = 200

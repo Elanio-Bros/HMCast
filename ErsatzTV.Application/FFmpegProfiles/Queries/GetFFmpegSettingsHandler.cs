@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.FFmpeg.OutputFormat;
 
@@ -37,8 +37,6 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
             await configElementRepository.GetValue<bool>(
                 ConfigElementKey.FFmpegProbeForInterlacedFrames,
                 cancellationToken);
-        Option<int> watermark =
-            await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken);
         Option<int> fallbackFiller =
             await configElementRepository.GetValue<int>(
                 ConfigElementKey.FFmpegGlobalFallbackFillerId,
@@ -75,10 +73,6 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
             DefaultMpegTsScript = await defaultMpegTsScript.IfNoneAsync("default"),
         };
 
-        foreach (int watermarkId in watermark)
-        {
-            result.GlobalWatermarkId = watermarkId;
-        }
 
         foreach (int fallbackFillerId in fallbackFiller)
         {

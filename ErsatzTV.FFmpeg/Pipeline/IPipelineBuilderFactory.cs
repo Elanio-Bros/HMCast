@@ -6,7 +6,6 @@ public interface IPipelineBuilderFactory
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,

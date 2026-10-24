@@ -24,8 +24,8 @@
     <data name="ButtonFFmpegProfiles" xml:space="preserve">
         <value>FFmpeg Profiles</value>
     </data>
-    <data name="ButtonWatermarks" xml:space="preserve">
-        <value>Watermarks</value>
+    <data name="ButtonScreenLayouts" xml:space="preserve">
+        <value>Screen Layouts</value>
     </data>
     <data name="ButtonMediaSources" xml:space="preserve">
         <value>Media Sources</value>
@@ -148,9 +148,6 @@
     </data>
     <data name="LabelSearchTargetFFmpegProfile" xml:space="preserve">
         <value>FFmpeg Profile</value>
-    </data>
-    <data name="LabelSearchTargetChannelWatermark" xml:space="preserve">
-        <value>Channel Watermark</value>
     </data>
     <data name="LabelSearchTargetCollection" xml:space="preserve">
         <value>Collection</value>

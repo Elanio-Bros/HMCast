@@ -131,7 +131,7 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
 
             switch (element.ElementType)
             {
-                case ScreenLayoutElementType.LogoWatermark:
+                case ScreenLayoutElementType.Logo:
                 case ScreenLayoutElementType.ImageOverlay:
                     if (!string.IsNullOrWhiteSpace(element.ContentPath))
                     {

@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +12,6 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
         return await dbContext.Channels
             .AsNoTracking()
             .Include(c => c.Artwork)
-            .Include(c => c.Watermark)
             .OrderBy(c => c.Id)
             .SingleOrDefaultAsync(c => c.Id == id)
             .Map(Optional);
@@ -26,7 +25,6 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Include(c => c.FFmpegProfile)
             .ThenInclude(p => p.Resolution)
             .Include(c => c.Artwork)
-            .Include(c => c.Watermark)
             .OrderBy(c => c.Number)
             .SingleOrDefaultAsync(c => c.Number == number)
             .Map(Optional);
@@ -43,17 +41,5 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Include(c => c.MirrorSourceChannel)
             .ThenInclude(mc => mc.Playouts)
             .ToListAsync(cancellationToken);
-    }
-
-    public async Task<Option<ChannelWatermark>> GetWatermarkByName(string name)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync();
-
-        List<ChannelWatermark> maybeWatermarks = await dbContext.ChannelWatermarks
-            .AsNoTracking()
-            .Where(cw => EF.Functions.Like(cw.Name, $"%{name}%"))
-            .ToListAsync();
-
-        return maybeWatermarks.HeadOrNone();
     }
 }

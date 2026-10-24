@@ -354,7 +354,6 @@ public class PlaylistHistoryTests
         new(
             repo,
             Substitute.For<IGraphicsElementRepository>(),
-            Substitute.For<IChannelRepository>(),
             NullLogger<SchedulingEngine>.Instance);
 
     private static List<PlayoutHistory> ScriptedHistoryFor(

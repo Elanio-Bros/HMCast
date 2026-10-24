@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Scheduling;
@@ -55,21 +55,9 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
                 PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
-                PlayoutItemWatermarks = [],
                 PlayoutItemGraphicsElements = [],
                 SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
             };
-
-            foreach (ProgramScheduleItemWatermark programScheduleItemWatermark in scheduleItem
-                         .ProgramScheduleItemWatermarks ?? [])
-            {
-                playoutItem.PlayoutItemWatermarks.Add(
-                    new PlayoutItemWatermark
-                    {
-                        PlayoutItem = playoutItem,
-                        WatermarkId = programScheduleItemWatermark.WatermarkId
-                    });
-            }
 
             foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
                          .ProgramScheduleItemGraphicsElements ?? [])

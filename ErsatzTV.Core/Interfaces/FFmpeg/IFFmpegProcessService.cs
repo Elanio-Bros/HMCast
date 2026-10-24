@@ -27,7 +27,6 @@ public interface IFFmpegProcessService
         DateTimeOffset finish,
         DateTimeOffset now,
         TimeSpan originalContentDuration,
-        List<WatermarkOptions> watermarks,
         List<PlayoutItemGraphicsElement> graphicsElements,
         string vaapiDisplay,
         VaapiDriver vaapiDriver,
@@ -101,11 +100,11 @@ public interface IFFmpegProcessService
         MediaVersion videoVersion,
         string videoPath,
         bool boxBlur,
-        Option<string> watermarkPath,
-        WatermarkLocation watermarkLocation,
+        Option<string> coverArtPath,
+        ScreenLocation coverArtLocation,
         int horizontalMarginPercent,
         int verticalMarginPercent,
-        int watermarkWidthPercent,
+        int coverArtWidthPercent,
         CancellationToken cancellationToken);
 
     Task<Command> SeekTextSubtitle(

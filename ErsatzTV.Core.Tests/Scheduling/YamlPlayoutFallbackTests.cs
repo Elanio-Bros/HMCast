@@ -103,7 +103,6 @@ public class YamlPlayoutFallbackTests
                 offlineTail: false,
                 FillerKind.None,
                 customTitle: null,
-                disableWatermarks: false,
                 enumerator,
                 Option<IMediaCollectionEnumerator>.Some(fallbackEnumerator),
                 _ => Task.CompletedTask,

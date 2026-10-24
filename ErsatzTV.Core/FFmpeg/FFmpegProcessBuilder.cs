@@ -43,30 +43,19 @@ internal class FFmpegProcessBuilder
         return this;
     }
 
-    public FFmpegProcessBuilder WithWatermark(
-        Option<WatermarkOptions> watermarkOptions,
-        Option<List<FadePoint>> maybeFadePoints,
+    public FFmpegProcessBuilder WithCoverArt(
+        Option<CoverArtOptions> coverArtOptions,
         IDisplaySize resolution)
     {
-        ChannelWatermarkMode maybeWatermarkMode = watermarkOptions.Map(wmo => wmo.Watermark.Mode)
-            .IfNone(ChannelWatermarkMode.None);
-
-        // skip watermark if intermittent and no fade points
-        if (maybeWatermarkMode != ChannelWatermarkMode.None &&
-            (maybeWatermarkMode != ChannelWatermarkMode.Intermittent ||
-             maybeFadePoints.Map(fp => fp.Count > 0).IfNone(false)))
+        foreach (CoverArtOptions options in coverArtOptions)
         {
-            foreach (WatermarkOptions options in watermarkOptions)
-            {
-                _arguments.Add("-i");
-                _arguments.Add(options.ImagePath);
+            _arguments.Add("-i");
+            _arguments.Add(options.ImagePath);
 
-                _complexFilterBuilder = _complexFilterBuilder.WithWatermark(
-                    options.Watermark,
-                    maybeFadePoints,
-                    resolution,
-                    options.ImageStreamIndex);
-            }
+            _complexFilterBuilder = _complexFilterBuilder.WithCoverArt(
+                options,
+                resolution,
+                Option<int>.None);
         }
 
         return this;

@@ -26,7 +26,7 @@ public class ChannelConfiguration : IEntityTypeConfiguration<Channel>
         builder.Property(c => c.Mode)
             .HasDefaultValue(ChannelMode.Television);
 
-        builder.HasMany(c => c.Playouts) // TODO: is this correct, or should we have one to one?
+        builder.HasMany(c => c.Playouts)
             .WithOne(p => p.Channel)
             .HasForeignKey(p => p.ChannelId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -34,12 +34,6 @@ public class ChannelConfiguration : IEntityTypeConfiguration<Channel>
         builder.HasMany(c => c.Artwork)
             .WithOne()
             .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasOne(i => i.Watermark)
-            .WithMany()
-            .HasForeignKey(i => i.WatermarkId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
 
         builder.HasOne(i => i.FallbackFiller)
             .WithMany()

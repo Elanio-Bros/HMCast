@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Application.MediaCollections;
+using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 
@@ -12,7 +12,6 @@ public record FillerPresetViewModel(
     TimeSpan? Duration,
     int? Count,
     int? PadToNearestMinute,
-    bool AllowWatermarks,
     CollectionType CollectionType,
     int? CollectionId,
     int? MediaItemId,

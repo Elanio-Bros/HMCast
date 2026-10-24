@@ -2,7 +2,6 @@ using ErsatzTV.Application.Filler;
 using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
-using ErsatzTV.Application.Watermarks;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
 
@@ -40,7 +39,6 @@ public record ProgramScheduleItemDurationViewModel : ProgramScheduleItemViewMode
         FillerPresetViewModel postRollFiller,
         FillerPresetViewModel tailFiller,
         FillerPresetViewModel fallbackFiller,
-        List<WatermarkViewModel> watermarks,
         List<GraphicsElementViewModel> graphicsElements,
         string preferredAudioLanguageCode,
         string preferredAudioTitle,
@@ -73,7 +71,6 @@ public record ProgramScheduleItemDurationViewModel : ProgramScheduleItemViewMode
         postRollFiller,
         tailFiller,
         fallbackFiller,
-        watermarks,
         graphicsElements,
         preferredAudioLanguageCode,
         preferredAudioTitle,

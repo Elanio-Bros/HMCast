@@ -34,7 +34,6 @@ public class SequentialPlayoutPostRollTests
                                       - count: 1
                                         content: ident
                                         filler_kind: postroll
-                                        disable_watermarks: true
                                 playout:
                                   - post_roll: true
                                     sequence: ident-break
@@ -72,7 +71,7 @@ public class SequentialPlayoutPostRollTests
             ISequentialScheduleValidator validator = Substitute.For<ISequentialScheduleValidator>();
             validator.ValidateSchedule(Arg.Any<string>(), false).Returns(true);
             var builder = new SequentialPlayoutBuilder(
-                fileSystem, config, media, Substitute.For<IChannelRepository>(),
+                fileSystem, config, media,
                 Substitute.For<IGraphicsElementRepository>(), validator,
                 NullLogger<SequentialPlayoutBuilder>.Instance);
             var channel = new Channel(Guid.NewGuid()) { Id = 1, Number = "1", Name = "Post-roll test" };
@@ -97,8 +96,6 @@ public class SequentialPlayoutPostRollTests
                 PlayoutBuildResult built = result.RightToSeq().Single();
                 built.AddedItems.Select(i => i.MediaItemId).ShouldBe([1, 2, 1, 2],
                     $"build {build} must insert one ident after each programme");
-                built.AddedItems.Where(i => i.MediaItemId == 2)
-                    .ShouldAllBe(i => i.DisableWatermarks);
                 if (build > 0)
                 {
                     built.ClearItems.ShouldBeFalse();

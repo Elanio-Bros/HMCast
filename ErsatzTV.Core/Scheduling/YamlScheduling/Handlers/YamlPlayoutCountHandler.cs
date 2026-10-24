@@ -59,30 +59,9 @@ public class YamlPlayoutCountHandler(EnumeratorCache enumeratorCache) : YamlPlay
                         OutPoint = itemDuration,
                         FillerKind = GetFillerKind(count, context),
                         CustomTitle = string.IsNullOrWhiteSpace(count.CustomTitle) ? null : count.CustomTitle,
-                        DisableWatermarks = count.DisableWatermarks,
-                        //PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
-                        //PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
-                        //PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
-                        //SubtitleMode = scheduleItem.SubtitleMode
                         GuideGroup = context.PeekNextGuideGroup(),
-                        //GuideStart = effectiveBlock.Start.UtcDateTime,
-                        //GuideFinish = blockFinish.UtcDateTime,
-                        //BlockKey = JsonConvert.SerializeObject(effectiveBlock.BlockKey),
-                        //CollectionKey = JsonConvert.SerializeObject(collectionKey, JsonSettings),
-                        //CollectionEtag = collectionEtags[collectionKey],
-                        PlayoutItemWatermarks = [],
                         PlayoutItemGraphicsElements = []
                     };
-
-                    foreach (int watermarkId in context.GetChannelWatermarkIds())
-                    {
-                        playoutItem.PlayoutItemWatermarks.Add(
-                            new PlayoutItemWatermark
-                            {
-                                PlayoutItem = playoutItem,
-                                WatermarkId = watermarkId
-                            });
-                    }
 
                     foreach ((int graphicsElementId, string variablesJson) in context.GetGraphicsElements())
                     {

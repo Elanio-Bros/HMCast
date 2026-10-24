@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
@@ -62,16 +62,16 @@ public class SongVideoGenerator : ISongVideoGenerator
             FileSystemLayout.ResourcesCacheFolder,
             backgrounds[random.Next(backgrounds.Length)]);
 
-        Option<string> watermarkPath = None;
+        Option<string> coverArtPath = None;
 
         var boxBlur = false;
 
         const int HORIZONTAL_MARGIN_PERCENT = 3;
         var verticalMarginPercent = 5;
-        const int WATERMARK_WIDTH_PERCENT = 25;
-        WatermarkLocation watermarkLocation = random.Next(2) == 0
-            ? WatermarkLocation.BottomLeft
-            : WatermarkLocation.BottomRight;
+        const int COVER_ART_WIDTH_PERCENT = 25;
+        ScreenLocation coverArtLocation = random.Next(2) == 0
+            ? ScreenLocation.BottomLeft
+            : ScreenLocation.BottomRight;
 
         if (channel.SongVideoMode is ChannelSongVideoMode.WithProgress)
         {
@@ -129,14 +129,14 @@ public class SongVideoGenerator : ISongVideoGenerator
             int leftMarginPercent = HORIZONTAL_MARGIN_PERCENT;
             int rightMarginPercent = HORIZONTAL_MARGIN_PERCENT;
 
-            switch (watermarkLocation)
+            switch (coverArtLocation)
             {
-                case WatermarkLocation.BottomLeft:
-                    leftMarginPercent += WATERMARK_WIDTH_PERCENT + HORIZONTAL_MARGIN_PERCENT;
+                case ScreenLocation.BottomLeft:
+                    leftMarginPercent += COVER_ART_WIDTH_PERCENT + HORIZONTAL_MARGIN_PERCENT;
                     break;
-                case WatermarkLocation.BottomRight:
+                case ScreenLocation.BottomRight:
                     leftMarginPercent = rightMarginPercent = HORIZONTAL_MARGIN_PERCENT;
-                    rightMarginPercent += WATERMARK_WIDTH_PERCENT + HORIZONTAL_MARGIN_PERCENT;
+                    rightMarginPercent += COVER_ART_WIDTH_PERCENT + HORIZONTAL_MARGIN_PERCENT;
                     break;
             }
 
@@ -171,7 +171,7 @@ public class SongVideoGenerator : ISongVideoGenerator
                         Path = _localFileSystem.GetCustomOrDefaultFile(FileSystemLayout.ResourcesCacheFolder, "song_album_cover_512.png")
                     });
 
-            // signal that we want to use cover art as watermark
+            // signal that we want to use cover art
             videoVersion = new CoverArtMediaVersion
             {
                 Chapters = [],
@@ -190,7 +190,7 @@ public class SongVideoGenerator : ISongVideoGenerator
                 ArtworkKind.Thumbnail,
                 Option<int>.None);
 
-            watermarkPath = customPath;
+            coverArtPath = customPath;
 
             // only blurhash real album art
             if (artwork.Id > 0)
@@ -232,11 +232,11 @@ public class SongVideoGenerator : ISongVideoGenerator
             videoVersion,
             videoPath,
             boxBlur,
-            watermarkPath,
-            watermarkLocation,
+            coverArtPath,
+            coverArtLocation,
             HORIZONTAL_MARGIN_PERCENT,
             verticalMarginPercent,
-            WATERMARK_WIDTH_PERCENT,
+            COVER_ART_WIDTH_PERCENT,
             cancellationToken);
 
         foreach (string si in maybeSongImage.RightToSeq())

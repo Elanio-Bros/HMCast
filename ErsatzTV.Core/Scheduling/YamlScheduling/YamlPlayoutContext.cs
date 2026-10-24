@@ -15,7 +15,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         NullValueHandling = NullValueHandling.Ignore
     };
 
-    private readonly System.Collections.Generic.HashSet<int> _channelWatermarkIds = [];
     private readonly Stack<FillerKind> _fillerKind = new();
     private readonly Dictionary<int, string> _graphicsElements = [];
 
@@ -303,7 +302,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             // first time entering this list; start fresh with no ambient modifiers
             _instructionIndex = 0;
             _visitedInstructions = [];
-            _channelWatermarkIds.Clear();
             _graphicsElements.Clear();
             _fillerKind.Clear();
             _preRollSequence = Option<string>.None;
@@ -316,7 +314,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         new(
             _instructionIndex,
             [.. _visitedInstructions],
-            [.. _channelWatermarkIds],
             new Dictionary<int, string>(_graphicsElements),
             [.. _fillerKind],
             _preRollSequence,
@@ -328,12 +325,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         _instructionIndex = state.InstructionIndex;
 
         _visitedInstructions = [.. state.VisitedInstructions];
-
-        _channelWatermarkIds.Clear();
-        foreach (int id in state.ChannelWatermarkIds)
-        {
-            _channelWatermarkIds.Add(id);
-        }
 
         _graphicsElements.Clear();
         foreach ((int id, string variables) in state.GraphicsElements)
@@ -395,11 +386,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
 
     public void UnlockGuideGroup() => _guideGroupLocked = false;
 
-    public void SetChannelWatermarkId(int id) => _channelWatermarkIds.Add(id);
-    public void RemoveChannelWatermarkId(int id) => _channelWatermarkIds.Remove(id);
-    public void ClearChannelWatermarkIds() => _channelWatermarkIds.Clear();
-    public List<int> GetChannelWatermarkIds() => _channelWatermarkIds.ToList();
-
     public void SetGraphicsElement(int id, string variablesJson) => _graphicsElements[id] = variablesJson;
     public void RemoveGraphicsElement(int id) => _graphicsElements.Remove(id);
     public void ClearGraphicsElements() => _graphicsElements.Clear();
@@ -455,7 +441,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             _instructionIndex,
             _guideGroup,
             _guideGroupLocked,
-            _channelWatermarkIds.ToList(),
             preRollSequence,
             _activeSchedule,
             scheduleIndices,
@@ -478,10 +463,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         }
 
         State state = JsonConvert.DeserializeObject<State>(anchor.Context);
-        if (state.ChannelWatermarkIds is null)
-        {
-            state = state with { ChannelWatermarkIds = [] };
-        }
 
         foreach (int instructionIndex in Optional(state.InstructionIndex))
         {
@@ -496,11 +477,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         foreach (bool guideGroupLocked in Optional(state.GuideGroupLocked))
         {
             _guideGroupLocked = guideGroupLocked;
-        }
-
-        foreach (int channelWatermarkId in state.ChannelWatermarkIds)
-        {
-            _channelWatermarkIds.Add(channelWatermarkId);
         }
 
         foreach (string preRollSequence in Optional(state.PreRollSequence))
@@ -530,7 +506,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             {
                 _listStates[key] = new ListState(
                     index,
-                    [],
                     [],
                     new Dictionary<int, string>(),
                     [],
@@ -584,7 +559,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         int? InstructionIndex,
         int? GuideGroup,
         bool? GuideGroupLocked,
-        List<int> ChannelWatermarkIds,
         string PreRollSequence,
         string ActiveSchedule = null,
         Dictionary<string, int> ScheduleIndices = null,
@@ -607,7 +581,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
     private sealed record ListState(
         int InstructionIndex,
         System.Collections.Generic.HashSet<int> VisitedInstructions,
-        System.Collections.Generic.HashSet<int> ChannelWatermarkIds,
         Dictionary<int, string> GraphicsElements,
         List<FillerKind> FillerKind,
         Option<string> PreRollSequence,

@@ -19,7 +19,6 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
@@ -30,7 +29,6 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
         hardwareAccelerationMode,
         videoInputFile,
         audioInputFile,
-        watermarkInputFile,
         subtitleInputFile,
         concatInputFile,
         graphicsEngineInput,
@@ -76,7 +74,6 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
     protected override FilterChain SetVideoFilters(
         VideoInputFile videoInputFile,
         VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         PipelineContext context,
@@ -86,7 +83,6 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
         string fontsFolder,
         ICollection<IPipelineStep> pipelineSteps)
     {
-        var watermarkOverlayFilterSteps = new List<IPipelineFilterStep>();
         var subtitleOverlayFilterSteps = new List<IPipelineFilterStep>();
         var graphicsEngineOverlayFilterSteps = new List<IPipelineFilterStep>();
 
@@ -120,14 +116,6 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
                 desiredState,
                 fontsFolder,
                 subtitleOverlayFilterSteps);
-            SetWatermark(
-                videoStream,
-                watermarkInputFile,
-                context,
-                ffmpegState,
-                desiredState,
-                currentState,
-                watermarkOverlayFilterSteps);
             SetGraphicsEngine(
                 graphicsEngineInput,
                 desiredState,
@@ -158,10 +146,8 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
 
         return new FilterChain(
             videoInputFile.FilterSteps,
-            watermarkInputFile.Map(wm => wm.FilterSteps).IfNone([]),
             subtitleInputFile.Map(st => st.FilterSteps).IfNone([]),
             graphicsEngineInput.Map(ge => ge.FilterSteps).IfNone([]),
-            watermarkOverlayFilterSteps,
             subtitleOverlayFilterSteps,
             graphicsEngineOverlayFilterSteps,
             pixelFormatFilterSteps);
@@ -199,72 +185,7 @@ public class SoftwarePipelineBuilder : PipelineBuilderBase
         return result;
     }
 
-    private void SetWatermark(
-        VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
-        PipelineContext context,
-        FFmpegState ffmpegState,
-        FrameState desiredState,
-        FrameState currentState,
-        List<IPipelineFilterStep> watermarkOverlayFilterSteps)
-    {
-        if (context.HasWatermark)
-        {
-            WatermarkInputFile watermark = watermarkInputFile.Head();
 
-            watermark.FilterSteps.Add(
-                new WatermarkPixelFormatFilter(ffmpegState, watermark.DesiredState, context.Is10BitOutput));
-
-            foreach (VideoStream watermarkStream in watermark.VideoStreams)
-            {
-                if (!watermarkStream.StillImage)
-                {
-                    watermark.AddOption(new DoNotIgnoreLoopInputOption());
-                }
-                else if (watermark.DesiredState.MaybeFadePoints.Map(fp => fp.Count > 0).IfNone(false))
-                {
-                    // looping is required to fade a static image in and out
-                    watermark.AddOption(new InfiniteLoopInputOption(HardwareAccelerationMode.None));
-                }
-            }
-
-            if (watermark.DesiredState.Size == WatermarkSize.Scaled)
-            {
-                watermark.FilterSteps.Add(
-                    new WatermarkScaleFilter(watermark.DesiredState, currentState.PaddedSize));
-            }
-
-            if (watermark.DesiredState.Opacity != 100)
-            {
-                watermark.FilterSteps.Add(new WatermarkOpacityFilter(watermark.DesiredState));
-            }
-
-            foreach (List<WatermarkFadePoint> fadePoints in watermark.DesiredState.MaybeFadePoints)
-            {
-                watermark.FilterSteps.AddRange(fadePoints.Map(fp => new WatermarkFadeFilter(fp)));
-            }
-
-            foreach (IPixelFormat desiredPixelFormat in desiredState.PixelFormat)
-            {
-                IPixelFormat pf = desiredPixelFormat;
-                if (desiredPixelFormat is PixelFormatNv12 nv12)
-                {
-                    foreach (IPixelFormat availablePixelFormat in AvailablePixelFormats.ForPixelFormat(nv12.Name, null))
-                    {
-                        pf = availablePixelFormat;
-                    }
-                }
-
-                var watermarkFilter = new OverlayWatermarkFilter(
-                    watermark.DesiredState,
-                    desiredState.PaddedSize,
-                    videoStream.SquarePixelFrameSize(currentState.PaddedSize),
-                    pf,
-                    _logger);
-                watermarkOverlayFilterSteps.Add(watermarkFilter);
-            }
-        }
-    }
 
     private static void SetSubtitle(
         VideoInputFile videoInputFile,

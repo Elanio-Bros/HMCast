@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +36,6 @@ public class CreateFillerPresetHandler(IDbContextFactory<TvContext> dbContextFac
             Duration = request.Duration,
             Count = request.Count,
             PadToNearestMinute = request.PadToNearestMinute,
-            AllowWatermarks = request.AllowWatermarks,
             CollectionType = request.CollectionType,
             CollectionId = request.CollectionId,
             MediaItemId = request.MediaItemId,

@@ -1,4 +1,4 @@
-﻿using ErsatzTV.FFmpeg.OutputFormat;
+using ErsatzTV.FFmpeg.OutputFormat;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
@@ -12,7 +12,6 @@ public class FFmpegSettingsViewModel
     public bool ExtractEmbeddedSubtitles { get; set; }
     public bool ProbeForInterlacedFrames { get; set; }
     public bool SaveReports { get; set; }
-    public int? GlobalWatermarkId { get; set; }
     public int? GlobalFallbackFillerId { get; set; }
     public int HlsSegmenterIdleTimeout { get; set; }
     public int WorkAheadSegmenterLimit { get; set; }

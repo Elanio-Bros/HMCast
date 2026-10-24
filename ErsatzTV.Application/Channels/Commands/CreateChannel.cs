@@ -23,7 +23,6 @@ public record CreateChannel(
     StreamingEngine StreamingEngine,
     NextEngineTextSubtitleMode NextEngineTextSubtitleMode,
     StreamingMode StreamingMode,
-    int? WatermarkId,
     int? FallbackFillerId,
     string PreferredSubtitleLanguageCode,
     ChannelSubtitleMode SubtitleMode,

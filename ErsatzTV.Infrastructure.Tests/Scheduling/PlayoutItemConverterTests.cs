@@ -31,7 +31,6 @@ public class PlayoutItemConverterTests
     private MockFileSystem _fileSystem = null!;
     private PlayoutItemConverter _converter = null!;
     private Channel _channel = null!;
-    private IWatermarkSelector _watermarks = null!;
     private IGraphicsElementSelector _graphics = null!;
     private DateTimeOffset _start;
 
@@ -53,13 +52,11 @@ public class PlayoutItemConverterTests
         selector.SelectSubtitleStream(default!, default!, default!, default, default, default)
             .ReturnsForAnyArgs(call => Task.FromResult(
                 call.Arg<ImmutableList<Subtitle>>().HeadOrNone()));
-        _watermarks = Substitute.For<IWatermarkSelector>();
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs([]);
         _graphics = Substitute.For<IGraphicsElementSelector>();
         _graphics.SelectGraphicsElements(default!, default!, default, default).ReturnsForAnyArgs([]);
         _converter = new PlayoutItemConverter(
             _fileSystem, plex, jellyfin, emby,
-            Substitute.For<ICustomStreamSelector>(), selector, _watermarks, _graphics,
+            Substitute.For<ICustomStreamSelector>(), selector, _graphics,
             Substitute.For<IDbContextFactory<TvContext>>(),
             Substitute.For<ILogger<PlayoutItemConverter>>());
         _channel = new Channel(Guid.NewGuid())
@@ -247,171 +244,9 @@ public class PlayoutItemConverterTests
     }
 
     [Test]
-    public async Task Plain_watermarks_use_media_layers_in_z_order()
-    {
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-        [
-            new WatermarkOptions(
-                new ChannelWatermark
-                {
-                    Mode = ChannelWatermarkMode.Intermittent,
-                    Location = WatermarkLocation.TopMiddle,
-                    Size = WatermarkSize.Scaled,
-                    WidthPercent = 15,
-                    Opacity = 80,
-                    FrequencyMinutes = 5,
-                    DurationSeconds = 10,
-                    ZIndex = 2
-                },
-                "https://example.com/logo.png",
-                None),
-            new WatermarkOptions(
-                new ChannelWatermark
-                {
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Size = WatermarkSize.ActualSize,
-                    ZIndex = 1
-                },
-                "/images/logo.png",
-                Some(1))
-        ]);
-
-        Next.PlayoutItem result = await Convert(new Movie(), []);
-
-        result.Graphics.ShouldNotBeNull();
-        result.Graphics.Count.ShouldBe(2);
-        result.Graphics.ShouldAllBe(l => l.Kind == Next.GraphicsLayerKind.Media);
-
-        Next.GraphicsLayer permanent = result.Graphics[0];
-        permanent.Source!.SourceType.ShouldBe(Next.SourceType.Local);
-        permanent.Source.Path.ShouldBe("/images/logo.png");
-        permanent.StreamIndex.ShouldBe(1);
-        permanent.WidthPercent.ShouldBeNull();
-        permanent.Timing.ShouldBeNull();
-
-        Next.GraphicsLayer intermittent = result.Graphics[1];
-        intermittent.Source!.SourceType.ShouldBe(Next.SourceType.Http);
-        intermittent.Source.Uri.ShouldBe("https://example.com/logo.png");
-        intermittent.Location.ShouldBe(Next.GraphicsLocation.TopCenter);
-        intermittent.WidthPercent.ShouldBe(15);
-        intermittent.OpacityPercent.ShouldBe(80);
-        intermittent.Timing!.FrequencyMs.ShouldBe(300_000);
-        intermittent.Timing.HoldMs.ShouldBe(10_000);
-    }
-
-    [Test]
-    public async Task Opacity_expression_watermark_uses_canvas()
-    {
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-        [
-            new WatermarkOptions(new ChannelWatermark { Mode = ChannelWatermarkMode.Permanent }, "/a.png", None),
-            new WatermarkOptions(
-                new ChannelWatermark { Mode = ChannelWatermarkMode.OpacityExpression },
-                "/b.png",
-                None)
-        ]);
-
-        Next.PlayoutItem result = await Convert(new Movie(), []);
-
-        result.Graphics.ShouldNotBeNull();
-        result.Graphics.ShouldHaveSingleItem().Kind.ShouldBe(Next.GraphicsLayerKind.Canvas);
-    }
-
-    [Test]
-    public async Task Watermark_only_canvas_covers_an_even_region_around_the_watermarks()
-    {
-        string image = Path.Combine(Path.GetTempPath(), $"etv-canvas-{Guid.NewGuid()}.png");
-        try
-        {
-            using (var bitmap = new SKBitmap(301, 151))
-            using (SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100))
-            {
-                await File.WriteAllBytesAsync(image, data.ToArray());
-            }
-
-            _channel.FFmpegProfile.ScalingBehavior = ScalingBehavior.Stretch;
-            _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-            [
-                new WatermarkOptions(
-                    new ChannelWatermark
-                    {
-                        Mode = ChannelWatermarkMode.OpacityExpression,
-                        Location = WatermarkLocation.BottomRight,
-                        Size = WatermarkSize.ActualSize
-                    },
-                    image,
-                    None)
-            ]);
-
-            Next.PlayoutItem result = await Convert(new Movie(), []);
-
-            Next.GraphicsLayer layer = result.Graphics.ShouldHaveSingleItem();
-            layer.Kind.ShouldBe(Next.GraphicsLayerKind.Canvas);
-            layer.Location.ShouldBe(Next.GraphicsLocation.TopLeft);
-            layer.Layout.ShouldNotBeNull();
-            layer.Layout.Mode.ShouldBe(Next.Mode.Region);
-            layer.Layout.Origin.ShouldNotBeNull();
-            layer.Layout.Origin.X.ShouldBe(1618);
-            layer.Layout.Origin.Y.ShouldBe(928);
-            Next.VideoHint hint = layer.Source.ProbeHint!.Video.ShouldHaveSingleItem();
-            hint.Width.ShouldBe(302);
-            hint.Height.ShouldBe(152);
-
-            var query = new Uri(layer.Source.Uri!).Query.TrimStart('?').Split('&')
-                .Select(part => part.Split('=', 2)).ToDictionary(part => part[0], part => part[1]);
-            query["region"].ShouldBe("1618,928,302,152");
-            InternalUrlSigner.Verify(query["exp"], query["sig"], "graphics", "1", "42", "1618,928,302,152")
-                .ShouldBeTrue();
-        }
-        finally
-        {
-            File.Delete(image);
-        }
-    }
-
-    [Test]
-    public async Task Canvas_with_unmeasurable_watermark_covers_the_full_frame()
-    {
-        _channel.FFmpegProfile.ScalingBehavior = ScalingBehavior.Stretch;
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-            [new WatermarkOptions(new ChannelWatermark { Mode = ChannelWatermarkMode.OpacityExpression }, "/missing.png", None)]);
-
-        Next.PlayoutItem result = await Convert(new Movie(), []);
-
-        Next.GraphicsLayer layer = result.Graphics.ShouldHaveSingleItem();
-        AssertFullFrameCanvas(result);
-        layer.Source.ProbeHint!.Video.ShouldHaveSingleItem().Width.ShouldBe(1920);
-        layer.Source.Uri!.ShouldNotContain("region=");
-    }
-
-    [Test]
-    public async Task Graphics_elements_put_watermarks_on_canvas()
-    {
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-            [new WatermarkOptions(new ChannelWatermark { Mode = ChannelWatermarkMode.Permanent }, "/a.png", None)]);
-        _graphics.SelectGraphicsElements(default!, default!, default, default).ReturnsForAnyArgs(
-            [new PlayoutItemGraphicsElement { GraphicsElement = new GraphicsElement() }]);
-
-        Next.PlayoutItem result = await Convert(new Movie(), []);
-
-        result.Graphics.ShouldNotBeNull();
-        result.Graphics.ShouldHaveSingleItem().Kind.ShouldBe(Next.GraphicsLayerKind.Canvas);
-        AssertFullFrameCanvas(result);
-    }
-
-    private static void AssertFullFrameCanvas(Next.PlayoutItem item)
-    {
-        Next.GraphicsLayer layer = item.Graphics!.ShouldHaveSingleItem();
-        layer.Location.ShouldBe(Next.GraphicsLocation.TopLeft);
-        layer.Layout.ShouldBeNull();
-    }
-
-    [Test]
     public async Task Video_copy_profile_has_no_graphics()
     {
         _channel.FFmpegProfile.VideoFormat = FFmpegProfileVideoFormat.Copy;
-        _watermarks.SelectWatermarks(default, default!, default!, default, default).ReturnsForAnyArgs(
-            [new WatermarkOptions(new ChannelWatermark { Mode = ChannelWatermarkMode.Permanent }, "/a.png", None)]);
         _graphics.SelectGraphicsElements(default!, default!, default, default).ReturnsForAnyArgs(
             [new PlayoutItemGraphicsElement { GraphicsElement = new GraphicsElement() }]);
 
@@ -565,7 +400,7 @@ public class PlayoutItemConverterTests
             OutPoint = TimeSpan.FromSeconds(40)
         };
         Option<Next.PlayoutItem> result = await _converter.ToNext(
-            Some(_channel), None, TimeSpan.Zero, playoutItem, suppliedSubtitles, true, CancellationToken.None);
+            Some(_channel), TimeSpan.Zero, playoutItem, suppliedSubtitles, true, CancellationToken.None);
         result.IsSome.ShouldBeTrue();
         return result.Match(item => item, () => throw new InvalidOperationException("No playout item"));
     }

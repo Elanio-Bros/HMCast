@@ -64,7 +64,6 @@
                                                 {
                                                     SearchTargetKind.Channel => StringLocalizer["LabelSearchTargetChannel"],
                                                     SearchTargetKind.FFmpegProfile => StringLocalizer["LabelSearchTargetFFmpegProfile"],
-                                                    SearchTargetKind.ChannelWatermark => StringLocalizer["LabelSearchTargetChannelWatermark"],
                                                     SearchTargetKind.Collection => StringLocalizer["LabelSearchTargetCollection"],
                                                     SearchTargetKind.MultiCollection => StringLocalizer["LabelSearchTargetMultiCollection"],
                                                     SearchTargetKind.SmartCollection => StringLocalizer["LabelSearchTargetSmartCollection"],
@@ -118,7 +117,7 @@
             <MudNavMenu>
                 <MudNavLink Href="channels">@StringLocalizer["ButtonChannels"]</MudNavLink>
                 <MudNavLink Href="ffmpeg">@StringLocalizer["ButtonFFmpegProfiles"]</MudNavLink>
-                <MudNavLink Href="screen-layouts">@StringLocalizer["ButtonWatermarks"]</MudNavLink>
+                <MudNavLink Href="screen-layouts">@StringLocalizer["ButtonScreenLayouts"]</MudNavLink>
                 <MudNavLink Href="media/libraries">@StringLocalizer["ButtonLibraries"]</MudNavLink>
                 <MudNavLink Href="media/collections">@StringLocalizer["ButtonMediaCollections"]</MudNavLink>
                 <MudNavLink Href="schedules">@StringLocalizer["ButtonSchedules"]</MudNavLink>
@@ -423,7 +422,6 @@
         {
             SearchTargetKind.Channel => $"channels/{searchTarget.Id}",
             SearchTargetKind.FFmpegProfile => $"ffmpeg/{searchTarget.Id}",
-            SearchTargetKind.ChannelWatermark => $"watermarks/{searchTarget.Id}",
             SearchTargetKind.Collection => $"media/collections/{searchTarget.Id}",
             SearchTargetKind.MultiCollection => $"media/multi-collections/{searchTarget.Id}/edit",
             SearchTargetKind.SmartCollection when searchTarget is SmartCollectionSearchTargetViewModel sc =>

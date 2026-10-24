@@ -200,7 +200,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     OutPoint = inPoint + itemDuration,
                     FillerKind = FillerKind.Tail,
                     GuideGroup = nextState.NextGuideGroup,
-                    DisableWatermarks = !scheduleItem.TailFiller.AllowWatermarks,
                     ChapterTitle = ChapterTitleForMediaItem(mediaItem),
                     SchedulingContext = GetSchedulingContext(scheduleItem, scheduleItem.TailFillerId, enumerator)
                 };
@@ -260,7 +259,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     OutPoint = inPoint + duration,
                     GuideGroup = nextState.NextGuideGroup,
                     FillerKind = FillerKind.Fallback,
-                    DisableWatermarks = !scheduleItem.FallbackFiller.AllowWatermarks,
                     ChapterTitle = ChapterTitleForMediaItem(mediaItem),
                     SchedulingContext = GetSchedulingContext(scheduleItem, scheduleItem.FallbackFillerId, enumerator)
                 };
@@ -375,7 +373,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     Duration = midRollFiller.Duration,
                     Count = midRollFiller.Count,
                     PadToNearestMinute = midRollFiller.PadToNearestMinute,
-                    AllowWatermarks = midRollFiller.AllowWatermarks,
                     CollectionType = midRollFiller.CollectionType,
                     CollectionId = midRollFiller.CollectionId,
                     Collection = midRollFiller.Collection,
@@ -409,7 +406,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     Duration = playlistFiller.Duration,
                     Count = playlistFiller.Count,
                     PadToNearestMinute = playlistFiller.PadToNearestMinute,
-                    AllowWatermarks = playlistFiller.AllowWatermarks,
                     CollectionType = playlistFiller.CollectionType,
                     CollectionId = playlistFiller.CollectionId,
                     Collection = playlistFiller.Collection,
@@ -450,7 +446,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e1,
                             filler.Duration.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PreRoll,
-                            filler.AllowWatermarks,
                             warnings));
                     break;
                 case FillerMode.Count when filler.Count.HasValue:
@@ -462,7 +457,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e2,
                             filler.Count.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PreRoll,
-                            filler.AllowWatermarks,
                             filler.Id,
                             cancellationToken));
                     break;
@@ -475,7 +469,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e3,
                             filler.Count.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PreRoll,
-                            filler.AllowWatermarks,
                             filler.Id,
                             cancellationToken));
                     break;
@@ -518,7 +511,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                                         scheduleItem.GuideMode == GuideMode.Filler
                                             ? FillerKind.GuideMode
                                             : FillerKind.MidRoll,
-                                        filler.AllowWatermarks,
                                         warnings));
                             }
                         }
@@ -540,7 +532,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                                         scheduleItem.GuideMode == GuideMode.Filler
                                             ? FillerKind.GuideMode
                                             : FillerKind.MidRoll,
-                                        filler.AllowWatermarks,
                                         filler.Id,
                                         cancellationToken));
                             }
@@ -563,7 +554,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                                         scheduleItem.GuideMode == GuideMode.Filler
                                             ? FillerKind.GuideMode
                                             : FillerKind.MidRoll,
-                                        filler.AllowWatermarks,
                                         filler.Id,
                                         cancellationToken));
                             }
@@ -587,7 +577,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e1,
                             filler.Duration.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PostRoll,
-                            filler.AllowWatermarks,
                             warnings));
                     break;
                 case FillerMode.Count when filler.Count.HasValue:
@@ -599,7 +588,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e2,
                             filler.Count.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PostRoll,
-                            filler.AllowWatermarks,
                             filler.Id,
                             cancellationToken));
                     break;
@@ -612,7 +600,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             e3,
                             filler.Count.Value,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PostRoll,
-                            filler.AllowWatermarks,
                             filler.Id,
                             cancellationToken));
                     break;
@@ -684,7 +671,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             pre1,
                             remainingToFill,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PreRoll,
-                            padFiller.AllowWatermarks,
                             warnings));
                     totalDuration = TimeSpan.FromTicks(result.Sum(pi => (pi.Finish - pi.Start).Ticks));
                     remainingToFill = targetTime - totalDuration - playoutItem.StartOffset;
@@ -709,7 +695,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             mid1,
                             remainingToFill,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.MidRoll,
-                            padFiller.AllowWatermarks,
                             warnings));
                     TimeSpan average = filteredChapters.Count <= 1
                         ? remainingToFill
@@ -772,7 +757,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                             post1,
                             remainingToFill,
                             scheduleItem.GuideMode == GuideMode.Filler ? FillerKind.GuideMode : FillerKind.PostRoll,
-                            padFiller.AllowWatermarks,
                             warnings));
                     totalDuration = TimeSpan.FromTicks(result.Sum(pi => (pi.Finish - pi.Start).Ticks));
                     remainingToFill = targetTime - totalDuration - playoutItem.StartOffset;
@@ -811,7 +795,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
         IMediaCollectionEnumerator enumerator,
         int count,
         FillerKind fillerKind,
-        bool allowWatermarks,
         int fillerPresetId,
         CancellationToken cancellationToken)
     {
@@ -834,7 +817,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     OutPoint = inPoint + itemDuration,
                     GuideGroup = playoutBuilderState.NextGuideGroup,
                     FillerKind = fillerKind,
-                    DisableWatermarks = !allowWatermarks,
                     ChapterTitle = ChapterTitleForMediaItem(mediaItem),
                     SchedulingContext = GetSchedulingContext(scheduleItem, fillerPresetId, enumerator)
                 };
@@ -854,7 +836,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
         IMediaCollectionEnumerator enumerator,
         TimeSpan duration,
         FillerKind fillerKind,
-        bool allowWatermarks,
         PlayoutBuildWarnings warnings)
     {
         var result = new List<PlayoutItem>();
@@ -880,7 +861,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                         OutPoint = inPoint + itemDuration,
                         GuideGroup = playoutBuilderState.NextGuideGroup,
                         FillerKind = fillerKind,
-                        DisableWatermarks = !allowWatermarks,
                         ChapterTitle = ChapterTitleForMediaItem(mediaItem)
                     };
 
@@ -943,7 +923,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     OutPoint = inPoint + currentDuration,
                     GuideGroup = playoutBuilderState.NextGuideGroup,
                     FillerKind = FillerKind.Fallback,
-                    DisableWatermarks = !scheduleItem.FallbackFiller.AllowWatermarks,
                     ChapterTitle = ChapterTitleForMediaItem(mediaItem)
                 };
 
@@ -966,7 +945,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
         IMediaCollectionEnumerator enumerator,
         int count,
         FillerKind fillerKind,
-        bool allowWatermarks,
         int fillerPresetId,
         CancellationToken cancellationToken)
     {
@@ -982,7 +960,6 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                 enumerator,
                 randomCount,
                 fillerKind,
-                allowWatermarks,
                 fillerPresetId,
                 cancellationToken);
         }

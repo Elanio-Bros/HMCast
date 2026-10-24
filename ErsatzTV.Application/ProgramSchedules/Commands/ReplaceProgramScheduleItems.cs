@@ -36,7 +36,6 @@ public record ReplaceProgramScheduleItem(
     int? PostRollFillerId,
     int? TailFillerId,
     int? FallbackFillerId,
-    List<int> WatermarkIds,
     List<int> GraphicsElementIds,
     string PreferredAudioLanguageCode,
     string PreferredAudioTitle,

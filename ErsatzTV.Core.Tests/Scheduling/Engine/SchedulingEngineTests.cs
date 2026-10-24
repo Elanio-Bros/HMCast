@@ -20,7 +20,6 @@ public class SchedulingEngineTests
         var engine = new SchedulingEngine(
             Substitute.For<IMediaCollectionRepository>(),
             Substitute.For<IGraphicsElementRepository>(),
-            Substitute.For<IChannelRepository>(),
             Substitute.For<ILogger<SchedulingEngine>>());
 
         var anchor = new PlayoutAnchor
@@ -52,7 +51,6 @@ public class SchedulingEngineTests
         var engine = new SchedulingEngine(
             mediaCollectionRepository,
             Substitute.For<IGraphicsElementRepository>(),
-            Substitute.For<IChannelRepository>(),
             Substitute.For<ILogger<SchedulingEngine>>());
 
         var start = new DateTimeOffset(2025, 4, 15, 12, 0, 0, TimeSpan.FromHours(-5));
@@ -75,8 +73,7 @@ public class SchedulingEngineTests
             stopBeforeEnd: true,
             offlineTail: false,
             Option<FillerKind>.None,
-            customTitle: null,
-            disableWatermarks: false);
+            customTitle: null);
 
         List<PlayoutItem> addedItems = engine.GetState().AddedItems;
         addedItems.Count.ShouldBe(1);

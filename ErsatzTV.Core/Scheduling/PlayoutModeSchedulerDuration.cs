@@ -164,21 +164,9 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
                     PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
                     PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                     SubtitleMode = scheduleItem.SubtitleMode,
-                    PlayoutItemWatermarks = [],
                     PlayoutItemGraphicsElements = [],
                     SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
                 };
-
-                foreach (ProgramScheduleItemWatermark programScheduleItemWatermark in scheduleItem
-                             .ProgramScheduleItemWatermarks ?? [])
-                {
-                    playoutItem.PlayoutItemWatermarks.Add(
-                        new PlayoutItemWatermark
-                        {
-                            PlayoutItem = playoutItem,
-                            WatermarkId = programScheduleItemWatermark.WatermarkId
-                        });
-                }
 
                 foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
                              .ProgramScheduleItemGraphicsElements ?? [])

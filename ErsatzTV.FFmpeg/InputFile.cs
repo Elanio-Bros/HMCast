@@ -1,4 +1,4 @@
-﻿using ErsatzTV.FFmpeg.Format;
+using ErsatzTV.FFmpeg.Format;
 using ErsatzTV.FFmpeg.InputOption;
 using ErsatzTV.FFmpeg.State;
 
@@ -84,9 +84,6 @@ public record LavfiInputFile : VideoInputFile
     public LavfiInputFile(string parameters, VideoStream videoStream) : base(parameters, [videoStream])
         => InputOptions.Add(new LavfiInputOption());
 }
-
-public record WatermarkInputFile(string Path, IList<VideoStream> VideoStreams, WatermarkState DesiredState)
-    : VideoInputFile(Path, VideoStreams);
 
 public record SubtitleInputFile(string Path, IList<MediaStream> SubtitleStreams, SubtitleMethod Method) : InputFile(
     Path,

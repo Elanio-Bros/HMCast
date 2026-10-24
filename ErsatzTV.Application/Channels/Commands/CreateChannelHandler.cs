@@ -39,14 +39,12 @@ public class CreateChannelHandler(
     private static async Task<Validation<BaseError, Channel>> Validate(TvContext dbContext, CreateChannel request, CancellationToken cancellationToken) =>
         (ValidateName(request), await ValidateNumber(dbContext, request, cancellationToken),
             await FFmpegProfileMustExist(dbContext, request, cancellationToken),
-            await WatermarkMustExist(dbContext, request, cancellationToken),
             await FillerPresetMustExist(dbContext, request, cancellationToken),
             await MirrorSourceMustBeValid(dbContext, request, cancellationToken))
         .Apply((
             name,
             number,
             ffmpegProfileId,
-            watermarkId,
             fillerPresetId,
             _) =>
         {
@@ -137,10 +135,6 @@ public class CreateChannelHandler(
                 channel.StreamingMode = StreamingMode.HttpLiveStreamingSegmenter;
             }
 
-            foreach (int id in watermarkId)
-            {
-                channel.WatermarkId = id;
-            }
 
             foreach (int id in fillerPresetId)
             {
@@ -185,23 +179,6 @@ public class CreateChannelHandler(
             .MapT(_ => createChannel.FFmpegProfileId)
             .Map(o => o.ToValidation<BaseError>($"FFmpegProfile {createChannel.FFmpegProfileId} does not exist."));
 
-    private static async Task<Validation<BaseError, Option<int>>> WatermarkMustExist(
-        TvContext dbContext,
-        CreateChannel createChannel,
-        CancellationToken cancellationToken)
-    {
-        if (createChannel.WatermarkId is null)
-        {
-            return Option<int>.None;
-        }
-
-        return await dbContext.ChannelWatermarks
-            .CountAsync(w => w.Id == createChannel.WatermarkId, cancellationToken)
-            .Map(Optional)
-            .Filter(c => c > 0)
-            .MapT(_ => Optional(createChannel.WatermarkId))
-            .Map(o => o.ToValidation<BaseError>($"Watermark {createChannel.WatermarkId} does not exist."));
-    }
 
     private static async Task<Validation<BaseError, Option<int>>> FillerPresetMustExist(
         TvContext dbContext,

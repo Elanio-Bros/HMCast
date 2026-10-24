@@ -18,8 +18,6 @@ public class Channel
     public int FFmpegProfileId { get; set; }
     public FFmpegProfile FFmpegProfile { get; set; }
     public double? SlugSeconds { get; set; }
-    public int? WatermarkId { get; set; }
-    public ChannelWatermark Watermark { get; set; }
     public int? FallbackFillerId { get; set; }
     public FillerPreset FallbackFiller { get; set; }
     public StreamingEngine StreamingEngine { get; set; }

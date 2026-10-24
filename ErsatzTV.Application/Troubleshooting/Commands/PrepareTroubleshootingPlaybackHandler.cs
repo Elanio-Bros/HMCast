@@ -41,7 +41,6 @@ public class PrepareTroubleshootingPlaybackHandler(
     ILocalFileSystem localFileSystem,
     ISongVideoGenerator songVideoGenerator,
     IMusicVideoCreditsGenerator musicVideoCreditsGenerator,
-    IWatermarkSelector watermarkSelector,
     IEntityLocker entityLocker,
     IChannelConfigConverter channelConfigConverter,
     IPlayoutItemConverter playoutItemConverter,
@@ -288,25 +287,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                 }
             }
 
-            List<WatermarkOptions> watermarks = [];
-            if (request.WatermarkIds.Count > 0)
-            {
-                List<ChannelWatermark> channelWatermarks = await dbContext.ChannelWatermarks
-                    .AsNoTracking()
-                    .Where(w => request.WatermarkIds.Contains(w.Id))
-                    .ToListAsync(cancellationToken);
-
-                foreach (var watermark in channelWatermarks)
-                {
-                    watermarks.AddRange(
-                        watermarkSelector.GetWatermarkOptions(
-                            channel,
-                            watermark,
-                            Option<ChannelWatermark>.None,
-                            shouldLogMessages: true));
-                }
-            }
-
             List<GraphicsElement> graphicsElements = [];
             if (request.GraphicsElementIds.Count > 0)
             {
@@ -325,7 +305,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                         channel,
                         seek,
                         duration,
-                        watermarks,
                         graphicsElements,
                         cancellationToken);
                 default:
@@ -340,7 +319,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                         channel,
                         seek,
                         duration,
-                        watermarks,
                         graphicsElements,
                         cancellationToken);
             }
@@ -359,7 +337,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         Channel channel,
         TimeSpan seek,
         TimeSpan duration,
-        List<WatermarkOptions> watermarks,
         List<GraphicsElement> graphicsElements,
         CancellationToken cancellationToken)
     {
@@ -403,8 +380,6 @@ public class PrepareTroubleshootingPlaybackHandler(
             InPoint = TimeSpan.Zero,
             OutPoint = seek + duration,
             ChapterTitle = null,
-            Watermarks = [.. watermarks.Map(wm => wm.Watermark)],
-            DisableWatermarks = request.WatermarkIds.Count == 0,
             PreferredAudioLanguageCode = null,
             PreferredAudioTitle = null,
             PreferredSubtitleLanguageCode = null,
@@ -412,7 +387,6 @@ public class PrepareTroubleshootingPlaybackHandler(
             BlockKey = null,
             CollectionKey = null,
             CollectionEtag = null,
-            PlayoutItemWatermarks = [],
             GraphicsElements = null,
             PlayoutItemGraphicsElements = [.. graphicsElements.Map(ge => new PlayoutItemGraphicsElement { GraphicsElement = ge })]
         };
@@ -423,7 +397,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         Option<Core.Next.PlayoutItem> maybeNextPlayoutItem =
             await playoutItemConverter.ToNext(
                 Some(channel),
-                [],
                 TimeSpan.Zero,
                 playoutItem,
                 await GetNextSubtitles(mediaItem, channel, request, playoutItem.InPoint),
@@ -499,7 +472,6 @@ public class PrepareTroubleshootingPlaybackHandler(
 
         Channel fullChannel = await dbContext.Channels
             .AsNoTracking()
-            .Include(c => c.Watermark)
             .Include(c => c.Artwork)
             .SingleAsync(c => c.Id == channel.Id, cancellationToken);
 
@@ -564,17 +536,11 @@ public class PrepareTroubleshootingPlaybackHandler(
             windowItems.Add(new DynamicPlayoutItem { Start = cursor, Finish = windowFinish });
         }
 
-        Option<ChannelWatermark> maybeGlobalWatermark = await dbContext.ConfigElements
-            .GetValue<int>(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken)
-            .BindT(watermarkId => dbContext.ChannelWatermarks
-                .SelectOneAsync(w => w.Id, w => w.Id == watermarkId, cancellationToken));
-
         var playout = new Core.Next.Playout { Version = PlayoutItemConverter.PlayoutVersion, Items = [] };
         foreach (PlayoutItem playoutItem in windowItems)
         {
             Option<Core.Next.PlayoutItem> maybeNextPlayoutItem = await playoutItemConverter.ToNext(
                 Some(fullChannel),
-                maybeGlobalWatermark,
                 playoutOffset,
                 playoutItem,
                 Option<List<Subtitle>>.None,
@@ -650,7 +616,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         Channel channel,
         TimeSpan seek,
         TimeSpan duration,
-        List<WatermarkOptions> watermarks,
         List<GraphicsElement> graphicsElements,
         CancellationToken cancellationToken)
     {
@@ -668,36 +633,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                 ffprobePath,
                 seed: null,
                 CancellationToken.None);
-
-            // override watermark as song_progress_overlay.png
-            if (videoVersion is BackgroundImageMediaVersion { IsSongWithProgress: true })
-            {
-                double ratio = channel.FFmpegProfile.Resolution.Width /
-                               (double)channel.FFmpegProfile.Resolution.Height;
-                bool is43 = Math.Abs(ratio - 4.0 / 3.0) < 0.01;
-                string image = is43 ? "song_progress_overlay_43.png" : "song_progress_overlay.png";
-
-                var progressWatermark = new ChannelWatermark
-                {
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Size = WatermarkSize.Scaled,
-                    WidthPercent = 100,
-                    HorizontalMarginPercent = 0,
-                    VerticalMarginPercent = 0,
-                    Opacity = 100,
-                    Location = WatermarkLocation.TopLeft,
-                    ImageSource = ChannelWatermarkImageSource.Resource,
-                    Image = image
-                };
-
-                var progressWatermarkOption = new WatermarkOptions(
-                    progressWatermark,
-                    Path.Combine(FileSystemLayout.ResourcesCacheFolder, progressWatermark.Image),
-                    Option<int>.None);
-
-                watermarks.Clear();
-                watermarks.Add(progressWatermarkOption);
-            }
         }
 
         DateTimeOffset now = DateTimeOffset.Now;
@@ -724,7 +659,6 @@ public class PrepareTroubleshootingPlaybackHandler(
             now + duration,
             now,
             duration,
-            watermarks,
             graphicsElements.Map(ge => new PlayoutItemGraphicsElement { GraphicsElement = ge }).ToList(),
             ffmpegProfile.VaapiDisplay,
             ffmpegProfile.VaapiDriver,

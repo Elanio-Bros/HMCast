@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using ErsatzTV.Core.Domain.Filler;
 
@@ -22,8 +22,6 @@ public class PlayoutItem
     public TimeSpan InPoint { get; set; }
     public TimeSpan OutPoint { get; set; }
     public string ChapterTitle { get; set; }
-    public List<ChannelWatermark> Watermarks { get; set; }
-    public bool DisableWatermarks { get; set; }
     public string PreferredAudioLanguageCode { get; set; }
     public string PreferredAudioTitle { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }
@@ -31,7 +29,6 @@ public class PlayoutItem
     public string BlockKey { get; set; }
     public string CollectionKey { get; set; }
     public string CollectionEtag { get; set; }
-    public List<PlayoutItemWatermark> PlayoutItemWatermarks { get; set; }
     public List<GraphicsElement> GraphicsElements { get; set; }
     public List<PlayoutItemGraphicsElement> PlayoutItemGraphicsElements { get; set; }
     public DateTimeOffset StartOffset => new DateTimeOffset(Start, TimeSpan.Zero).ToLocalTime();
@@ -46,13 +43,6 @@ public class PlayoutItem
 
     public PlayoutItem Clone()
     {
-        var watermarksCopy = new List<PlayoutItemWatermark>();
-        if (PlayoutItemWatermarks != null)
-        {
-            watermarksCopy.AddRange(
-                PlayoutItemWatermarks.Select(wm => new PlayoutItemWatermark { WatermarkId = wm.WatermarkId }));
-        }
-
         var graphicsElementsCopy = new List<PlayoutItemGraphicsElement>();
         if (PlayoutItemGraphicsElements != null)
         {
@@ -75,7 +65,6 @@ public class PlayoutItem
             InPoint = InPoint,
             OutPoint = OutPoint,
             ChapterTitle = ChapterTitle,
-            DisableWatermarks = DisableWatermarks,
             PreferredAudioLanguageCode = PreferredAudioLanguageCode,
             PreferredAudioTitle = PreferredAudioTitle,
             PreferredSubtitleLanguageCode = PreferredSubtitleLanguageCode,
@@ -83,7 +72,6 @@ public class PlayoutItem
             BlockKey = BlockKey,
             CollectionKey = CollectionKey,
             CollectionEtag = CollectionEtag,
-            PlayoutItemWatermarks = watermarksCopy,
             PlayoutItemGraphicsElements = graphicsElementsCopy,
             SchedulingContext = SchedulingContext
         };
@@ -91,13 +79,6 @@ public class PlayoutItem
 
     public PlayoutItem ForChapter(MediaChapter chapter)
     {
-        var watermarksCopy = new List<PlayoutItemWatermark>();
-        if (PlayoutItemWatermarks != null)
-        {
-            watermarksCopy.AddRange(
-                PlayoutItemWatermarks.Select(wm => new PlayoutItemWatermark { WatermarkId = wm.WatermarkId }));
-        }
-
         var graphicsElementsCopy = new List<PlayoutItemGraphicsElement>();
         if (PlayoutItemGraphicsElements != null)
         {
@@ -121,8 +102,6 @@ public class PlayoutItem
             InPoint = chapter.StartTime,
             OutPoint = chapter.EndTime,
             ChapterTitle = chapter.Title,
-            Watermarks = Watermarks,
-            DisableWatermarks = DisableWatermarks,
             PreferredAudioLanguageCode = PreferredAudioLanguageCode,
             PreferredAudioTitle = PreferredAudioTitle,
             PreferredSubtitleLanguageCode = PreferredSubtitleLanguageCode,
@@ -130,7 +109,6 @@ public class PlayoutItem
             BlockKey = BlockKey,
             CollectionKey = CollectionKey,
             CollectionEtag = CollectionEtag,
-            PlayoutItemWatermarks = watermarksCopy,
             PlayoutItemGraphicsElements = graphicsElementsCopy,
             SchedulingContext = SchedulingContext
         };

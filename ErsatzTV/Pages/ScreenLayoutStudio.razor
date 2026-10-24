@@ -116,7 +116,7 @@
                                             else
                                             {
                                                 <div class="d-flex align-center gap-1" style="color: #42a5f5; font-size: 11px;">
-                                                    <MudIcon Icon="@Icons.Material.Filled.BrandingWatermark" Size="Size.Small"/>
+                                                    <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small"/>
                                                     <span>@el.Name</span>
                                                 </div>
                                             }
@@ -193,7 +193,7 @@
                                     </div>
                                     <MudTextField @bind-Value="_selectedElement.Name" Label="Nome da Camada" Margin="Margin.Dense" Class="mb-3" />
                                     <MudSelect T="ScreenLayoutElementType" @bind-Value="_selectedElement.ElementType" Label="Tipo de Elemento" Margin="Margin.Dense" Class="mb-3">
-                                        <MudSelectItem Value="ScreenLayoutElementType.LogoWatermark">Marca d'Água (Logo)</MudSelectItem>
+                                        <MudSelectItem Value="ScreenLayoutElementType.Logo">Logotipo (Canal)</MudSelectItem>
                                         <MudSelectItem Value="ScreenLayoutElementType.TextBanner">Texto / Lower-Third</MudSelectItem>
                                         <MudSelectItem Value="ScreenLayoutElementType.ImageOverlay">Imagem / Moldura</MudSelectItem>
                                         <MudSelectItem Value="ScreenLayoutElementType.CustomHtml">HTML / Widget</MudSelectItem>
@@ -305,7 +305,7 @@
                 new()
                 {
                     Name = "Logo da Emissora",
-                    ElementType = ScreenLayoutElementType.LogoWatermark,
+                    ElementType = ScreenLayoutElementType.Logo,
                     X = 0.80,
                     Y = 0.05,
                     Width = 0.15,

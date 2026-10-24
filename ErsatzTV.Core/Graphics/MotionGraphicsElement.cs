@@ -23,7 +23,7 @@ public class MotionGraphicsElement : BaseGraphicsElement
     [YamlMember(Alias = "hold_seconds", ApplyNamingConventions = false)]
     public double? HoldSeconds { get; set; }
 
-    public WatermarkLocation Location { get; set; }
+    public ScreenLocation Location { get; set; }
 
     [YamlMember(Alias = "horizontal_margin_percent", ApplyNamingConventions = false)]
     public double? HorizontalMarginPercent { get; set; }

@@ -13,7 +13,6 @@ public interface IGraphicsEngineContextFactory
         Channel channel,
         MediaItem mediaItem,
         MediaVersion videoVersion,
-        List<WatermarkOptions> watermarks,
         List<PlayoutItemGraphicsElement> elements,
         FrameRate frameRate,
         DateTimeOffset channelStartTime,

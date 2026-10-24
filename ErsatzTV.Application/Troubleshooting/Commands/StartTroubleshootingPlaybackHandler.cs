@@ -73,8 +73,7 @@ public class StartTroubleshootingPlaybackHandler(
                     request.TroubleshootingInfo.Cpus,
                     request.TroubleshootingInfo.VideoControllers,
                     request.TroubleshootingInfo.FFmpegSettings,
-                    request.TroubleshootingInfo.FFmpegProfiles,
-                    request.TroubleshootingInfo.Watermarks
+                    request.TroubleshootingInfo.FFmpegProfiles
                 },
                 Options);
             await File.WriteAllTextAsync(

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using ErsatzTV.Core.Domain;
@@ -10,14 +10,13 @@ namespace ErsatzTV.Core.FFmpeg;
 public class FFmpegComplexFilterBuilder
 {
     private bool _boxBlur;
-    private Option<List<FadePoint>> _maybeFadePoints = None;
     private Option<IDisplaySize> _padToSize = None;
     private string _pixelFormat;
     private IDisplaySize _resolution;
     private Option<IDisplaySize> _scaleToSize = None;
     private Option<string> _subtitle;
-    private Option<ChannelWatermark> _watermark;
-    private Option<int> _watermarkIndex;
+    private Option<CoverArtOptions> _coverArt;
+    private Option<int> _coverArtIndex;
 
     public FFmpegComplexFilterBuilder WithScaling(IDisplaySize scaleToSize)
     {
@@ -41,16 +40,14 @@ public class FFmpegComplexFilterBuilder
         return this;
     }
 
-    public FFmpegComplexFilterBuilder WithWatermark(
-        Option<ChannelWatermark> watermark,
-        Option<List<FadePoint>> maybeFadePoints,
+    public FFmpegComplexFilterBuilder WithCoverArt(
+        Option<CoverArtOptions> coverArt,
         IDisplaySize resolution,
-        Option<int> watermarkIndex)
+        Option<int> coverArtIndex)
     {
-        _watermark = watermark;
-        _maybeFadePoints = maybeFadePoints;
+        _coverArt = coverArt;
         _resolution = resolution;
-        _watermarkIndex = watermarkIndex;
+        _coverArtIndex = coverArtIndex;
         return this;
     }
 
@@ -101,8 +98,8 @@ public class FFmpegComplexFilterBuilder
         string audioLabel = audioStreamIndex.Match(index => $"{audioInput}:{index}", () => "0:a");
 
         var videoFilterQueue = new List<string>();
-        var watermarkPreprocess = new List<string>();
-        string watermarkOverlay = string.Empty;
+        var coverArtPreprocess = new List<string>();
+        string coverArtOverlay = string.Empty;
 
         if (isSong)
         {
@@ -110,8 +107,7 @@ public class FFmpegComplexFilterBuilder
         }
 
         bool scaleOrPad = _scaleToSize.IsSome || _padToSize.IsSome;
-        bool usesSoftwareFilters = _padToSize.IsSome || _watermark.IsSome;
-        bool hasFadePoints = _maybeFadePoints.Map(fp => fp.Count).IfNone(0) > 0;
+        bool usesSoftwareFilters = _padToSize.IsSome || _coverArt.IsSome;
 
         var softwareFilterQueue = new List<string>();
         if (usesSoftwareFilters)
@@ -126,59 +122,27 @@ public class FFmpegComplexFilterBuilder
                 softwareFilterQueue.Add("deband");
             }
 
-            foreach (ChannelWatermark watermark in _watermark)
+            foreach (CoverArtOptions coverArt in _coverArt)
             {
-                Option<string> maybeFormats = watermark.Opacity != 100 || hasFadePoints
-                    ? "yuva420p|yuva444p|yuva422p|rgba|abgr|bgra|gbrap|ya8"
-                    : None;
+                double horizontalMargin = Math.Round(coverArt.HorizontalMarginPercent / 100.0 * _resolution.Width);
+                double verticalMargin = Math.Round(coverArt.VerticalMarginPercent / 100.0 * _resolution.Height);
 
-                foreach (string formats in maybeFormats)
+                string position = coverArt.Location switch
                 {
-                    watermarkPreprocess.Add($"format={formats}");
-                }
-
-                double horizontalMargin = Math.Round(watermark.HorizontalMarginPercent / 100.0 * _resolution.Width);
-                double verticalMargin = Math.Round(watermark.VerticalMarginPercent / 100.0 * _resolution.Height);
-
-                string position = watermark.Location switch
-                {
-                    WatermarkLocation.BottomLeft => $"x={horizontalMargin}:y=H-h-{verticalMargin}",
-                    WatermarkLocation.TopLeft => $"x={horizontalMargin}:y={verticalMargin}",
-                    WatermarkLocation.TopRight => $"x=W-w-{horizontalMargin}:y={verticalMargin}",
-                    WatermarkLocation.TopMiddle => $"x=(W-w)/2:y={verticalMargin}",
-                    WatermarkLocation.RightMiddle => $"x=W-w-{horizontalMargin}:y=(H-h)/2",
-                    WatermarkLocation.BottomMiddle => $"x=(W-w)/2:y=H-h-{verticalMargin}",
-                    WatermarkLocation.LeftMiddle => $"x={horizontalMargin}:y=(H-h)/2",
+                    ScreenLocation.BottomLeft => $"x={horizontalMargin}:y=H-h-{verticalMargin}",
+                    ScreenLocation.TopLeft => $"x={horizontalMargin}:y={verticalMargin}",
+                    ScreenLocation.TopRight => $"x=W-w-{horizontalMargin}:y={verticalMargin}",
+                    ScreenLocation.TopMiddle => $"x=(W-w)/2:y={verticalMargin}",
+                    ScreenLocation.RightMiddle => $"x=W-w-{horizontalMargin}:y=(H-h)/2",
+                    ScreenLocation.BottomMiddle => $"x=(W-w)/2:y=H-h-{verticalMargin}",
+                    ScreenLocation.LeftMiddle => $"x={horizontalMargin}:y=(H-h)/2",
                     _ => $"x=W-w-{horizontalMargin}:y=H-h-{verticalMargin}"
                 };
 
-                if (watermark.Opacity != 100)
-                {
-                    double opacity = watermark.Opacity / 100.0;
-                    watermarkPreprocess.Add($"colorchannelmixer=aa={opacity:F2}");
-                }
+                double width = Math.Round(coverArt.WidthPercent / 100.0 * _resolution.Width);
+                coverArtPreprocess.Add($"scale={width}:-1");
 
-                if (watermark.Size == WatermarkSize.Scaled)
-                {
-                    double width = Math.Round(watermark.WidthPercent / 100.0 * _resolution.Width);
-                    watermarkPreprocess.Add($"scale={width}:-1");
-                }
-
-                foreach (List<FadePoint> fadePoints in _maybeFadePoints)
-                {
-                    watermarkPreprocess.AddRange(fadePoints.Map(fp => fp.ToFilter()));
-                }
-
-                watermarkOverlay = $"overlay={position}";
-
-                if (hasFadePoints)
-                {
-                    watermarkOverlay += "," + isSong switch
-                    {
-                        true => "format=yuv420p",
-                        false => "format=nv12"
-                    };
-                }
+                coverArtOverlay = $"overlay={position}";
             }
         }
 
@@ -213,7 +177,7 @@ public class FFmpegComplexFilterBuilder
             videoFilterQueue.Add(subtitle);
         }
 
-        if (videoFilterQueue.Count != 0 || !string.IsNullOrWhiteSpace(watermarkOverlay))
+        if (videoFilterQueue.Count != 0 || !string.IsNullOrWhiteSpace(coverArtOverlay))
         {
             if (videoFilterQueue.Count != 0)
             {
@@ -222,30 +186,30 @@ public class FFmpegComplexFilterBuilder
                 complexFilter.Append(filters);
             }
 
-            if (!string.IsNullOrWhiteSpace(watermarkOverlay))
+            if (!string.IsNullOrWhiteSpace(coverArtOverlay))
             {
                 if (videoFilterQueue.Count != 0)
                 {
                     complexFilter.Append("[vt];");
                 }
 
-                var watermarkLabel = $"[{audioInput + 1}:v]";
-                foreach (int index in _watermarkIndex)
+                var coverArtLabel = $"[{audioInput + 1}:v]";
+                foreach (int index in _coverArtIndex)
                 {
-                    watermarkLabel = $"[{audioInput + 1}:{index}]";
+                    coverArtLabel = $"[{audioInput + 1}:{index}]";
                 }
 
-                if (watermarkPreprocess.Count > 0)
+                if (coverArtPreprocess.Count > 0)
                 {
-                    var joined = string.Join(",", watermarkPreprocess);
-                    complexFilter.Append(CultureInfo.InvariantCulture, $"{watermarkLabel}{joined}[wmp];");
-                    watermarkLabel = "[wmp]";
+                    var joined = string.Join(",", coverArtPreprocess);
+                    complexFilter.Append(CultureInfo.InvariantCulture, $"{coverArtLabel}{joined}[cap];");
+                    coverArtLabel = "[cap]";
                 }
 
                 complexFilter.Append(
                     videoFilterQueue.Count != 0
-                        ? $"[vt]{watermarkLabel}{watermarkOverlay}"
-                        : $"[{videoLabel}]{watermarkLabel}{watermarkOverlay}");
+                        ? $"[vt]{coverArtLabel}{coverArtOverlay}"
+                        : $"[{videoLabel}]{coverArtLabel}{coverArtOverlay}");
             }
 
             videoLabel = "[v]";

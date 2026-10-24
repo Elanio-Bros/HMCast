@@ -66,7 +66,6 @@ public class YamlPlayoutPadToNextHandler(EnumeratorCache enumeratorCache) : Yaml
                 padToNext.OfflineTail,
                 GetFillerKind(padToNext, context),
                 padToNext.CustomTitle,
-                padToNext.DisableWatermarks,
                 enumerator,
                 fallbackEnumerator,
                 executeSequence,

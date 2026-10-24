@@ -27,7 +27,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
@@ -38,7 +37,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         hardwareAccelerationMode,
         videoInputFile,
         audioInputFile,
-        watermarkInputFile,
         subtitleInputFile,
         concatInputFile,
         graphicsEngineInput,
@@ -146,7 +144,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
     protected override FilterChain SetVideoFilters(
         VideoInputFile videoInputFile,
         VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         PipelineContext context,
@@ -156,7 +153,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         string fontsFolder,
         ICollection<IPipelineStep> pipelineSteps)
     {
-        var watermarkOverlayFilterSteps = new List<IPipelineFilterStep>();
         var subtitleOverlayFilterSteps = new List<IPipelineFilterStep>();
         var graphicsEngineOverlayFilterSteps = new List<IPipelineFilterStep>();
 
@@ -179,7 +175,7 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         }
 
         // easier to use nv12 for overlay
-        if (context.HasSubtitleOverlay || context.HasWatermark || context.HasGraphicsEngine)
+        if (context.HasSubtitleOverlay || context.HasGraphicsEngine)
         {
             IPixelFormat pixelFormat = desiredState.PixelFormat.IfNone(
                 context.Is10BitOutput ? new PixelFormatYuv420P10Le() : new PixelFormatYuv420P());
@@ -201,8 +197,7 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         SetStillImageLoop(videoInputFile, videoStream, ffmpegState, desiredState, pipelineSteps);
 
         // need to download for any sort of overlay (and always for setpts)
-        if (currentState.FrameDataLocation == FrameDataLocation.Hardware) //&&
-            //(context.HasSubtitleOverlay || context.HasWatermark || context.HasGraphicsEngine))
+        if (currentState.FrameDataLocation == FrameDataLocation.Hardware)
         {
             var hardwareDownload = new HardwareDownloadFilter(currentState);
             currentState = hardwareDownload.NextState(currentState);
@@ -229,15 +224,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
             desiredState,
             fontsFolder,
             subtitleOverlayFilterSteps);
-
-        currentState = SetWatermark(
-            videoStream,
-            watermarkInputFile,
-            context,
-            ffmpegState,
-            desiredState,
-            currentState,
-            watermarkOverlayFilterSteps);
 
         SetGraphicsEngine(graphicsEngineInput, currentState, graphicsEngineOverlayFilterSteps);
 
@@ -275,10 +261,8 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
 
         return new FilterChain(
             videoInputFile.FilterSteps,
-            watermarkInputFile.Map(wm => wm.FilterSteps).IfNone([]),
             subtitleInputFile.Map(st => st.FilterSteps).IfNone([]),
             graphicsEngineInput.Map(ge => ge.FilterSteps).IfNone([]),
-            watermarkOverlayFilterSteps,
             subtitleOverlayFilterSteps,
             graphicsEngineOverlayFilterSteps,
             pixelFormatFilterSteps);
@@ -437,79 +421,7 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
         return result;
     }
 
-    private FrameState SetWatermark(
-        VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
-        PipelineContext context,
-        FFmpegState ffmpegState,
-        FrameState desiredState,
-        FrameState currentState,
-        List<IPipelineFilterStep> watermarkOverlayFilterSteps)
-    {
-        if (context.HasWatermark)
-        {
-            WatermarkInputFile watermark = watermarkInputFile.Head();
 
-            foreach (VideoStream watermarkStream in watermark.VideoStreams)
-            {
-                if (!watermarkStream.StillImage)
-                {
-                    watermark.AddOption(new DoNotIgnoreLoopInputOption());
-                }
-                else if (watermark.DesiredState.MaybeFadePoints.Map(fp => fp.Count > 0).IfNone(false))
-                {
-                    // looping is required to fade a static image in and out
-                    watermark.AddOption(new InfiniteLoopInputOption(HardwareAccelerationMode.None));
-                }
-            }
-
-            if (watermark.DesiredState.Size == WatermarkSize.Scaled)
-            {
-                watermark.FilterSteps.Add(
-                    new WatermarkScaleFilter(watermark.DesiredState, currentState.PaddedSize));
-            }
-
-            if (watermark.DesiredState.Opacity != 100)
-            {
-                watermark.FilterSteps.Add(new WatermarkOpacityFilter(watermark.DesiredState));
-            }
-
-            watermark.FilterSteps.Add(new PixelFormatFilter(new PixelFormatYuva420P()));
-
-            foreach (List<WatermarkFadePoint> fadePoints in watermark.DesiredState.MaybeFadePoints)
-            {
-                watermark.FilterSteps.AddRange(fadePoints.Map(fp => new WatermarkFadeFilter(fp)));
-            }
-
-            foreach (IPixelFormat desiredPixelFormat in desiredState.PixelFormat)
-            {
-                IPixelFormat pf = desiredPixelFormat;
-                if (desiredPixelFormat is PixelFormatNv12 nv12)
-                {
-                    foreach (IPixelFormat availablePixelFormat in AvailablePixelFormats.ForPixelFormat(nv12.Name, null))
-                    {
-                        pf = availablePixelFormat;
-                    }
-                }
-
-                var watermarkFilter = new OverlayWatermarkFilter(
-                    watermark.DesiredState,
-                    desiredState.PaddedSize,
-                    videoStream.SquarePixelFrameSize(currentState.PaddedSize),
-                    pf,
-                    _logger);
-                watermarkOverlayFilterSteps.Add(watermarkFilter);
-
-                // overlay filter with 10-bit vp9 seems to output alpha channel, so remove it with a pixel format change
-                if (videoStream.Codec == "vp9" && desiredPixelFormat.BitDepth == 10)
-                {
-                    watermarkOverlayFilterSteps.Add(new PixelFormatFilter(new PixelFormatYuv420P10Le()));
-                }
-            }
-        }
-
-        return currentState;
-    }
 
     private static FrameState SetSubtitle(
         VideoInputFile videoInputFile,
@@ -629,7 +541,7 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
             DecoderHardwareAccelerationMode: HardwareAccelerationMode.None,
             EncoderHardwareAccelerationMode: HardwareAccelerationMode.None
         } && context is
-            { HasGraphicsEngine: false, HasWatermark: false, HasSubtitleOverlay: false, ShouldDeinterlace: false };
+            { HasGraphicsEngine: false, HasSubtitleOverlay: false, ShouldDeinterlace: false };
 
         // auto_scale filter seems to muck up 10-bit software decode => hardware scale, so use software scale in that case
         useSoftwareFilter = useSoftwareFilter ||

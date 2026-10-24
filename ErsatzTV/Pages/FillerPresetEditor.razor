@@ -97,12 +97,6 @@
             </MudStack>
             <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                 <div class="d-flex">
-                    <MudText>Allow Watermarks</MudText>
-                </div>
-                <MudCheckBox @bind-Value="@_model.AllowWatermarks" For="@(() => _model.AllowWatermarks)" Dense="true"/>
-            </MudStack>
-            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                <div class="d-flex">
                     <MudText>Collection Type</MudText>
                 </div>
                 <MudSelect @bind-Value="_model.CollectionType" For="@(() => _model.CollectionType)">
@@ -340,7 +334,6 @@
                     _model.Duration = fillerPreset.Duration;
                     _model.Count = fillerPreset.Count;
                     _model.PadToNearestMinute = fillerPreset.PadToNearestMinute;
-                    _model.AllowWatermarks = fillerPreset.AllowWatermarks;
                     _model.CollectionType = fillerPreset.CollectionType;
                     _model.Collection = fillerPreset.CollectionId.HasValue
                         ? _mediaCollections.Find(c => c.Id == fillerPreset.CollectionId.Value)

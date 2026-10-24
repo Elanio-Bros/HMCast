@@ -27,7 +27,6 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
@@ -38,7 +37,6 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         hardwareAccelerationMode,
         videoInputFile,
         audioInputFile,
-        watermarkInputFile,
         subtitleInputFile,
         concatInputFile,
         graphicsEngineInput,
@@ -152,7 +150,6 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
     protected override FilterChain SetVideoFilters(
         VideoInputFile videoInputFile,
         VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         PipelineContext context,
@@ -162,7 +159,6 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         string fontsFolder,
         ICollection<IPipelineStep> pipelineSteps)
     {
-        var watermarkOverlayFilterSteps = new List<IPipelineFilterStep>();
         var subtitleOverlayFilterSteps = new List<IPipelineFilterStep>();
         var graphicsEngineOverlayFilterSteps = new List<IPipelineFilterStep>();
 
@@ -211,12 +207,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
             }
         }
 
-        // if (context.HasSubtitleOverlay || context.HasWatermark)
-        // {
-        //     IPixelFormat pixelFormat = desiredState.PixelFormat.IfNone(
-        //         context.Is10BitOutput ? new PixelFormatYuv420P10Le() : new PixelFormatYuv420P());
-        //     desiredState = desiredState with { PixelFormat = Some(pixelFormat) };
-        // }
+
 
         // vulkan scale doesn't seem to handle HDR, so we need to tonemap before scaling
         if (ffmpegState.IsHdrTonemap)
@@ -236,7 +227,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         currentState = SetCrop(videoInputFile, desiredState, currentState);
         SetStillImageLoop(videoInputFile, videoStream, ffmpegState, desiredState, pipelineSteps);
 
-        if (currentState.BitDepth == 8 && (context.HasSubtitleOverlay || context.HasWatermark ||
+        if (currentState.BitDepth == 8 && (context.HasSubtitleOverlay ||
             context.HasGraphicsEngine))
         {
             Option<IPixelFormat> desiredPixelFormat = Some((IPixelFormat)new PixelFormatYuv420P());
@@ -273,7 +264,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         // need to upload for any sort of overlay
         if (currentState is { FrameDataLocation: FrameDataLocation.Software, BitDepth: 8 }
             && !context.HasSubtitleText
-            && (context.HasSubtitleOverlay || context.HasWatermark || context.HasGraphicsEngine))
+            && (context.HasSubtitleOverlay || context.HasGraphicsEngine))
         {
             var hardwareUpload = new HardwareUploadCudaFilter(currentState.FrameDataLocation);
             currentState = hardwareUpload.NextState(currentState);
@@ -290,23 +281,14 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
             fontsFolder,
             subtitleOverlayFilterSteps);
 
-        // need to use software overlay with 10 bit primary content and graphics engine (or watermark)
-        if (currentState.FrameDataLocation is FrameDataLocation.Hardware && (context.HasGraphicsEngine || context.HasWatermark) &&
+        // need to use software overlay with 10 bit primary content and graphics engine
+        if (currentState.FrameDataLocation is FrameDataLocation.Hardware && context.HasGraphicsEngine &&
             currentState.BitDepth == 10)
         {
             var hardwareDownload = new CudaHardwareDownloadFilter(currentState.PixelFormat, None);
             currentState = hardwareDownload.NextState(currentState);
             videoInputFile.FilterSteps.Add(hardwareDownload);
         }
-
-        currentState = SetWatermark(
-            videoStream,
-            watermarkInputFile,
-            context,
-            ffmpegState,
-            desiredState,
-            currentState,
-            watermarkOverlayFilterSteps);
 
         currentState = SetGraphicsEngine(
             graphicsEngineInput,
@@ -360,7 +342,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         if (ffmpegState.EncoderHardwareAccelerationMode is HardwareAccelerationMode.Nvenc &&
             currentState.FrameDataLocation is FrameDataLocation.Hardware &&
             videoStream.ColorParams.IsUnknown &&
-            (context.HasGraphicsEngine || context.HasSubtitleOverlay || context.HasWatermark))
+            (context.HasGraphicsEngine || context.HasSubtitleOverlay))
         {
             if (pipelineSteps.All(p => p is not NoAutoScaleOutputOption))
             {
@@ -370,10 +352,8 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
 
         return new FilterChain(
             videoInputFile.FilterSteps,
-            watermarkInputFile.Map(wm => wm.FilterSteps).IfNone([]),
             subtitleInputFile.Map(st => st.FilterSteps).IfNone([]),
             graphicsEngineInput.Map(ge => ge.FilterSteps).IfNone([]),
-            watermarkOverlayFilterSteps,
             subtitleOverlayFilterSteps,
             graphicsEngineOverlayFilterSteps,
             pixelFormatFilterSteps);
@@ -421,11 +401,11 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
             {
                 //_logger.LogDebug("Using software encoder");
 
-                if ((context.HasSubtitleOverlay || context.HasWatermark || context.HasGraphicsEngine) &&
+                if ((context.HasSubtitleOverlay || context.HasGraphicsEngine) &&
                     currentState.FrameDataLocation == FrameDataLocation.Hardware)
                 {
                     _logger.LogDebug(
-                        "HasSubtitleOverlay || HasWatermark || HasGraphicsEngine && FrameDataLocation == FrameDataLocation.Hardware");
+                        "HasSubtitleOverlay || HasGraphicsEngine && FrameDataLocation == FrameDataLocation.Hardware");
 
                     var hardwareDownload = new CudaHardwareDownloadFilter(currentState.PixelFormat, None);
                     currentState = hardwareDownload.NextState(currentState);
@@ -503,92 +483,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         return result;
     }
 
-    private FrameState SetWatermark(
-        VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
-        PipelineContext context,
-        FFmpegState ffmpegState,
-        FrameState desiredState,
-        FrameState currentState,
-        List<IPipelineFilterStep> watermarkOverlayFilterSteps)
-    {
-        if (context.HasWatermark)
-        {
-            WatermarkInputFile watermark = watermarkInputFile.Head();
 
-            foreach (VideoStream watermarkStream in watermark.VideoStreams)
-            {
-                if (!watermarkStream.StillImage)
-                {
-                    watermark.AddOption(new DoNotIgnoreLoopInputOption());
-                }
-                else if (watermark.DesiredState.MaybeFadePoints.Map(fp => fp.Count > 0).IfNone(false))
-                {
-                    // looping is required to fade a static image in and out
-                    watermark.AddOption(new InfiniteLoopInputOption(HardwareAccelerationMode.None));
-                }
-            }
-
-            if (watermark.DesiredState.Size == WatermarkSize.Scaled)
-            {
-                watermark.FilterSteps.Add(
-                    new WatermarkScaleFilter(watermark.DesiredState, currentState.PaddedSize));
-            }
-
-            if (watermark.DesiredState.Opacity != 100)
-            {
-                watermark.FilterSteps.Add(new WatermarkOpacityFilter(watermark.DesiredState));
-            }
-
-            watermark.FilterSteps.Add(new PixelFormatFilter(new PixelFormatYuva420P()));
-
-            foreach (List<WatermarkFadePoint> fadePoints in watermark.DesiredState.MaybeFadePoints)
-            {
-                watermark.FilterSteps.AddRange(fadePoints.Map(fp => new WatermarkFadeFilter(fp)));
-            }
-
-            // if we're in software, it's because we need to overlay in software (watermark with fade points - loop)
-            if (currentState.FrameDataLocation is FrameDataLocation.Software)
-            {
-                foreach (IPixelFormat desiredPixelFormat in desiredState.PixelFormat)
-                {
-                    IPixelFormat pf = desiredPixelFormat;
-                    if (desiredPixelFormat is PixelFormatNv12 nv12)
-                    {
-                        foreach (IPixelFormat availablePixelFormat in AvailablePixelFormats.ForPixelFormat(
-                                     nv12.Name,
-                                     null))
-                        {
-                            pf = availablePixelFormat;
-                        }
-                    }
-
-                    var watermarkFilter = new OverlayWatermarkFilter(
-                        watermark.DesiredState,
-                        desiredState.PaddedSize,
-                        videoStream.SquarePixelFrameSize(currentState.PaddedSize),
-                        pf,
-                        _logger);
-                    watermarkOverlayFilterSteps.Add(watermarkFilter);
-                }
-            }
-            else
-            {
-                watermark.FilterSteps.Add(
-                    new HardwareUploadCudaFilter(FrameDataLocation.Software));
-
-                var watermarkFilter = new OverlayWatermarkCudaFilter(
-                    watermark.DesiredState,
-                    desiredState.PaddedSize,
-                    videoStream.SquarePixelFrameSize(currentState.PaddedSize),
-                    _logger);
-                watermarkOverlayFilterSteps.Add(watermarkFilter);
-                currentState = watermarkFilter.NextState(currentState);
-            }
-        }
-
-        return currentState;
-    }
 
     private FrameState SetSubtitle(
         VideoInputFile videoInputFile,
@@ -623,7 +518,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
                 currentState = subtitlesFilter.NextState(currentState);
                 videoInputFile.FilterSteps.Add(subtitlesFilter);
 
-                if (context.HasWatermark || context.HasGraphicsEngine)
+                if (context.HasGraphicsEngine)
                 {
                     var subtitleHardwareUpload = new HardwareUploadCudaFilter(currentState.FrameDataLocation);
                     currentState = subtitleHardwareUpload.NextState(currentState);
@@ -779,7 +674,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
         bool decodedToSoftware = ffmpegState.DecoderHardwareAccelerationMode == HardwareAccelerationMode.None;
         bool softwareEncoder = ffmpegState.EncoderHardwareAccelerationMode == HardwareAccelerationMode.None;
         bool noHardwareFilters = context is
-            { HasGraphicsEngine: false, HasWatermark: false, HasSubtitleOverlay: false, ShouldDeinterlace: false };
+            { HasGraphicsEngine: false, HasSubtitleOverlay: false, ShouldDeinterlace: false };
         bool needsToPad = currentState.PaddedSize != desiredState.PaddedSize;
 
         if (decodedToSoftware && (needsToPad || noHardwareFilters && softwareEncoder))
@@ -796,7 +691,7 @@ public class NvidiaPipelineBuilder : SoftwarePipelineBuilder
             scaleStep = new ScaleCudaFilter(
                 currentState with
                 {
-                    PixelFormat = context is { IsHdr: false, Is10BitOutput: false } && (context.HasWatermark ||
+                    PixelFormat = context is { IsHdr: false, Is10BitOutput: false } && (
                         context.HasGraphicsEngine ||
                         context.HasSubtitleOverlay ||
                         context.ShouldDeinterlace ||

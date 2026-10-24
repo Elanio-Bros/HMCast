@@ -13,7 +13,7 @@ public class ImageGraphicsElement : BaseGraphicsElement
     [YamlMember(Alias = "opacity_expression", ApplyNamingConventions = false)]
     public string OpacityExpression { get; set; }
 
-    public WatermarkLocation Location { get; set; }
+    public ScreenLocation Location { get; set; }
 
     [YamlMember(Alias = "horizontal_margin_percent", ApplyNamingConventions = false)]
     public double? HorizontalMarginPercent { get; set; }

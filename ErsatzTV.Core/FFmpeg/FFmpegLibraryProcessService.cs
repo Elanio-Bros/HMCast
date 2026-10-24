@@ -87,7 +87,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         DateTimeOffset finish,
         DateTimeOffset now,
         TimeSpan originalContentDuration,
-        List<WatermarkOptions> watermarks,
         List<PlayoutItemGraphicsElement> graphicsElements,
         string vaapiDisplay,
         VaapiDriver vaapiDriver,
@@ -401,49 +400,8 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
                 method);
         }).Flatten();
 
-        Option<WatermarkInputFile> watermarkInputFile = Option<WatermarkInputFile>.None;
         Option<GraphicsEngineInput> graphicsEngineInput = Option<GraphicsEngineInput>.None;
         Option<GraphicsEngineContext> graphicsEngineContext = Option<GraphicsEngineContext>.None;
-        List<WatermarkOptions> engineWatermarks = [];
-
-        // use ffmpeg for single permanent watermark, graphics engine for all others
-        if (graphicsElements.Count == 0 && watermarks.Count == 1 && watermarks.All(wm => wm.Watermark.Mode is ChannelWatermarkMode.Permanent))
-        {
-            foreach (var wm in watermarks)
-            {
-                List<VideoStream> videoStreams =
-                [
-                    new(
-                        await wm.ImageStreamIndex.IfNoneAsync(0),
-                        "unknown",
-                        string.Empty,
-                        new PixelFormatUnknown(),
-                        ColorParams.Default,
-                        new FrameSize(1, 1),
-                        string.Empty,
-                        string.Empty,
-                        Option<FrameRate>.None,
-                        !await IsWatermarkAnimated(ffprobePath, wm.ImagePath),
-                        ScanKind.Progressive)
-                ];
-
-                var state = new WatermarkState(
-                    None,
-                    wm.Watermark.Location,
-                    wm.Watermark.Size,
-                    wm.Watermark.WidthPercent,
-                    wm.Watermark.HorizontalMarginPercent,
-                    wm.Watermark.VerticalMarginPercent,
-                    wm.Watermark.Opacity,
-                    wm.Watermark.PlaceWithinSourceContent);
-
-                watermarkInputFile = new WatermarkInputFile(wm.ImagePath, videoStreams, state);
-            }
-        }
-        else
-        {
-            engineWatermarks.AddRange(watermarks);
-        }
 
         string videoFormat = GetVideoFormat(playbackSettings);
         Option<string> maybeVideoProfile = GetVideoProfile(videoFormat, channel.FFmpegProfile.VideoProfile);
@@ -559,7 +517,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             playbackSettings.Deinterlace);
 
         // only use graphics engine when we have elements, and are normalizing video
-        if (videoFormat != VideoFormat.Copy && (engineWatermarks.Count > 0 || graphicsElements.Count > 0))
+        if (videoFormat != VideoFormat.Copy && graphicsElements.Count > 0)
         {
             FrameRate frameRate = await playbackSettings.FrameRate
                 .IfNoneAsync(new FrameRate(videoVersion.MediaVersion.RFrameRate));
@@ -568,7 +526,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
                 channel,
                 audioVersion.MediaItem,
                 videoVersion.MediaVersion,
-                engineWatermarks,
                 graphicsElements,
                 frameRate,
                 channelStartTime,
@@ -618,7 +575,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             hwAccel,
             videoInputFile,
             audioInputFile,
-            watermarkInputFile,
             subtitleInputFile,
             Option<ConcatInputFile>.None,
             graphicsEngineInput,
@@ -638,7 +594,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             ffmpegPath,
             videoInputFile,
             audioInputFile,
-            watermarkInputFile,
             Option<ConcatInputFile>.None,
             graphicsEngineInput,
             pipeline);
@@ -844,7 +799,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             hwAccel,
             videoInputFile,
             audioInputFile,
-            Option<WatermarkInputFile>.None,
             subtitleInputFile,
             Option<ConcatInputFile>.None,
             Option<GraphicsEngineInput>.None,
@@ -860,7 +814,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         FFmpegPipeline pipeline = pipelineBuilder.Build(ffmpegState, desiredState);
 
-        return GetCommand(ffmpegPath, videoInputFile, audioInputFile, None, None, None, pipeline);
+        return GetCommand(ffmpegPath, videoInputFile, audioInputFile, None, None, pipeline);
     }
 
     public async Task<Command> Slug(
@@ -976,7 +930,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             hwAccel,
             videoInputFile,
             audioInputFile,
-            Option<WatermarkInputFile>.None,
             Option<SubtitleInputFile>.None,
             Option<ConcatInputFile>.None,
             Option<GraphicsEngineInput>.None,
@@ -992,7 +945,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         FFmpegPipeline pipeline = pipelineBuilder.Build(ffmpegState, desiredState);
 
-        return GetCommand(ffmpegPath, videoInputFile, audioInputFile, None, None, None, pipeline);
+        return GetCommand(ffmpegPath, videoInputFile, audioInputFile, None, None, pipeline);
     }
 
     public async Task<Command> ConcatChannel(
@@ -1013,7 +966,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             HardwareAccelerationMode.None,
             Option<VideoInputFile>.None,
             Option<AudioInputFile>.None,
-            Option<WatermarkInputFile>.None,
             Option<SubtitleInputFile>.None,
             concatInputFile,
             Option<GraphicsEngineInput>.None,
@@ -1029,7 +981,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             concatInputFile,
             FFmpegState.Concat(saveReports, channel.Name));
 
-        return GetCommand(ffmpegPath, None, None, None, concatInputFile, None, pipeline);
+        return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);
     }
 
     public async Task<Command> WrapSegmenter(
@@ -1093,7 +1045,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             HardwareAccelerationMode.None,
             Option<VideoInputFile>.None,
             Option<AudioInputFile>.None,
-            Option<WatermarkInputFile>.None,
             Option<SubtitleInputFile>.None,
             concatInputFile,
             Option<GraphicsEngineInput>.None,
@@ -1109,7 +1060,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             concatInputFile,
             FFmpegState.Concat(saveReports, channel.Name));
 
-        return GetCommand(ffmpegPath, None, None, None, concatInputFile, None, pipeline);
+        return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);
     }
 
     public async Task<Command> ResizeImage(
@@ -1141,7 +1092,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             HardwareAccelerationMode.None,
             videoInputFile,
             Option<AudioInputFile>.None,
-            Option<WatermarkInputFile>.None,
             Option<SubtitleInputFile>.None,
             Option<ConcatInputFile>.None,
             Option<GraphicsEngineInput>.None,
@@ -1155,7 +1105,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         FFmpegPipeline pipeline = pipelineBuilder.Resize(outputFile, new FrameSize(-1, height));
 
-        return GetCommand(ffmpegPath, videoInputFile, None, None, None, None, pipeline, false);
+        return GetCommand(ffmpegPath, videoInputFile, None, None, None, pipeline, false);
     }
 
     public Task<Either<BaseError, string>> GenerateSongImage(
@@ -1166,11 +1116,11 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         MediaVersion videoVersion,
         string videoPath,
         bool boxBlur,
-        Option<string> watermarkPath,
-        WatermarkLocation watermarkLocation,
+        Option<string> coverArtPath,
+        ScreenLocation coverArtLocation,
         int horizontalMarginPercent,
         int verticalMarginPercent,
-        int watermarkWidthPercent,
+        int coverArtWidthPercent,
         CancellationToken cancellationToken) =>
         _ffmpegProcessService.GenerateSongImage(
             ffmpegPath,
@@ -1180,11 +1130,11 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             videoVersion,
             videoPath,
             boxBlur,
-            watermarkPath,
-            watermarkLocation,
+            coverArtPath,
+            coverArtLocation,
             horizontalMarginPercent,
             verticalMarginPercent,
-            watermarkWidthPercent,
+            coverArtWidthPercent,
             cancellationToken);
 
     public async Task<Command> SeekTextSubtitle(
@@ -1216,7 +1166,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             HardwareAccelerationMode.None,
             videoInputFile,
             Option<AudioInputFile>.None,
-            Option<WatermarkInputFile>.None,
             Option<SubtitleInputFile>.None,
             Option<ConcatInputFile>.None,
             Option<GraphicsEngineInput>.None,
@@ -1230,14 +1179,13 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         FFmpegPipeline pipeline = pipelineBuilder.Seek(inputFile, codec, seek);
 
-        return GetCommand(ffmpegPath, videoInputFile, None, None, None, None, pipeline, false);
+        return GetCommand(ffmpegPath, videoInputFile, None, None, None, pipeline, false);
     }
 
     private Command GetCommand(
         string ffmpegPath,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         FFmpegPipeline pipeline,
@@ -1264,7 +1212,6 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         IList<string> arguments = CommandGenerator.GenerateArguments(
             videoInputFile,
             audioInputFile,
-            watermarkInputFile,
             concatInputFile,
             graphicsEngineInput,
             pipeline.PipelineSteps,
@@ -1368,55 +1315,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             _ => HardwareAccelerationMode.None
         };
 
-    private async Task<bool> IsWatermarkAnimated(string ffprobePath, string path)
-    {
-        try
-        {
-            var cacheKey = $"image.animated.{Path.GetFileName(path)}";
-            if (_memoryCache.TryGetValue(cacheKey, out bool animated))
-            {
-                return animated;
-            }
 
-            BufferedCommandResult result = await Cli.Wrap(ffprobePath)
-                .WithArguments(
-                [
-                    "-loglevel", "error",
-                    "-select_streams", "v:0",
-                    "-count_frames",
-                    "-show_entries", "stream=nb_read_frames",
-                    "-print_format", "csv",
-                    path
-                ])
-                .WithValidation(CommandResultValidation.None)
-                .ExecuteBufferedAsync(Encoding.UTF8);
-
-            if (result.ExitCode == 0)
-            {
-                string output = result.StandardOutput;
-                output = output.Replace("stream,", string.Empty);
-                if (int.TryParse(output, out int frameCount))
-                {
-                    bool isAnimated = frameCount > 1;
-                    _memoryCache.Set(cacheKey, isAnimated, TimeSpan.FromDays(1));
-                    return isAnimated;
-                }
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Error checking frame count for file {File} exit code {ExitCode}",
-                    path,
-                    result.ExitCode);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Error checking frame count for file {File}", path);
-        }
-
-        return false;
-    }
 
     private static HlsOptions GetHlsOptions(Channel channel, DateTimeOffset now, TimeSpan ptsOffset, string audioFormat)
     {

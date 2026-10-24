@@ -44,8 +44,6 @@ public class TroubleshootController(
         [FromQuery]
         StreamingMode streamingMode,
         [FromQuery]
-        List<int> watermark,
-        [FromQuery]
         List<int> graphicsElement,
         [FromQuery]
         string streamSelector,
@@ -80,7 +78,6 @@ public class TroubleshootController(
                     streamingEngine,
                     ffmpegProfile,
                     streamSelector,
-                    watermark,
                     graphicsElement,
                     subtitleId,
                     musicVideoCreditsTemplate,
@@ -108,9 +105,6 @@ public class TroubleshootController(
 
                 // filter ffmpeg profiles
                 troubleshootingInfo.FFmpegProfiles.RemoveAll(p => p.Id != ffmpegProfile);
-
-                // filter watermarks
-                troubleshootingInfo.Watermarks.RemoveAll(p => !watermark.Contains(p.Id));
 
                 await channelWriter.WriteAsync(
                     new StartTroubleshootingPlayback(

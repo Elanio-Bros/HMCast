@@ -11,7 +11,6 @@ public interface IPlayoutItemConverter
 
     Task<Option<Core.Next.PlayoutItem>> ToNext(
         Option<Channel> maybeChannel,
-        Option<ChannelWatermark> maybeGlobalWatermark,
         TimeSpan playoutOffset,
         PlayoutItem playoutItem,
         Option<List<Subtitle>> subtitles,

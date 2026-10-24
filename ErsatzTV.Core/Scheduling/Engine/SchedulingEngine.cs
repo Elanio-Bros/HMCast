@@ -14,7 +14,6 @@ namespace ErsatzTV.Core.Scheduling.Engine;
 public class SchedulingEngine(
     IMediaCollectionRepository mediaCollectionRepository,
     IGraphicsElementRepository graphicsElementRepository,
-    IChannelRepository channelRepository,
     ILogger<SchedulingEngine> logger)
     : ISchedulingEngine
 {
@@ -24,7 +23,6 @@ public class SchedulingEngine(
     };
 
     private readonly Dictionary<string, Option<GraphicsElement>> _graphicsElementCache = new();
-    private readonly Dictionary<string, Option<ChannelWatermark>> _watermarkCache = new();
     private readonly Dictionary<string, EnumeratorDetails> _enumerators = new();
     private readonly Dictionary<string, ImmutableList<MediaItem>> _enumeratorMediaItems = new();
     private readonly SchedulingEngineState _state = new(0);
@@ -445,7 +443,7 @@ public class SchedulingEngine(
         }
     }
 
-    public bool AddAll(string content, Option<FillerKind> fillerKind, string customTitle, bool disableWatermarks)
+    public bool AddAll(string content, Option<FillerKind> fillerKind, string customTitle)
     {
         if (!_enumerators.TryGetValue(content, out EnumeratorDetails enumeratorDetails))
         {
@@ -461,16 +459,14 @@ public class SchedulingEngine(
             enumeratorDetails,
             enumeratorCount,
             fillerKind,
-            customTitle,
-            disableWatermarks);
+            customTitle);
     }
 
     public bool AddCount(
         string content,
         int count,
         Option<FillerKind> fillerKind,
-        string customTitle,
-        bool disableWatermarks)
+        string customTitle)
     {
         if (!_enumerators.TryGetValue(content, out EnumeratorDetails enumeratorDetails))
         {
@@ -478,7 +474,7 @@ public class SchedulingEngine(
             return false;
         }
 
-        return AddCountInternal(enumeratorDetails, count, fillerKind, customTitle, disableWatermarks);
+        return AddCountInternal(enumeratorDetails, count, fillerKind, customTitle);
     }
 
     public bool AddDuration(
@@ -490,8 +486,7 @@ public class SchedulingEngine(
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks)
+        string customTitle)
     {
         if (!TimeSpanParser.TryParse(duration, out TimeSpan timeSpan))
         {
@@ -527,7 +522,6 @@ public class SchedulingEngine(
             offlineTail,
             GetFillerKind(maybeFillerKind),
             customTitle,
-            disableWatermarks,
             enumeratorDetails,
             Optional(fallbackEnumeratorDetails));
 
@@ -543,8 +537,7 @@ public class SchedulingEngine(
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks)
+        string customTitle)
     {
         if (!_enumerators.TryGetValue(content, out EnumeratorDetails enumeratorDetails))
         {
@@ -588,7 +581,6 @@ public class SchedulingEngine(
             offlineTail,
             GetFillerKind(maybeFillerKind),
             customTitle,
-            disableWatermarks,
             enumeratorDetails,
             Optional(fallbackEnumeratorDetails));
 
@@ -605,8 +597,7 @@ public class SchedulingEngine(
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks)
+        string customTitle)
     {
         if (!_enumerators.TryGetValue(content, out EnumeratorDetails enumeratorDetails))
         {
@@ -654,7 +645,6 @@ public class SchedulingEngine(
             offlineTail,
             GetFillerKind(maybeFillerKind),
             customTitle,
-            disableWatermarks,
             enumeratorDetails,
             Optional(fallbackEnumeratorDetails));
 
@@ -670,8 +660,7 @@ public class SchedulingEngine(
         bool stopBeforeEnd,
         bool offlineTail,
         Option<FillerKind> maybeFillerKind,
-        string customTitle,
-        bool disableWatermarks)
+        string customTitle)
     {
         if (!_enumerators.TryGetValue(content, out EnumeratorDetails enumeratorDetails))
         {
@@ -700,7 +689,6 @@ public class SchedulingEngine(
             offlineTail,
             GetFillerKind(maybeFillerKind),
             customTitle,
-            disableWatermarks,
             enumeratorDetails,
             Optional(fallbackEnumeratorDetails));
 
@@ -715,7 +703,6 @@ public class SchedulingEngine(
         bool offlineTail,
         FillerKind fillerKind,
         string customTitle,
-        bool disableWatermarks,
         EnumeratorDetails enumeratorDetails,
         Option<EnumeratorDetails> maybeFallbackEnumeratorDetails)
     {
@@ -751,8 +738,6 @@ public class SchedulingEngine(
                     GuideGroup = _state.PeekNextGuideGroup(),
                     FillerKind = fillerKind,
                     CustomTitle = null,
-                    DisableWatermarks = disableWatermarks,
-                    PlayoutItemWatermarks = [],
                     PlayoutItemGraphicsElements = []
                 };
 
@@ -763,16 +748,6 @@ public class SchedulingEngine(
                 else if (!string.IsNullOrWhiteSpace(_state.CustomTitle))
                 {
                     playoutItem.CustomTitle = _state.CustomTitle;
-                }
-
-                foreach (int watermarkId in _state.GetChannelWatermarkIds())
-                {
-                    playoutItem.PlayoutItemWatermarks.Add(
-                        new PlayoutItemWatermark
-                        {
-                            PlayoutItem = playoutItem,
-                            WatermarkId = watermarkId
-                        });
                 }
 
                 foreach ((int graphicsElementId, string variablesJson) in _state.GetGraphicsElements())
@@ -906,7 +881,6 @@ public class SchedulingEngine(
                 count,
                 fillerKind,
                 customTitle: null,
-                disableWatermarks: true,
                 disableFiller: true);
         }
     }
@@ -916,7 +890,6 @@ public class SchedulingEngine(
         int count,
         Option<FillerKind> fillerKind,
         string customTitle,
-        bool disableWatermarks,
         bool disableFiller = false)
     {
         var result = false;
@@ -946,9 +919,7 @@ public class SchedulingEngine(
                     OutPoint = itemDuration,
                     FillerKind = GetFillerKind(fillerKind),
                     CustomTitle = null,
-                    DisableWatermarks = disableWatermarks,
                     GuideGroup = _state.PeekNextGuideGroup(),
-                    PlayoutItemWatermarks = [],
                     PlayoutItemGraphicsElements = []
                 };
 
@@ -959,16 +930,6 @@ public class SchedulingEngine(
                 else if (!string.IsNullOrWhiteSpace(_state.CustomTitle))
                 {
                     playoutItem.CustomTitle = _state.CustomTitle;
-                }
-
-                foreach (int watermarkId in _state.GetChannelWatermarkIds())
-                {
-                    playoutItem.PlayoutItemWatermarks.Add(
-                        new PlayoutItemWatermark
-                        {
-                            PlayoutItem = playoutItem,
-                            WatermarkId = watermarkId
-                        });
                 }
 
                 foreach ((int graphicsElementId, string variablesJson) in _state.GetGraphicsElements())
@@ -1070,34 +1031,6 @@ public class SchedulingEngine(
         }
     }
 
-    public async Task WatermarkOn(List<string> watermarks)
-    {
-        foreach (string watermark in watermarks.Where(e => !string.IsNullOrWhiteSpace(e)))
-        {
-            foreach (ChannelWatermark wm in await GetChannelWatermarkByName(watermark))
-            {
-                _state.SetChannelWatermarkId(wm.Id);
-            }
-        }
-    }
-
-    public async Task WatermarkOff(List<string> watermarks)
-    {
-        if (watermarks.Count == 0)
-        {
-            _state.ClearChannelWatermarkIds();
-        }
-        else
-        {
-            foreach (string watermark in watermarks.Where(e => !string.IsNullOrWhiteSpace(e)))
-            {
-                foreach (ChannelWatermark wm in await GetChannelWatermarkByName(watermark))
-                {
-                    _state.RemoveChannelWatermarkId(wm.Id);
-                }
-            }
-        }
-    }
 
     public void PreRollOn(string content) => _state.PreRollOn(content);
 
@@ -1524,27 +1457,6 @@ public class SchedulingEngine(
         return Option<GraphicsElement>.None;
     }
 
-    private async Task<Option<ChannelWatermark>> GetChannelWatermarkByName(string name)
-    {
-        if (_watermarkCache.TryGetValue(name, out Option<ChannelWatermark> cachedWatermark))
-        {
-            foreach (ChannelWatermark channelWatermark in cachedWatermark)
-            {
-                return channelWatermark;
-            }
-        }
-        else
-        {
-            Option<ChannelWatermark> maybeWatermark = await channelRepository.GetWatermarkByName(name);
-            _watermarkCache.Add(name, maybeWatermark);
-            foreach (ChannelWatermark channelWatermark in maybeWatermark)
-            {
-                return channelWatermark;
-            }
-        }
-
-        return Option<ChannelWatermark>.None;
-    }
 
     public record SerializedState(
         int? GuideGroup,
@@ -1557,7 +1469,6 @@ public class SchedulingEngine(
         private bool _guideGroupLocked;
         private bool _guideGroupTitle;
         private readonly Dictionary<int, string> _graphicsElements = [];
-        private readonly System.Collections.Generic.HashSet<int> _channelWatermarkIds = [];
         private readonly Stack<FillerKind> _fillerKind = new();
         private Option<string> _preRollPlaylist = Option<string>.None;
 
@@ -1639,10 +1550,6 @@ public class SchedulingEngine(
         public void ClearGraphicsElements() => _graphicsElements.Clear();
         public Dictionary<int, string> GetGraphicsElements() => _graphicsElements;
 
-        public void SetChannelWatermarkId(int id) => _channelWatermarkIds.Add(id);
-        public void RemoveChannelWatermarkId(int id) => _channelWatermarkIds.Remove(id);
-        public void ClearChannelWatermarkIds() => _channelWatermarkIds.Clear();
-        public List<int> GetChannelWatermarkIds() => _channelWatermarkIds.ToList();
 
         public void PreRollOn(string playlist) => _preRollPlaylist = playlist;
         public void PreRollOff() => _preRollPlaylist = Option<string>.None;

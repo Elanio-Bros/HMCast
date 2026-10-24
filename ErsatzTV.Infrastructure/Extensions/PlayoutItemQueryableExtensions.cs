@@ -16,13 +16,11 @@ public static class PlayoutItemQueryableExtensions
             .Map(Optional);
 
     /// <summary>
-    /// Everything PlayoutItemConverter.ToNext and the graphics selectors need: playout/template
-    /// decos with watermarks and graphics elements, item watermarks and graphics elements, and
-    /// media versions/streams/metadata for each playable media item type.
+    /// Everything PlayoutItemConverter.ToNext and the graphics selectors need:
+    /// item graphics elements, and media versions/streams/metadata for each playable media item type.
     /// </summary>
     public static IQueryable<PlayoutItem> IncludeForNextPlayout(this IQueryable<PlayoutItem> dbSet) =>
         dbSet
-            .Include(i => i.Watermarks)
             .Include(i => i.PlayoutItemGraphicsElements)
             .ThenInclude(pige => pige.GraphicsElement)
             .Include(i => i.MediaItem)

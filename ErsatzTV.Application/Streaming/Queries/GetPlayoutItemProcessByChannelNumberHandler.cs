@@ -25,7 +25,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
     private readonly IFFmpegProcessService _ffmpegProcessService;
     private readonly ILogger<GetPlayoutItemProcessByChannelNumberHandler> _logger;
     private readonly IMusicVideoCreditsGenerator _musicVideoCreditsGenerator;
-    private readonly IWatermarkSelector _watermarkSelector;
     private readonly IGraphicsElementSelector _graphicsElementSelector;
     private readonly IDynamicPlayoutItemService _dynamicPlayoutItemService;
     private readonly ISongVideoGenerator _songVideoGenerator;
@@ -40,7 +39,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         IExternalJsonPlayoutItemProvider externalJsonPlayoutItemProvider,
         ISongVideoGenerator songVideoGenerator,
         IMusicVideoCreditsGenerator musicVideoCreditsGenerator,
-        IWatermarkSelector watermarkSelector,
         IGraphicsElementSelector graphicsElementSelector,
         IDynamicPlayoutItemService dynamicPlayoutItemService,
         IChannelFallbackSlateService channelFallbackSlateService,
@@ -53,7 +51,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         _externalJsonPlayoutItemProvider = externalJsonPlayoutItemProvider;
         _songVideoGenerator = songVideoGenerator;
         _musicVideoCreditsGenerator = musicVideoCreditsGenerator;
-        _watermarkSelector = watermarkSelector;
         _graphicsElementSelector = graphicsElementSelector;
         _dynamicPlayoutItemService = dynamicPlayoutItemService;
         _channelFallbackSlateService = channelFallbackSlateService;
@@ -174,7 +171,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
             .ThenInclude(mv => mv.Streams)
             .Include(i => i.MediaItem)
             .ThenInclude(mi => (mi as Image).ImageMetadata)
-            .Include(i => i.Watermarks)
             .Include(i => i.MediaItem)
             .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
@@ -185,7 +181,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
             .ThenInclude(mi => (mi as RemoteStream).RemoteStreamMetadata)
             .Include(i => i.MediaItem)
             .ThenInclude(mi => mi.MediaSkips)
-            .Include(i => i.Watermarks)
             .ForChannelAndTime(channel.MirrorSourceChannelId ?? channel.Id, now)
             .Map(o => o.ToEither<BaseError>(new UnableToLocatePlayoutItem()))
             .BindT(item => _dynamicPlayoutItemService.ValidatePlayoutItemPath(dbContext, item, cancellationToken));
@@ -328,80 +323,6 @@ SkipDbPlayoutItemQuery:
             string audioPath = playoutItemWithPath.Path;
             MediaVersion audioVersion = version;
 
-            Option<ChannelWatermark> maybeGlobalWatermark = await dbContext.ConfigElements
-                .GetValue<int>(ConfigElementKey.FFmpegGlobalWatermarkId, cancellationToken)
-                .BindT(watermarkId => dbContext.ChannelWatermarks
-                    .SelectOneAsync(w => w.Id, w => w.Id == watermarkId, cancellationToken));
-
-            List<WatermarkOptions> watermarks = _watermarkSelector.SelectWatermarks(
-                maybeGlobalWatermark,
-                channel,
-                playoutItemWithPath.PlayoutItem,
-                now,
-                shouldLogMessages: true);
-
-            // HMCast 3.0: Screen Layout Studio - Integração de Overlays no Pipeline FFmpeg
-            Option<ScreenLayout> maybeScreenLayout = _screenLayoutEngine.ResolveActiveLayout(null, channel);
-            if (maybeScreenLayout.IsNone && channel.ScreenLayoutId.HasValue)
-            {
-                maybeScreenLayout = await dbContext.ScreenLayouts
-                    .Include(l => l.Elements)
-                    .Include(l => l.Rules)
-                    .FirstOrDefaultAsync(l => l.Id == channel.ScreenLayoutId.Value, cancellationToken);
-            }
-
-            foreach (ScreenLayout layout in maybeScreenLayout)
-            {
-                if (layout.Elements != null && layout.Elements.Count > 0)
-                {
-                    _logger.LogInformation("Applying Screen Layout '{LayoutName}' with {Count} elements to channel {ChannelNumber}", layout.Name, layout.Elements.Count, channel.Number);
-
-                    foreach (ScreenLayoutElement element in layout.Elements.OrderBy(e => e.ZIndex))
-                    {
-                        if (string.IsNullOrWhiteSpace(element.ContentPath) || !File.Exists(element.ContentPath))
-                        {
-                            continue;
-                        }
-
-                        // Verificar regras de automação (ex: esconder durante intervalos comerciais)
-                        bool isCommercial = playoutItemWithPath.PlayoutItem.FillerKind != FillerKind.None;
-                        bool isHidden = layout.Rules != null && layout.Rules.Any(r =>
-                            r.ElementId == element.Id &&
-                            r.Trigger == ScreenLayoutRuleTrigger.CommercialBreak &&
-                            r.Action == ScreenLayoutRuleAction.Hide &&
-                            isCommercial);
-
-                        if (isHidden)
-                        {
-                            continue;
-                        }
-
-                        int resWidth = channel.FFmpegProfile?.Resolution?.Width ?? 1920;
-                        int resHeight = channel.FFmpegProfile?.Resolution?.Height ?? 1080;
-
-                        double hMargin = element.X <= 1.0 ? element.X * 100.0 : (element.X / (double)resWidth) * 100.0;
-                        double vMargin = element.Y <= 1.0 ? element.Y * 100.0 : (element.Y / (double)resHeight) * 100.0;
-                        double wPercent = element.Width <= 1.0 ? element.Width * 100.0 : (element.Width / (double)resWidth) * 100.0;
-
-                        var layoutWatermark = new ChannelWatermark
-                        {
-                            Name = element.Name,
-                            Mode = ChannelWatermarkMode.Permanent,
-                            Size = WatermarkSize.Scaled,
-                            WidthPercent = Math.Clamp(wPercent, 1.0, 100.0),
-                            HorizontalMarginPercent = Math.Clamp(hMargin, 0.0, 100.0),
-                            VerticalMarginPercent = Math.Clamp(vMargin, 0.0, 100.0),
-                            Opacity = (int)Math.Clamp(element.Opacity * 100, 0, 100),
-                            Location = WatermarkLocation.TopLeft,
-                            Image = element.ContentPath,
-                            ImageSource = ChannelWatermarkImageSource.Custom
-                        };
-
-                        watermarks.Add(new WatermarkOptions(layoutWatermark, element.ContentPath, Option<int>.None));
-                    }
-                }
-            }
-
             if (playoutItemWithPath.PlayoutItem.MediaItem is Song song)
             {
                 (videoPath, videoVersion) = await _songVideoGenerator.GenerateSongVideo(
@@ -411,36 +332,6 @@ SkipDbPlayoutItemQuery:
                     ffprobePath,
                     playoutItemWithPath.PlayoutItem.Id,
                     cancellationToken);
-
-                // override watermark as song_progress_overlay.png
-                if (videoVersion is BackgroundImageMediaVersion { IsSongWithProgress: true })
-                {
-                    double ratio = channel.FFmpegProfile.Resolution.Width /
-                                   (double)channel.FFmpegProfile.Resolution.Height;
-                    bool is43 = Math.Abs(ratio - 4.0 / 3.0) < 0.01;
-                    string image = is43 ? "song_progress_overlay_43.png" : "song_progress_overlay.png";
-
-                    var progressWatermark = new ChannelWatermark
-                    {
-                        Mode = ChannelWatermarkMode.Permanent,
-                        Size = WatermarkSize.Scaled,
-                        WidthPercent = 100,
-                        HorizontalMarginPercent = 0,
-                        VerticalMarginPercent = 0,
-                        Opacity = 100,
-                        Location = WatermarkLocation.TopLeft,
-                        ImageSource = ChannelWatermarkImageSource.Resource,
-                        Image = image
-                    };
-
-                    var progressWatermarkOption = new WatermarkOptions(
-                        progressWatermark,
-                        Path.Combine(FileSystemLayout.ResourcesCacheFolder, progressWatermark.Image),
-                        Option<int>.None);
-
-                    watermarks.Clear();
-                    watermarks.Add(progressWatermarkOption);
-                }
             }
 
             List<PlayoutItemGraphicsElement> graphicsElements = _graphicsElementSelector.SelectGraphicsElements(
@@ -531,7 +422,6 @@ SkipDbPlayoutItemQuery:
                 finish,
                 effectiveNow,
                 originalDuration,
-                watermarks,
                 graphicsElements,
                 channel.FFmpegProfile.VaapiDisplay,
                 channel.FFmpegProfile.VaapiDriver,

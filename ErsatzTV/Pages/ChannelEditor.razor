@@ -8,7 +8,6 @@
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Templates
-@using ErsatzTV.Application.Watermarks
 @using ErsatzTV.Core.Domain.Filler
 @using ErsatzTV.Validators
 @using FluentValidation.Results
@@ -425,23 +424,6 @@ else
         <MudElement HtmlTag="img" src="@(string.IsNullOrWhiteSpace(_model.ExternalLogoUrl) ? _model.Logo.UrlWithContentType : _model.ExternalLogoUrl)" Style="max-height: 50px"/>
     }
 </MudStack>
-@if (_model.Mode != ChannelMode.Radio)
-{
-    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-        <div class="d-flex">
-            <MudText>Watermark</MudText>
-        </div>
-        <MudSelect @bind-Value="_model.WatermarkId" For="@(() => _model.WatermarkId)"
-                   Disabled="@(_model.StreamingMode == StreamingMode.HttpLiveStreamingDirect)"
-                   Clearable="true">
-            <MudSelectItem T="int?" Value="@((int?)null)">(none)</MudSelectItem>
-            @foreach (WatermarkViewModel watermark in _watermarks)
-            {
-                <MudSelectItem T="int?" Value="@watermark.Id">@watermark.Name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudStack>
-}
 <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
     <div class="d-flex">
         <MudText>Fallback Filler</MudText>
@@ -471,7 +453,6 @@ else
     private List<ChannelViewModel> _channels = [];
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private List<LanguageCodeViewModel> _availableCultures = [];
-    private List<WatermarkViewModel> _watermarks = [];
     private List<FillerPresetViewModel> _fillerPresets = [];
     private List<string> _musicVideoCreditsTemplates = [];
     private List<string> _streamSelectors = [];
@@ -511,7 +492,6 @@ else
                 LoadDataAsync(() => Mediator.Send(new GetAllChannels(), token), r => _channels = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllFFmpegProfiles(), token), r => _ffmpegProfiles = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllLanguageCodes(), token), r => _availableCultures = r),
-                LoadDataAsync(() => Mediator.Send(new GetAllWatermarks(), token), r => _watermarks = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllFillerPresets(), token)
                     .Map(list => list.Filter(vm => vm.FillerKind == FillerKind.Fallback).ToList()), r => _fillerPresets = r),
                 LoadDataAsync(() => Mediator.Send(new GetMusicVideoCreditTemplates(), token), r => _musicVideoCreditsTemplates = r),
@@ -556,7 +536,6 @@ else
                         _model.StreamSelector = channelViewModel.StreamSelector;
                         _model.PreferredAudioLanguageCode = channelViewModel.PreferredAudioLanguageCode;
                         _model.PreferredAudioTitle = channelViewModel.PreferredAudioTitle;
-                        _model.WatermarkId = channelViewModel.WatermarkId;
                         _model.FallbackFillerId = channelViewModel.FallbackFillerId;
                         _model.PreferredSubtitleLanguageCode = channelViewModel.PreferredSubtitleLanguageCode;
                         _model.SubtitleMode = channelViewModel.SubtitleMode;

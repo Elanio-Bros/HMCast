@@ -37,7 +37,6 @@ public class ChannelConfigConverterTests
         StreamingEngine: StreamingEngine.Next,
         NextEngineTextSubtitleMode: default,
         StreamingMode: StreamingMode.HttpLiveStreamingSegmenter,
-        WatermarkId: null,
         FallbackFillerId: null,
         PlayoutCount: 0,
         PreferredSubtitleLanguageCode: null!,

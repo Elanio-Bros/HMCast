@@ -85,7 +85,6 @@ public class YamlPlayoutPadUntilHandler(EnumeratorCache enumeratorCache) : YamlP
                 padUntil.OfflineTail,
                 GetFillerKind(padUntil, context),
                 padUntil.CustomTitle,
-                padUntil.DisableWatermarks,
                 enumerator,
                 fallbackEnumerator,
                 executeSequence,

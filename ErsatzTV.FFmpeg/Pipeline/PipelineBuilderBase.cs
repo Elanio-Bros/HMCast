@@ -27,14 +27,12 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
     private readonly string _reportsFolder;
     private readonly Option<SubtitleInputFile> _subtitleInputFile;
     private readonly Option<VideoInputFile> _videoInputFile;
-    private readonly Option<WatermarkInputFile> _watermarkInputFile;
 
     protected PipelineBuilderBase(
         IFFmpegCapabilities ffmpegCapabilities,
         HardwareAccelerationMode hardwareAccelerationMode,
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<ConcatInputFile> concatInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
@@ -46,7 +44,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         _hardwareAccelerationMode = hardwareAccelerationMode;
         _videoInputFile = videoInputFile;
         _audioInputFile = audioInputFile;
-        _watermarkInputFile = watermarkInputFile;
         _subtitleInputFile = subtitleInputFile;
         _concatInputFile = concatInputFile;
         _graphicsEngineInput = graphicsEngineInput;
@@ -257,7 +254,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         var context = new PipelineContext(
             _hardwareAccelerationMode,
             _graphicsEngineInput.IsSome,
-            _watermarkInputFile.IsSome,
             _subtitleInputFile.Map(s => s is { IsImageBased: true, Method: SubtitleMethod.Burn }).IfNone(false),
             _subtitleInputFile.Map(s => s is { IsImageBased: false, Method: SubtitleMethod.Burn }).IfNone(false),
             desiredState.Deinterlaced && videoStream.ScanKind is ScanKind.Interlaced,
@@ -323,7 +319,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         var complexFilter = new ComplexFilter(
             _videoInputFile,
             _audioInputFile,
-            _watermarkInputFile,
             _subtitleInputFile,
             _graphicsEngineInput,
             context,
@@ -663,7 +658,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         FilterChain filterChain = SetVideoFilters(
             videoInputFile,
             videoStream with { PixelFormat = videoStreamPixelFormat },
-            _watermarkInputFile,
             _subtitleInputFile,
             _graphicsEngineInput,
             context,
@@ -728,7 +722,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
     protected abstract FilterChain SetVideoFilters(
         VideoInputFile videoInputFile,
         VideoStream videoStream,
-        Option<WatermarkInputFile> watermarkInputFile,
         Option<SubtitleInputFile> subtitleInputFile,
         Option<GraphicsEngineInput> graphicsEngineInput,
         PipelineContext context,

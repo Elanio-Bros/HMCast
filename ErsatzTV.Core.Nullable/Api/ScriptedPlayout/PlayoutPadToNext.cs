@@ -33,6 +33,4 @@ public record PlayoutPadToNext
 
     [Description("Overrides the title used in the EPG")]
     public string? CustomTitle { get; set; }
-
-    public bool DisableWatermarks { get; set; }
 }

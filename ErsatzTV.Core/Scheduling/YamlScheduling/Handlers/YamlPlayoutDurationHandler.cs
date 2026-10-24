@@ -63,7 +63,6 @@ public class YamlPlayoutDurationHandler(EnumeratorCache enumeratorCache) : YamlP
                 duration.OfflineTail,
                 GetFillerKind(duration, context),
                 duration.CustomTitle,
-                duration.DisableWatermarks,
                 enumerator,
                 fallbackEnumerator,
                 executeSequence,
@@ -86,7 +85,6 @@ public class YamlPlayoutDurationHandler(EnumeratorCache enumeratorCache) : YamlP
         bool offlineTail,
         FillerKind fillerKind,
         string customTitle,
-        bool disableWatermarks,
         IMediaCollectionEnumerator enumerator,
         Option<IMediaCollectionEnumerator> fallbackEnumerator,
         Func<string, Task> executeSequence,
@@ -124,20 +122,8 @@ public class YamlPlayoutDurationHandler(EnumeratorCache enumeratorCache) : YamlP
                     GuideGroup = context.PeekNextGuideGroup(),
                     FillerKind = fillerKind,
                     CustomTitle = string.IsNullOrWhiteSpace(customTitle) ? null : customTitle,
-                    DisableWatermarks = disableWatermarks,
-                    PlayoutItemWatermarks = [],
                     PlayoutItemGraphicsElements = []
                 };
-
-                foreach (int watermarkId in context.GetChannelWatermarkIds())
-                {
-                    playoutItem.PlayoutItemWatermarks.Add(
-                        new PlayoutItemWatermark
-                        {
-                            PlayoutItem = playoutItem,
-                            WatermarkId = watermarkId
-                        });
-                }
 
                 foreach ((int graphicsElementId, string variablesJson) in context.GetGraphicsElements())
                 {

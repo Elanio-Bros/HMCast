@@ -1,4 +1,4 @@
-﻿namespace ErsatzTV.Core.Domain.Filler;
+namespace ErsatzTV.Core.Domain.Filler;
 
 public class FillerPreset
 {
@@ -9,7 +9,6 @@ public class FillerPreset
     public TimeSpan? Duration { get; set; }
     public int? Count { get; set; }
     public int? PadToNearestMinute { get; set; }
-    public bool AllowWatermarks { get; set; }
     public CollectionType CollectionType { get; set; }
     public int? CollectionId { get; set; }
     public Collection Collection { get; set; }

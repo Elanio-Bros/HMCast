@@ -8,7 +8,6 @@
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Templates
-@using ErsatzTV.Application.Watermarks
 @using ErsatzTV.Core.Domain.Filler
 @using ErsatzTV.Validators
 @using FluentValidation.Results
@@ -187,17 +186,6 @@
 
                             <MudTextField @bind-Value="_model.ExternalLogoUrl" For="@(() => _model.ExternalLogoUrl)" Label="Ou URL Externa do Logotipo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4" />
 
-                            @if (_model.Mode != ChannelMode.Radio)
-                            {
-                                <MudSelect @bind-Value="_model.WatermarkId" For="@(() => _model.WatermarkId)" Label="Marca d'Água (Watermark)" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" Class="mb-4">
-                                    <MudSelectItem T="int?" Value="@((int?)null)">(Nenhuma)</MudSelectItem>
-                                    @foreach (WatermarkViewModel watermark in _watermarks)
-                                    {
-                                        <MudSelectItem T="int?" Value="@watermark.Id">@watermark.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            }
-
                             <MudSelect @bind-Value="_model.FallbackFillerId" For="@(() => _model.FallbackFillerId)" Label="Filler de Preenchimento Padrão" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
                                 <MudSelectItem T="int?" Value="@((int?)null)">(Nenhum)</MudSelectItem>
                                 @foreach (FillerPresetViewModel fillerPreset in _fillerPresets)
@@ -241,7 +229,6 @@
     private List<ChannelViewModel> _channels = [];
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private List<LanguageCodeViewModel> _availableCultures = [];
-    private List<WatermarkViewModel> _watermarks = [];
     private List<FillerPresetViewModel> _fillerPresets = [];
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<PlaylistViewModel> _playlists = [];
@@ -283,7 +270,6 @@
             _channels = await Mediator.Send(new GetAllChannels(), token);
             _ffmpegProfiles = await Mediator.Send(new GetAllFFmpegProfiles(), token);
             _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
-            _watermarks = await Mediator.Send(new GetAllWatermarks(), token);
             _fillerPresets = await Mediator.Send(new GetAllFillerPresets(), token)
                 .Map(list => list.Filter(vm => vm.FillerKind == FillerKind.Fallback).ToList());
             _mediaCollections = await Mediator.Send(new GetAllCollections(), token);
@@ -323,7 +309,6 @@
                         _model.StreamSelector = channelViewModel.StreamSelector;
                         _model.PreferredAudioLanguageCode = channelViewModel.PreferredAudioLanguageCode;
                         _model.PreferredAudioTitle = channelViewModel.PreferredAudioTitle;
-                        _model.WatermarkId = channelViewModel.WatermarkId;
                         _model.FallbackFillerId = channelViewModel.FallbackFillerId;
                         _model.PreferredSubtitleLanguageCode = channelViewModel.PreferredSubtitleLanguageCode;
                         _model.SubtitleMode = channelViewModel.SubtitleMode;

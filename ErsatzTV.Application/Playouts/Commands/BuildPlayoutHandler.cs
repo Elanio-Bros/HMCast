@@ -223,18 +223,16 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     if (result.AddedItems.Count > 0)
                     {
                         changeCount += 1;
-                        bool anyWatermarks = result.AddedItems.Any(i =>
-                            i.PlayoutItemWatermarks is not null && i.PlayoutItemWatermarks.Count > 0);
                         bool anyGraphicsElements = result.AddedItems.Any(i =>
                             i.PlayoutItemGraphicsElements is not null && i.PlayoutItemGraphicsElements.Count > 0);
-                        if (anyWatermarks || anyGraphicsElements)
+                        if (anyGraphicsElements)
                         {
-                            // need to use slow ef core to also insert watermarks and graphics elements properly
+                            // need to use slow ef core to also insert graphics elements properly
                             await dbContext.AddRangeAsync(result.AddedItems, cancellationToken);
                         }
                         else
                         {
-                            // no watermarks or graphics, bulk insert is ok
+                            // no graphics, bulk insert is ok
                             await dbContext.BulkInsertAsync(result.AddedItems, cancellationToken: cancellationToken);
                         }
                     }
@@ -432,9 +430,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .AsNoTracking()
             .Where(ps => ps.Playouts.Any(p => p.Id == playoutId))
             .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.ProgramScheduleItemWatermarks)
-            .ThenInclude(psi => psi.Watermark)
-            .Include(ps => ps.Items)
             .ThenInclude(psi => psi.ProgramScheduleItemGraphicsElements)
             .ThenInclude(psi => psi.GraphicsElement)
             .Include(ps => ps.Items)
@@ -456,10 +451,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
             .AsNoTracking()
             .Where(pt => pt.PlayoutId == playoutId)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.ProgramScheduleItemWatermarks)
-            .ThenInclude(psi => psi.Watermark)
             .Include(a => a.ProgramSchedule)
             .ThenInclude(ps => ps.Items)
             .ThenInclude(psi => psi.ProgramScheduleItemGraphicsElements)

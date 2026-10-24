@@ -12,7 +12,6 @@ public class GraphicsEngineContextFactory(IGraphicsElementLoader graphicsElement
         Channel channel,
         MediaItem mediaItem,
         MediaVersion videoVersion,
-        List<WatermarkOptions> watermarks,
         List<PlayoutItemGraphicsElement> elements,
         FrameRate frameRate,
         DateTimeOffset channelStartTime,
@@ -23,12 +22,12 @@ public class GraphicsEngineContextFactory(IGraphicsElementLoader graphicsElement
         TimeSpan contentTotalDuration,
         CancellationToken cancellationToken)
     {
-        if (watermarks.Count == 0 && elements.Count == 0)
+        if (elements.Count == 0)
         {
             return None;
         }
 
-        List<GraphicsElementContext> elementContexts = [.. watermarks.Select(wm => new WatermarkElementContext(wm))];
+        List<GraphicsElementContext> elementContexts = [];
 
         var context = new GraphicsEngineContext(
             channel.Number,

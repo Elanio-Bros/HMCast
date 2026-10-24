@@ -339,16 +339,6 @@ public abstract class ProgramScheduleItemCommandBase
         result.RespectMediaSkipChapters = item.RespectMediaSkipChapters;
         result.FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers;
 
-        foreach (int watermarkId in item.WatermarkIds)
-        {
-            result.ProgramScheduleItemWatermarks ??= [];
-            result.ProgramScheduleItemWatermarks.Add(
-                new ProgramScheduleItemWatermark
-                {
-                    ProgramScheduleItem = result,
-                    WatermarkId = watermarkId
-                });
-        }
 
         foreach (int graphicsElementId in item.GraphicsElementIds)
         {

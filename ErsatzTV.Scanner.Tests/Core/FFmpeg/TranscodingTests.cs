@@ -90,19 +90,6 @@ public class TranscodingTests
         WithPadding
     }
 
-    public enum Watermark
-    {
-        None,
-        PermanentOpaqueScaled,
-        PermanentOpaqueActualSize,
-        PermanentTransparentScaled,
-        PermanentTransparentActualSize,
-        IntermittentOpaque,
-        IntermittentTransparent
-
-        // TODO: animated vs static
-    }
-
     public enum Subtitle
     {
         None,
@@ -112,15 +99,6 @@ public class TranscodingTests
 
     private class TestData
     {
-        public static Watermark[] Watermarks =
-        [
-            Watermark.None,
-            Watermark.PermanentOpaqueScaled,
-            // Watermark.PermanentOpaqueActualSize,
-            // Watermark.PermanentTransparentScaled,
-            // Watermark.PermanentTransparentActualSize
-        ];
-
         public static Subtitle[] Subtitles =
         [
             Subtitle.None,
@@ -229,8 +207,6 @@ public class TranscodingTests
     [Test]
     [Combinatorial]
     public async Task TranscodeSong(
-        [ValueSource(typeof(TestData), nameof(TestData.Watermarks))]
-        Watermark watermark,
         [ValueSource(typeof(TestData), nameof(TestData.Resolutions))]
         Resolution profileResolution,
         [ValueSource(typeof(TestData), nameof(TestData.BitDepths))]
@@ -251,13 +227,6 @@ public class TranscodingTests
         var tempFilePool = new TempFilePool();
 
         ImageCache mockImageCache = Substitute.For<ImageCache>(fileSystem, localFileSystem, tempFilePool);
-
-        // always return the static watermark resource
-        mockImageCache.GetPathForImage(
-                Arg.Any<string>(),
-                Arg.Is<ArtworkKind>(x => x == ArtworkKind.Watermark),
-                Arg.Any<Option<int>>())
-            .Returns(Path.Combine(TestContext.CurrentContext.TestDirectory, "Resources", "ErsatzTV.png"));
 
         mockImageCache.GetPathForImage(
                 Arg.Any<string>(),
@@ -375,17 +344,6 @@ public class TranscodingTests
 
         DateTimeOffset now = DateTimeOffset.Now;
 
-        WatermarkSelector watermarkSelector = new WatermarkSelector(
-            new MockFileSystem(),
-            mockImageCache,
-            LoggerFactory.CreateLogger<WatermarkSelector>());
-
-        List<WatermarkOptions> watermarks = [];
-        foreach (var wm in GetWatermark(watermark))
-        {
-            watermarks.AddRange(watermarkSelector.GetWatermarkOptions(channel, wm, Option<ChannelWatermark>.None, shouldLogMessages: true));
-        }
-
         PlayoutItemResult playoutItemResult = await service.ForPlayoutItem(
             ExecutableName("ffmpeg"),
             ExecutableName("ffprobe"),
@@ -404,7 +362,6 @@ public class TranscodingTests
             now + TimeSpan.FromSeconds(3),
             now,
             TimeSpan.FromSeconds(3),
-            watermarks,
             [],
             "drm",
             VaapiDriver.iHD,
@@ -455,8 +412,6 @@ public class TranscodingTests
         ScalingBehavior scalingBehavior,
         [ValueSource(typeof(TestData), nameof(TestData.VideoScanKinds))]
         VideoScanKind videoScanKind,
-        [ValueSource(typeof(TestData), nameof(TestData.Watermarks))]
-        Watermark watermark,
         [ValueSource(typeof(TestData), nameof(TestData.Subtitles))]
         Subtitle subtitle,
         [ValueSource(typeof(TestData), nameof(TestData.VideoFormats))]
@@ -589,8 +544,6 @@ public class TranscodingTests
 
         DateTimeOffset now = DateTimeOffset.Now;
 
-        Option<ChannelWatermark> channelWatermark = GetWatermark(watermark);
-
         ChannelSubtitleMode subtitleMode = subtitle switch
         {
             Subtitle.Picture or Subtitle.Text => ChannelSubtitleMode.Any,
@@ -669,15 +622,6 @@ public class TranscodingTests
                     or OverlaySubtitleVaapiFilter);
 
             hasSubtitleFilters.ShouldBe(subtitle != Subtitle.None);
-
-            bool hasWatermarkFilters = filterChain.WatermarkOverlayFilterSteps.Any(s =>
-                                           s is OverlayWatermarkFilter or OverlayWatermarkCudaFilter
-                                               or OverlayWatermarkQsvFilter) ||
-                                       filterChain.GraphicsEngineOverlayFilterSteps.Any(s =>
-                                           s is OverlayGraphicsEngineFilter or OverlayGraphicsEngineCudaFilter
-                                               or OverlayGraphicsEngineVaapiFilter);
-
-            hasWatermarkFilters.ShouldBe(watermark != Watermark.None);
         }
 
         FFmpegLibraryProcessService service = GetService();
@@ -699,28 +643,6 @@ public class TranscodingTests
             SubtitleMode = subtitleMode
         };
 
-        var tempFilePool = new TempFilePool();
-
-        ImageCache mockImageCache = Substitute.For<ImageCache>(fileSystem, localFileSystem, tempFilePool);
-
-        // always return the static watermark resource
-        mockImageCache.GetPathForImage(
-                Arg.Any<string>(),
-                Arg.Is<ArtworkKind>(x => x == ArtworkKind.Watermark),
-                Arg.Any<Option<int>>())
-            .Returns(Path.Combine(TestContext.CurrentContext.TestDirectory, "Resources", "ErsatzTV.png"));
-
-        WatermarkSelector watermarkSelector = new WatermarkSelector(
-            new RealFileSystem(),
-            mockImageCache,
-            LoggerFactory.CreateLogger<WatermarkSelector>());
-
-        List<WatermarkOptions> watermarks = [];
-        foreach (var wm in channelWatermark)
-        {
-            watermarks.AddRange(watermarkSelector.GetWatermarkOptions(channel, wm, Option<ChannelWatermark>.None, shouldLogMessages: true));
-        }
-
         var mediaItem = new OtherVideo { MediaVersions = [v] };
 
         PlayoutItemResult playoutItemResult = await service.ForPlayoutItem(
@@ -741,7 +663,6 @@ public class TranscodingTests
             now + TimeSpan.FromSeconds(3),
             now,
             TimeSpan.FromSeconds(3),
-            watermarks,
             [],
             "drm",
             VaapiDriver.iHD,
@@ -773,77 +694,6 @@ public class TranscodingTests
             localStatisticsProvider,
             streamingMode,
             () => v);
-    }
-
-    private Option<ChannelWatermark> GetWatermark(Watermark watermark)
-    {
-        switch (watermark)
-        {
-            case Watermark.None:
-                break;
-            case Watermark.IntermittentOpaque:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Intermittent,
-                    Image = "ASDF",
-                    // TODO: how do we make sure this actually appears
-                    FrequencyMinutes = 1,
-                    DurationSeconds = 2,
-                    Opacity = 100
-                };
-            case Watermark.IntermittentTransparent:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Intermittent,
-                    Image = "ASDF",
-                    // TODO: how do we make sure this actually appears
-                    FrequencyMinutes = 1,
-                    DurationSeconds = 2,
-                    Opacity = 80
-                };
-            case Watermark.PermanentOpaqueScaled:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Image = "ASDF",
-                    Opacity = 100,
-                    Size = WatermarkSize.Scaled,
-                    WidthPercent = 15
-                };
-            case Watermark.PermanentOpaqueActualSize:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Image = "ASDF",
-                    Opacity = 100,
-                    Size = WatermarkSize.ActualSize
-                };
-            case Watermark.PermanentTransparentScaled:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Image = "ASDF",
-                    Opacity = 80,
-                    Size = WatermarkSize.Scaled,
-                    WidthPercent = 15
-                };
-            case Watermark.PermanentTransparentActualSize:
-                return new ChannelWatermark
-                {
-                    ImageSource = ChannelWatermarkImageSource.Custom,
-                    Mode = ChannelWatermarkMode.Permanent,
-                    Image = "ASDF",
-                    Opacity = 80,
-                    Size = WatermarkSize.ActualSize
-                };
-        }
-
-        return Option<ChannelWatermark>.None;
     }
 
     private static async Task GenerateTestFile(
@@ -982,13 +832,6 @@ public class TranscodingTests
     private static FFmpegLibraryProcessService GetService()
     {
         IImageCache? imageCache = Substitute.For<IImageCache>();
-
-        // always return the static watermark resource
-        imageCache.GetPathForImage(
-                Arg.Any<string>(),
-                Arg.Is<ArtworkKind>(x => x == ArtworkKind.Watermark),
-                Arg.Any<Option<int>>())
-            .Returns(Path.Combine(TestContext.CurrentContext.TestDirectory, "Resources", "ErsatzTV.png"));
 
         imageCache.GetPathForImage(
                 Arg.Any<string>(),

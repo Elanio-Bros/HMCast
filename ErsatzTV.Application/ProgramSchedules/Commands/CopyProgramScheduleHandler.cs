@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
@@ -50,12 +50,6 @@ public class
             item.ProgramScheduleId = 0;
             item.ProgramSchedule = schedule;
 
-            foreach (ProgramScheduleItemWatermark watermark in item.ProgramScheduleItemWatermarks)
-            {
-                DetachEntity(dbContext, watermark);
-                watermark.ProgramScheduleItemId = 0;
-                watermark.ProgramScheduleItem = item;
-            }
 
             foreach (ProgramScheduleItemGraphicsElement graphicsElement in item.ProgramScheduleItemGraphicsElements)
             {
@@ -86,8 +80,6 @@ public class
         CancellationToken cancellationToken) =>
         dbContext.ProgramSchedules
             .AsNoTracking()
-            .Include(ps => ps.Items)
-            .ThenInclude(ps => ps.ProgramScheduleItemWatermarks)
             .Include(ps => ps.Items)
             .ThenInclude(ps => ps.ProgramScheduleItemGraphicsElements)
             .SelectOneAsync(p => p.Id, p => p.Id == request.ProgramScheduleId, cancellationToken)
