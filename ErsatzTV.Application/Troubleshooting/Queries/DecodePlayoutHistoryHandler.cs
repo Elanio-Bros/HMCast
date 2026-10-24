@@ -15,7 +15,7 @@ public class DecodePlayoutHistoryHandler(IDbContextFactory<TvContext> dbContextF
     {
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        var decodedKey = JsonConvert.DeserializeObject<BlockItemHistoryKey>(request.PlayoutHistory.Key);
+        var decodedKey = JsonConvert.DeserializeObject<PlayoutHistoryKey>(request.PlayoutHistory.Key);
 
         PlaybackOrder playbackOrder = decodedKey.PlaybackOrder ?? PlaybackOrder.None;
         CollectionType collectionType = decodedKey.CollectionType ?? CollectionType.Collection;
@@ -86,8 +86,7 @@ public class DecodePlayoutHistoryHandler(IDbContextFactory<TvContext> dbContextF
         return new PlayoutHistoryDetailsViewModel(playbackOrder, collectionType, name, mediaItemType, mediaItemTitle);
     }
 
-    private sealed record BlockItemHistoryKey(
-        int? BlockId,
+    private sealed record PlayoutHistoryKey(
         PlaybackOrder? PlaybackOrder,
         CollectionType? CollectionType,
         int? CollectionId,
