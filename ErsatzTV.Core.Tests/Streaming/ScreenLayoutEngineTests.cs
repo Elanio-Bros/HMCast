@@ -78,7 +78,7 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
-    public void GenerateFilterSteps_Should_Generate_Overlay_For_Logo()
+    public void GenerateFilterSteps_Should_Generate_Overlay_For_Image()
     {
         var layout = new ScreenLayout
         {
@@ -88,7 +88,7 @@ public class ScreenLayoutEngineTests
                 {
                     Id = 1,
                     Name = "Logo Top Right",
-                    ElementType = ScreenLayoutElementType.Logo,
+                    ElementType = ScreenLayoutElementType.Image,
                     ContentPath = "/media/logos/channel_logo.png",
                     X = 0.9,
                     Y = 0.05,
@@ -119,7 +119,7 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
-    public void GenerateFilterSteps_Should_Generate_DrawText_For_TextBanner()
+    public void GenerateFilterSteps_Should_Generate_DrawText_For_Text()
     {
         var layout = new ScreenLayout
         {
@@ -129,7 +129,7 @@ public class ScreenLayoutEngineTests
                 {
                     Id = 2,
                     Name = "News Ticker",
-                    ElementType = ScreenLayoutElementType.TextBanner,
+                    ElementType = ScreenLayoutElementType.Text,
                     TextContent = "Breaking News: HMCast 3.0 Live",
                     X = 50,
                     Y = 1000,
@@ -164,7 +164,7 @@ public class ScreenLayoutEngineTests
         {
             Id = 3,
             Name = "Persistent Logo",
-            ElementType = ScreenLayoutElementType.Logo,
+            ElementType = ScreenLayoutElementType.Image,
             ContentPath = "/media/logo.png",
             X = 100,
             Y = 100
@@ -213,7 +213,7 @@ public class ScreenLayoutEngineTests
         {
             Id = 4,
             Name = "Intro Graphic",
-            ElementType = ScreenLayoutElementType.Logo,
+            ElementType = ScreenLayoutElementType.Image,
             ContentPath = "/media/intro.png",
             X = 200,
             Y = 200

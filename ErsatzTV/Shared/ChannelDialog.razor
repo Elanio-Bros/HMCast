@@ -134,8 +134,6 @@
                             @if (_model.FallbackSlateMode != FallbackSlateMode.Disabled)
                             {
                                 <MudPaper Class="pa-3 mb-2" Elevation="0" Outlined="true" Style="border-left: 3px solid var(--mud-palette-primary);">
-                                    <MudTextField @bind-Value="_model.FallbackCustomTitle" Label="Título Informativo da Contingência" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3" />
-                                    <MudTextField @bind-Value="_model.FallbackCustomMessage" Label="Mensagem / Comunicado ao Telespectador" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3" />
 
                                     @if (_model.FallbackSlateMode == FallbackSlateMode.Collection)
                                     {
@@ -308,8 +306,6 @@
                         _model.Mode = channelViewModel.Mode;
                         _model.PreCache = channelViewModel.PreCache;
                         _model.FallbackSlateMode = channelViewModel.FallbackSlateMode;
-                        _model.FallbackCustomTitle = channelViewModel.FallbackCustomTitle;
-                        _model.FallbackCustomMessage = channelViewModel.FallbackCustomMessage;
                         _model.FallbackMediaItemId = channelViewModel.FallbackMediaItemId;
                         _model.FallbackCollectionId = channelViewModel.FallbackCollectionId;
                         _model.FallbackPlaylistId = channelViewModel.FallbackPlaylistId;

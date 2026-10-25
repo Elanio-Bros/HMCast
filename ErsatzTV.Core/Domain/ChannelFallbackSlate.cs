@@ -21,10 +21,6 @@ public class ChannelFallbackSlate
     public int? PlaylistId { get; set; }
     public Playlist Playlist { get; set; }
 
-    // Textos informativos opcionais de tela
-    public string CustomTitle { get; set; }
-    public string CustomMessage { get; set; }
-
     // Execução contínua
     public bool IsLoop { get; set; } = true;
 }

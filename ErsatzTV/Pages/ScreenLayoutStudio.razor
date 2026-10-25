@@ -27,13 +27,16 @@
             }
         </div>
         <div class="flex-grow-1"></div>
-        <div class="d-flex align-center gap-2">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Proporção:</MudText>
-            <MudToggleGroup T="string" @bind-Value="_aspectRatio" Size="Size.Small" Color="Color.Primary">
-                <MudToggleItem Value="@("16:9")" Text="16:9 Broadcast" />
-                <MudToggleItem Value="@("4:3")" Text="4:3 Classic" />
-            </MudToggleGroup>
-        </div>
+        @if (_selectedLayout != null)
+        {
+            <div class="d-flex align-center gap-2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Loc["Label_AspectRatio"]</MudText>
+                <MudToggleGroup T="string" @bind-Value="_selectedLayout.AspectRatio" Size="Size.Small" Color="Color.Primary">
+                    <MudToggleItem Value="@("16:9")" Text="@Loc["AspectRatio_16_9"]" />
+                    <MudToggleItem Value="@("4:3")" Text="@Loc["AspectRatio_4_3"]" />
+                </MudToggleGroup>
+            </div>
+        }
     </div>
 </MudPaper>
 
@@ -49,7 +52,7 @@
                 <MudSelect T="ScreenLayoutDetailViewModel"
                            Value="@_selectedLayout"
                            ValueChanged="@OnLayoutSelected"
-                           Label="Layout Ativo"
+                           Label="@Loc["Label_ActiveLayout"]"
                            Style="min-width: 260px;"
                            Dense="true"
                            Variant="Variant.Outlined">
@@ -72,7 +75,7 @@
         else if (_selectedLayout == null)
         {
             <MudAlert Severity="Severity.Info" Class="my-4">
-                Nenhum Layout selecionado. Clique em <b>Novo Layout</b> acima para começar ou selecione um existente.
+                @Loc["Msg_NoLayoutSelected"]
             </MudAlert>
         }
         else
@@ -85,16 +88,16 @@
                             <CardHeaderContent>
                                 <div class="d-flex align-center justify-space-between w-100">
                                     <MudText Typo="Typo.h6" Class="d-flex align-center gap-2" Style="font-weight: 700;">
-                                        <MudIcon Icon="@Icons.Material.Filled.LiveTv" Color="Color.Primary"/> Preview Studio Canvas (@_aspectRatio)
+                                        <MudIcon Icon="@Icons.Material.Filled.LiveTv" Color="Color.Primary"/> Preview Studio Canvas (@(_selectedLayout?.AspectRatio ?? "16:9"))
                                     </MudText>
                                     <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                                        Snap: 5% (Grade Normalizada)
+                                        @Loc["Label_Snap"]
                                     </MudChip>
                                 </div>
                             </CardHeaderContent>
                         </MudCardHeader>
                         <MudCardContent>
-                            <div style="position: relative; width: 100%; padding-top: @(_aspectRatio == "16:9" ? "56.25%" : "75%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden;">
+                            <div style="position: relative; width: 100%; padding-top: @((_selectedLayout?.AspectRatio ?? "16:9") == "16:9" ? "56.25%" : "75%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden;">
                                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
                                     @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderBy(e => e.ZIndex))
                                     {
@@ -107,11 +110,25 @@
 
                                         <div @onclick="@(() => _selectedElement = el)"
                                              style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; border: @(isSelected ? "2px solid var(--mud-palette-primary)" : "1px dashed rgba(255, 255, 255, 0.4)"); padding: 4px; cursor: pointer; background: rgba(0,0,0,0.4); border-radius: 4px; transition: border 0.15s;">
-                                            @if (el.ElementType == ScreenLayoutElementType.TextBanner)
+                                            @if (el.ElementType == ScreenLayoutElementType.Text)
                                             {
                                                 <span style="color: #ffffff; font-weight: bold; font-size: 13px; text-shadow: 1px 1px 3px #000;">
                                                     @(string.IsNullOrWhiteSpace(el.TextContent) ? el.Name : el.TextContent)
                                                 </span>
+                                            }
+                                            else if (el.ElementType == ScreenLayoutElementType.CustomPage)
+                                            {
+                                                <div class="d-flex align-center gap-1" style="color: #81c784; font-size: 11px;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small"/>
+                                                    <span>@el.Name</span>
+                                                </div>
+                                            }
+                                            else if (el.ElementType == ScreenLayoutElementType.Video)
+                                            {
+                                                <div class="d-flex align-center gap-1" style="color: #ffb74d; font-size: 11px;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small"/>
+                                                    <span>@el.Name</span>
+                                                </div>
                                             }
                                             else
                                             {
@@ -132,7 +149,7 @@
                         <MudCardHeader>
                             <CardHeaderContent>
                                 <div class="d-flex justify-space-between align-center">
-                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">Regras de Ativação / Exibição</MudText>
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">@Loc["Title_Rules"]</MudText>
                                     <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@AddRule">
                                         @Loc["Button_AddRule"]
                                     </MudButton>
@@ -142,24 +159,24 @@
                         <MudCardContent>
                             @if (_selectedLayout.Rules.Count == 0)
                             {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Nenhuma regra definida (layout sempre ativo durante a transmissão).</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Msg_NoRules"]</MudText>
                             }
                             else
                             {
                                 @foreach (ScreenLayoutRuleDto rule in _selectedLayout.Rules)
                                 {
                                     <div class="d-flex align-center gap-3 mb-2 pa-2" style="background: rgba(255,255,255,0.03); border-radius: 4px;">
-                                        <MudSelect T="ScreenLayoutRuleTrigger" @bind-Value="rule.Trigger" Label="Gatilho" Dense="true" Margin="Margin.Dense">
-                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramStart">Início do Programa</MudSelectItem>
-                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramEnd">Fim do Programa</MudSelectItem>
-                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.Always">Sempre Visível</MudSelectItem>
+                                        <MudSelect T="ScreenLayoutRuleTrigger" @bind-Value="rule.Trigger" Label="@Loc["Label_Trigger"]" Dense="true" Margin="Margin.Dense">
+                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramStart">@Loc["Trigger_ProgramStart"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramEnd">@Loc["Trigger_ProgramEnd"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.Always">@Loc["Trigger_Always"]</MudSelectItem>
                                         </MudSelect>
-                                        <MudSelect T="ScreenLayoutRuleAction" @bind-Value="rule.Action" Label="Ação" Dense="true" Margin="Margin.Dense">
-                                            <MudSelectItem Value="ScreenLayoutRuleAction.Show">Exibir</MudSelectItem>
-                                            <MudSelectItem Value="ScreenLayoutRuleAction.Hide">Ocultar</MudSelectItem>
+                                        <MudSelect T="ScreenLayoutRuleAction" @bind-Value="rule.Action" Label="@Loc["Label_Action"]" Dense="true" Margin="Margin.Dense">
+                                            <MudSelectItem Value="ScreenLayoutRuleAction.Show">@Loc["Action_Show"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleAction.Hide">@Loc["Action_Hide"]</MudSelectItem>
                                         </MudSelect>
-                                        <MudNumericField T="int" @bind-Value="rule.OffsetSeconds" Label="Offset (s)" Min="0" Margin="Margin.Dense" />
-                                        <MudNumericField T="int" @bind-Value="rule.DurationSeconds" Label="Duração (s)" Min="0" Margin="Margin.Dense" />
+                                        <MudNumericField T="int" @bind-Value="rule.OffsetSeconds" Label="@Loc["Label_OffsetSeconds"]" Min="0" Margin="Margin.Dense" />
+                                        <MudNumericField T="int" @bind-Value="rule.DurationSeconds" Label="@Loc["Label_DurationSeconds"]" Min="0" Margin="Margin.Dense" />
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveRule(rule))" />
                                     </div>
                                 }
@@ -174,7 +191,7 @@
                         <MudCardHeader>
                             <CardHeaderContent>
                                 <div class="d-flex justify-space-between align-center">
-                                    <MudText Typo="Typo.h6" Style="font-weight: 700;">Camadas / Elementos</MudText>
+                                    <MudText Typo="Typo.h6" Style="font-weight: 700;">@Loc["Title_LayersElements"]</MudText>
                                     <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@AddElement">
                                         @Loc["Button_AddElement"]
                                     </MudButton>
@@ -182,43 +199,53 @@
                             </CardHeaderContent>
                         </MudCardHeader>
                         <MudCardContent>
-                            <MudTextField @bind-Value="_selectedLayout.Name" Label="Nome do Layout" Variant="Variant.Outlined" Class="mb-4" />
+                            <MudTextField @bind-Value="_selectedLayout.Name" Label="@Loc["Label_LayoutName"]" Variant="Variant.Outlined" Class="mb-4" />
 
                             @if (_selectedElement != null)
                             {
                                 <MudPaper Class="pa-3 mb-4" Elevation="0" Style="border: 1px solid var(--mud-palette-primary); border-radius: 6px;">
                                     <div class="d-flex justify-space-between align-center mb-2">
-                                        <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="fw-bold">Propriedades do Elemento Selecionado</MudText>
+                                        <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="fw-bold">@Loc["Title_ElementProperties"]</MudText>
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveElement(_selectedElement))" />
                                     </div>
-                                    <MudTextField @bind-Value="_selectedElement.Name" Label="Nome da Camada" Margin="Margin.Dense" Class="mb-3" />
-                                    <MudSelect T="ScreenLayoutElementType" @bind-Value="_selectedElement.ElementType" Label="Tipo de Elemento" Margin="Margin.Dense" Class="mb-3">
-                                        <MudSelectItem Value="ScreenLayoutElementType.Logo">Logotipo (Canal)</MudSelectItem>
-                                        <MudSelectItem Value="ScreenLayoutElementType.TextBanner">Texto / Lower-Third</MudSelectItem>
-                                        <MudSelectItem Value="ScreenLayoutElementType.ImageOverlay">Imagem / Moldura</MudSelectItem>
-                                        <MudSelectItem Value="ScreenLayoutElementType.CustomHtml">HTML / Widget</MudSelectItem>
+                                    <MudTextField @bind-Value="_selectedElement.Name" Label="@Loc["Label_LayerName"]" Margin="Margin.Dense" Class="mb-3" />
+                                    <MudSelect T="ScreenLayoutElementType" @bind-Value="_selectedElement.ElementType" Label="@Loc["Label_ElementType"]" Margin="Margin.Dense" Class="mb-3">
+                                        <MudSelectItem Value="ScreenLayoutElementType.Image">@Loc["ElementType_Image"]</MudSelectItem>
+                                        <MudSelectItem Value="ScreenLayoutElementType.Video">@Loc["ElementType_Video"]</MudSelectItem>
+                                        <MudSelectItem Value="ScreenLayoutElementType.Text">@Loc["ElementType_Text"]</MudSelectItem>
+                                        <MudSelectItem Value="ScreenLayoutElementType.CustomPage">@Loc["ElementType_CustomPage"]</MudSelectItem>
                                     </MudSelect>
 
-                                    @if (_selectedElement.ElementType == ScreenLayoutElementType.TextBanner)
+                                    @if (_selectedElement.ElementType == ScreenLayoutElementType.Text)
                                     {
-                                        <MudTextField @bind-Value="_selectedElement.TextContent" Label="Texto da Vinheta" Margin="Margin.Dense" Class="mb-3" />
+                                        <MudTextField @bind-Value="_selectedElement.TextContent" Label="@Loc["Label_TextContent"]" Margin="Margin.Dense" Class="mb-3" />
+                                    }
+                                    else if (_selectedElement.ElementType == ScreenLayoutElementType.CustomPage)
+                                    {
+                                        <MudTextField @bind-Value="_selectedElement.ContentPath" Label="@Loc["Label_CustomPageUrl"]" Margin="Margin.Dense" Class="mb-3" />
+                                        <MudTextField @bind-Value="_selectedElement.HtmlContent" Label="@Loc["Label_HtmlContent"]" Lines="3" Margin="Margin.Dense" Class="mb-3" />
+                                        <MudTextField @bind-Value="_selectedElement.CssContent" Label="@Loc["Label_CssContent"]" Lines="2" Margin="Margin.Dense" Class="mb-3" />
+                                        <div class="d-flex gap-2 mb-3">
+                                            <MudNumericField T="int?" @bind-Value="_selectedElement.AnimationDurationSeconds" Label="@Loc["Label_AnimationDuration"]" Min="0" Margin="Margin.Dense" />
+                                            <MudNumericField T="int" @bind-Value="_selectedElement.AnimationFps" Label="@Loc["Label_AnimationFps"]" Min="1" Max="60" Margin="Margin.Dense" />
+                                        </div>
                                     }
                                     else
                                     {
-                                        <MudTextField @bind-Value="_selectedElement.ContentPath" Label="Caminho do Arquivo / URL" Margin="Margin.Dense" Class="mb-3" />
+                                        <MudTextField @bind-Value="_selectedElement.ContentPath" Label="@Loc["Label_ContentPath"]" Margin="Margin.Dense" Class="mb-3" />
                                     }
 
                                     <div class="d-flex gap-2 mb-3">
-                                        <MudSlider T="double" @bind-Value="_selectedElement.X" Min="0.0" Max="0.95" Step="0.05" Color="Color.Primary">Posição X: @($"{_selectedElement.X * 100:F0}%")</MudSlider>
-                                        <MudSlider T="double" @bind-Value="_selectedElement.Y" Min="0.0" Max="0.95" Step="0.05" Color="Color.Primary">Posição Y: @($"{_selectedElement.Y * 100:F0}%")</MudSlider>
+                                        <MudSlider T="double" @bind-Value="_selectedElement.X" Min="0.0" Max="0.95" Step="0.05" Color="Color.Primary">@Loc["Label_PosX"] @($"{_selectedElement.X * 100:F0}%")</MudSlider>
+                                        <MudSlider T="double" @bind-Value="_selectedElement.Y" Min="0.0" Max="0.95" Step="0.05" Color="Color.Primary">@Loc["Label_PosY"] @($"{_selectedElement.Y * 100:F0}%")</MudSlider>
                                     </div>
                                     <div class="d-flex gap-2 mb-3">
-                                        <MudSlider T="double" @bind-Value="_selectedElement.Width" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">Largura: @($"{_selectedElement.Width * 100:F0}%")</MudSlider>
-                                        <MudSlider T="double" @bind-Value="_selectedElement.Height" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">Altura: @($"{_selectedElement.Height * 100:F0}%")</MudSlider>
+                                        <MudSlider T="double" @bind-Value="_selectedElement.Width" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">@Loc["Label_Width"] @($"{_selectedElement.Width * 100:F0}%")</MudSlider>
+                                        <MudSlider T="double" @bind-Value="_selectedElement.Height" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">@Loc["Label_Height"] @($"{_selectedElement.Height * 100:F0}%")</MudSlider>
                                     </div>
                                     <div class="d-flex gap-2">
-                                        <MudSlider T="double" @bind-Value="_selectedElement.Opacity" Min="0.1" Max="1.0" Step="0.05" Color="Color.Info">Opacidade: @($"{_selectedElement.Opacity * 100:F0}%")</MudSlider>
-                                        <MudNumericField T="int" @bind-Value="_selectedElement.ZIndex" Label="Z-Index" Min="1" Max="100" Margin="Margin.Dense" Style="max-width: 100px;" />
+                                        <MudSlider T="double" @bind-Value="_selectedElement.Opacity" Min="0.1" Max="1.0" Step="0.05" Color="Color.Info">@Loc["Label_Opacity"] @($"{_selectedElement.Opacity * 100:F0}%")</MudSlider>
+                                        <MudNumericField T="int" @bind-Value="_selectedElement.ZIndex" Label="@Loc["Label_ZIndex"]" Min="1" Max="100" Margin="Margin.Dense" Style="max-width: 100px;" />
                                     </div>
                                 </MudPaper>
                             }
@@ -229,7 +256,22 @@
                                     <MudListItem Value="@el" OnClick="@(() => _selectedElement = el)">
                                         <div class="d-flex justify-space-between align-center w-100">
                                             <div class="d-flex align-center gap-2">
-                                                <MudIcon Icon="@(el.ElementType == ScreenLayoutElementType.TextBanner ? Icons.Material.Filled.TextFields : Icons.Material.Filled.Image)" Size="Size.Small"/>
+                                                @if (el.ElementType == ScreenLayoutElementType.Text)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.TextFields" Size="Size.Small"/>
+                                                }
+                                                else if (el.ElementType == ScreenLayoutElementType.CustomPage)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small"/>
+                                                }
+                                                else if (el.ElementType == ScreenLayoutElementType.Video)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small"/>
+                                                }
+                                                else
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small"/>
+                                                }
                                                 <MudText Typo="Typo.body2">@el.Name</MudText>
                                             </div>
                                             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Z: @el.ZIndex</MudChip>
@@ -250,7 +292,6 @@
     private List<ScreenLayoutDetailViewModel> _layouts = [];
     private ScreenLayoutDetailViewModel _selectedLayout;
     private ScreenLayoutElementDto _selectedElement;
-    private string _aspectRatio = "16:9";
     private bool _loading = true;
 
     protected override async Task OnInitializedAsync()
@@ -300,12 +341,13 @@
         {
             Id = 0,
             Name = $"Novo Layout {_layouts.Count + 1}",
+            AspectRatio = "16:9",
             Elements = new List<ScreenLayoutElementDto>
             {
                 new()
                 {
                     Name = "Logo da Emissora",
-                    ElementType = ScreenLayoutElementType.Logo,
+                    ElementType = ScreenLayoutElementType.Image,
                     X = 0.80,
                     Y = 0.05,
                     Width = 0.15,
@@ -329,14 +371,15 @@
         var el = new ScreenLayoutElementDto
         {
             Name = $"Camada {_selectedLayout.Elements.Count + 1}",
-            ElementType = ScreenLayoutElementType.TextBanner,
+            ElementType = ScreenLayoutElementType.Text,
             X = 0.05,
             Y = 0.85,
             Width = 0.40,
             Height = 0.08,
             TextContent = "HMCast 3.0 Transmissão ao Vivo",
             Opacity = 1.0,
-            ZIndex = _selectedLayout.Elements.Count + 1
+            ZIndex = _selectedLayout.Elements.Count + 1,
+            AnimationFps = 30
         };
 
         _selectedLayout.Elements.Add(el);

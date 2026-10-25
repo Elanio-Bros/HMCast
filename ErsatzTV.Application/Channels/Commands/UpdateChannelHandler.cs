@@ -84,8 +84,6 @@ public class UpdateChannelHandler(
                 {
                     ChannelId = c.Id,
                     Mode = update.FallbackSlateMode,
-                    CustomTitle = update.FallbackCustomTitle,
-                    CustomMessage = update.FallbackCustomMessage,
                     MediaItemId = update.FallbackMediaItemId,
                     CollectionId = update.FallbackCollectionId,
                     PlaylistId = update.FallbackPlaylistId,
@@ -96,8 +94,6 @@ public class UpdateChannelHandler(
         else
         {
             c.FallbackSlate.Mode = update.FallbackSlateMode;
-            c.FallbackSlate.CustomTitle = update.FallbackCustomTitle;
-            c.FallbackSlate.CustomMessage = update.FallbackCustomMessage;
             c.FallbackSlate.MediaItemId = update.FallbackMediaItemId;
             c.FallbackSlate.CollectionId = update.FallbackCollectionId;
             c.FallbackSlate.PlaylistId = update.FallbackPlaylistId;

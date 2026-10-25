@@ -131,8 +131,8 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
 
             switch (element.ElementType)
             {
-                case ScreenLayoutElementType.Logo:
-                case ScreenLayoutElementType.ImageOverlay:
+                case ScreenLayoutElementType.Image:
+                case ScreenLayoutElementType.Video:
                     if (!string.IsNullOrWhiteSpace(element.ContentPath))
                     {
                         inputs.Add(element.ContentPath);
@@ -149,7 +149,7 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
                     }
                     break;
 
-                case ScreenLayoutElementType.TextBanner:
+                case ScreenLayoutElementType.Text:
                     if (!string.IsNullOrWhiteSpace(element.TextContent))
                     {
                         string safeText = element.TextContent.Replace("'", "\\'").Replace(":", "\\:");
@@ -166,8 +166,8 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
                     }
                     break;
 
-                case ScreenLayoutElementType.CustomHtml:
-                    _logger.LogDebug("CustomHtml layout element {Name} ignored for direct ffmpeg filter", element.Name);
+                case ScreenLayoutElementType.CustomPage:
+                    _logger.LogDebug("CustomPage layout element {Name} ignored for direct ffmpeg filter", element.Name);
                     break;
             }
         }

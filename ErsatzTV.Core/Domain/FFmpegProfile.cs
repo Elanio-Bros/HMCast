@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.Domain;
 
@@ -21,6 +21,13 @@ public record FFmpegProfile
     public FFmpegProfileVideoFormat VideoFormat { get; set; }
     public string VideoProfile { get; set; }
     public string VideoPreset { get; set; }
+    public string EncoderPreset
+    {
+        get => VideoPreset;
+        set => VideoPreset = value;
+    }
+    public string FrameRate { get; set; }
+    public int? GopSize { get; set; }
     public bool AllowBFrames { get; set; }
     public FFmpegProfileBitDepth BitDepth { get; set; }
     public int VideoBitrate { get; set; }

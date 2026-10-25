@@ -179,8 +179,6 @@ else
 {
     <MudPaper Class="pa-4 mb-5 ml-md-16" Elevation="1" Style="border-left: 3px solid var(--mud-palette-primary);">
         <MudText Typo="Typo.subtitle2" Class="mb-3" Color="Color.Primary">Configurações de Contingência do Sinal</MudText>
-        <MudTextField @bind-Value="_model.FallbackCustomTitle" Label="Título Informativo da Contingência" Class="mb-3" HelperText="Ex: Transmissão Temporariamente Indisponível" />
-        <MudTextField @bind-Value="_model.FallbackCustomMessage" Label="Mensagem / Comunicado ao Telespectador" Class="mb-3" HelperText="Ex: Retornaremos em instantes com nossa programação." />
 
         @if (_model.FallbackSlateMode == FallbackSlateMode.Collection)
         {
@@ -531,8 +529,6 @@ else
                         _model.Mode = channelViewModel.Mode;
                         _model.PreCache = channelViewModel.PreCache;
                         _model.FallbackSlateMode = channelViewModel.FallbackSlateMode;
-                        _model.FallbackCustomTitle = channelViewModel.FallbackCustomTitle;
-                        _model.FallbackCustomMessage = channelViewModel.FallbackCustomMessage;
                         _model.FallbackMediaItemId = channelViewModel.FallbackMediaItemId;
                         _model.FallbackCollectionId = channelViewModel.FallbackCollectionId;
                         _model.FallbackPlaylistId = channelViewModel.FallbackPlaylistId;

@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Api.FFmpegProfiles;
+using ErsatzTV.Core.Api.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
@@ -37,7 +37,10 @@ internal static class Mapper
             profile.AudioSampleRate,
             profile.NormalizeFramerate,
             profile.NormalizeColors,
-            profile.DeinterlaceVideo == true);
+            profile.DeinterlaceVideo == true,
+            profile.FrameRate,
+            profile.GopSize,
+            profile.EncoderPreset ?? profile.VideoPreset ?? string.Empty);
 
     internal static FFmpegProfileResponseModel ProjectToResponseModel(FFmpegProfile ffmpegProfile) =>
         new(

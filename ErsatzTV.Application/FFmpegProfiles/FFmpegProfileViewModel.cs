@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Application.Resolutions;
+using ErsatzTV.Application.Resolutions;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
 
@@ -35,4 +35,7 @@ public record FFmpegProfileViewModel(
     int AudioSampleRate,
     bool NormalizeFramerate,
     bool NormalizeColors,
-    bool DeinterlaceVideo);
+    bool DeinterlaceVideo,
+    string FrameRate = null,
+    int? GopSize = null,
+    string EncoderPreset = null);

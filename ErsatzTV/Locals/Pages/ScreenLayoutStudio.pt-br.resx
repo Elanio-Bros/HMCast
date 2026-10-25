@@ -38,4 +38,121 @@
     <data name="Msg_Deleted" xml:space="preserve">
         <value>Screen Layout excluído com sucesso.</value>
     </data>
+    <data name="Label_AspectRatio" xml:space="preserve">
+        <value>Proporção:</value>
+    </data>
+    <data name="AspectRatio_16_9" xml:space="preserve">
+        <value>16:9 Broadcast</value>
+    </data>
+    <data name="AspectRatio_4_3" xml:space="preserve">
+        <value>4:3 Clássico</value>
+    </data>
+    <data name="Label_ActiveLayout" xml:space="preserve">
+        <value>Layout Ativo</value>
+    </data>
+    <data name="Msg_NoLayoutSelected" xml:space="preserve">
+        <value>Nenhum Layout selecionado. Clique em Novo Layout acima para começar ou selecione um existente.</value>
+    </data>
+    <data name="Label_Snap" xml:space="preserve">
+        <value>Snap: 5% (Grade Normalizada)</value>
+    </data>
+    <data name="Title_Rules" xml:space="preserve">
+        <value>Regras de Ativação / Exibição</value>
+    </data>
+    <data name="Msg_NoRules" xml:space="preserve">
+        <value>Nenhuma regra definida (layout sempre ativo durante a transmissão).</value>
+    </data>
+    <data name="Label_Trigger" xml:space="preserve">
+        <value>Gatilho</value>
+    </data>
+    <data name="Trigger_ProgramStart" xml:space="preserve">
+        <value>Início do Programa</value>
+    </data>
+    <data name="Trigger_ProgramEnd" xml:space="preserve">
+        <value>Fim do Programa</value>
+    </data>
+    <data name="Trigger_Always" xml:space="preserve">
+        <value>Sempre Visível</value>
+    </data>
+    <data name="Label_Action" xml:space="preserve">
+        <value>Ação</value>
+    </data>
+    <data name="Action_Show" xml:space="preserve">
+        <value>Exibir</value>
+    </data>
+    <data name="Action_Hide" xml:space="preserve">
+        <value>Ocultar</value>
+    </data>
+    <data name="Label_OffsetSeconds" xml:space="preserve">
+        <value>Offset (s)</value>
+    </data>
+    <data name="Label_DurationSeconds" xml:space="preserve">
+        <value>Duração (s)</value>
+    </data>
+    <data name="Title_LayersElements" xml:space="preserve">
+        <value>Camadas / Elementos</value>
+    </data>
+    <data name="Label_LayoutName" xml:space="preserve">
+        <value>Nome do Layout</value>
+    </data>
+    <data name="Title_ElementProperties" xml:space="preserve">
+        <value>Propriedades do Elemento Selecionado</value>
+    </data>
+    <data name="Label_LayerName" xml:space="preserve">
+        <value>Nome da Camada</value>
+    </data>
+    <data name="Label_ElementType" xml:space="preserve">
+        <value>Tipo de Elemento</value>
+    </data>
+    <data name="ElementType_Image" xml:space="preserve">
+        <value>Imagem / Logotipo</value>
+    </data>
+    <data name="ElementType_Video" xml:space="preserve">
+        <value>Vídeo / Animação</value>
+    </data>
+    <data name="ElementType_Text" xml:space="preserve">
+        <value>Texto / Vinheta</value>
+    </data>
+    <data name="ElementType_CustomPage" xml:space="preserve">
+        <value>Página Customizada (HTML / CSS)</value>
+    </data>
+    <data name="Label_TextContent" xml:space="preserve">
+        <value>Conteúdo do Texto</value>
+    </data>
+    <data name="Label_CustomPageUrl" xml:space="preserve">
+        <value>URL ou Arquivo HTML Local (Opcional)</value>
+    </data>
+    <data name="Label_HtmlContent" xml:space="preserve">
+        <value>Conteúdo HTML Inline</value>
+    </data>
+    <data name="Label_CssContent" xml:space="preserve">
+        <value>Estilos CSS Inline</value>
+    </data>
+    <data name="Label_AnimationDuration" xml:space="preserve">
+        <value>Duração Animação (s - Vazio = Estático)</value>
+    </data>
+    <data name="Label_AnimationFps" xml:space="preserve">
+        <value>FPS da Renderização</value>
+    </data>
+    <data name="Label_ContentPath" xml:space="preserve">
+        <value>Caminho do Arquivo / URL</value>
+    </data>
+    <data name="Label_PosX" xml:space="preserve">
+        <value>Posição X:</value>
+    </data>
+    <data name="Label_PosY" xml:space="preserve">
+        <value>Posição Y:</value>
+    </data>
+    <data name="Label_Width" xml:space="preserve">
+        <value>Largura:</value>
+    </data>
+    <data name="Label_Height" xml:space="preserve">
+        <value>Altura:</value>
+    </data>
+    <data name="Label_Opacity" xml:space="preserve">
+        <value>Opacidade:</value>
+    </data>
+    <data name="Label_ZIndex" xml:space="preserve">
+        <value>Z-Index</value>
+    </data>
 </root>

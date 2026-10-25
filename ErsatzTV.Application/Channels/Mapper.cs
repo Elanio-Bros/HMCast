@@ -40,8 +40,6 @@ internal static class Mapper
             channel.Mode,
             channel.PreCache,
             channel.FallbackSlate?.Mode ?? FallbackSlateMode.Disabled,
-            channel.FallbackSlate?.CustomTitle,
-            channel.FallbackSlate?.CustomMessage,
             channel.FallbackSlate?.MediaItemId,
             channel.FallbackSlate?.CollectionId,
             channel.FallbackSlate?.PlaylistId,

@@ -37,8 +37,6 @@ public record ChannelViewModel(
     ChannelMode Mode,
     int PreCache = 2,
     FallbackSlateMode FallbackSlateMode = FallbackSlateMode.Disabled,
-    string FallbackCustomTitle = null,
-    string FallbackCustomMessage = null,
     int? FallbackMediaItemId = null,
     int? FallbackCollectionId = null,
     int? FallbackPlaylistId = null,

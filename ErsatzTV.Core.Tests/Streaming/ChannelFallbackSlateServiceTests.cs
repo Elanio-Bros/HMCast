@@ -88,8 +88,7 @@ public class ChannelFallbackSlateServiceTests
         var slate = new ChannelFallbackSlate
         {
             Mode = FallbackSlateMode.SingleMedia,
-            MediaItemId = 88,
-            CustomTitle = "Sinal Técnico HMCast"
+            MediaItemId = 88
         };
 
         var channel = new Channel(Guid.NewGuid()) { FallbackSlate = slate };
@@ -108,7 +107,6 @@ public class ChannelFallbackSlateServiceTests
             playoutItem.Start.ShouldBe(start.UtcDateTime);
             playoutItem.Finish.ShouldBe(start.Add(duration).UtcDateTime);
             playoutItem.FillerKind.ShouldBe(FillerKind.Fallback);
-            playoutItem.CustomTitle.ShouldBe("Sinal Técnico HMCast");
         }
     }
 }

@@ -23,8 +23,12 @@ public class ScreenLayoutElementDto
     public double Opacity { get; set; } = 1.0;
     public string ContentPath { get; set; }
     public string TextContent { get; set; }
+    public string HtmlContent { get; set; }
+    public string CssContent { get; set; }
     public int FadeInMs { get; set; }
     public int FadeOutMs { get; set; }
+    public int? AnimationDurationSeconds { get; set; }
+    public int AnimationFps { get; set; } = 30;
 }
 
 public class ScreenLayoutRuleDto
@@ -102,8 +106,12 @@ public class SaveScreenLayoutHandler(IDbContextFactory<TvContext> dbContextFacto
                 Opacity = elDto.Opacity,
                 ContentPath = elDto.ContentPath,
                 TextContent = elDto.TextContent,
+                HtmlContent = elDto.HtmlContent,
+                CssContent = elDto.CssContent,
                 FadeInMs = elDto.FadeInMs,
-                FadeOutMs = elDto.FadeOutMs
+                FadeOutMs = elDto.FadeOutMs,
+                AnimationDurationSeconds = elDto.AnimationDurationSeconds,
+                AnimationFps = elDto.AnimationFps
             });
         }
 

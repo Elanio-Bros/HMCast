@@ -22,10 +22,14 @@ public class ScreenLayoutElement
     // Conteúdo
     public string ContentPath { get; set; }
     public string TextContent { get; set; }
+    public string HtmlContent { get; set; }
+    public string CssContent { get; set; }
 
     // Animações
     public int FadeInMs { get; set; }
     public int FadeOutMs { get; set; }
+    public int? AnimationDurationSeconds { get; set; }
+    public int AnimationFps { get; set; } = 30;
 
     // Relacionamento Pai-Filho
     public int? ParentElementId { get; set; }

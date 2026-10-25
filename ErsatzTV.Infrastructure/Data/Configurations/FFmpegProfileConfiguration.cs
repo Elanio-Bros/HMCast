@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,6 +9,8 @@ public class FFmpegProfileConfiguration : IEntityTypeConfiguration<FFmpegProfile
     public void Configure(EntityTypeBuilder<FFmpegProfile> builder)
     {
         builder.ToTable("FFmpegProfile");
+
+        builder.Ignore(p => p.EncoderPreset);
 
         builder.Property(p => p.NormalizeFramerate)
             .HasDefaultValue(false);

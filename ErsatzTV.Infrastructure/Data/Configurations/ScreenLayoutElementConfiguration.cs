@@ -10,6 +10,9 @@ public class ScreenLayoutElementConfiguration : IEntityTypeConfiguration<ScreenL
     {
         builder.ToTable("ScreenLayoutElement");
 
+        builder.Property(e => e.AnimationFps)
+            .HasDefaultValue(30);
+
         builder.HasOne(e => e.ParentElement)
             .WithMany(e => e.ChildElements)
             .HasForeignKey(e => e.ParentElementId)

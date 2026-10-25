@@ -56,7 +56,11 @@ public class GetScreenLayoutsWithDetailsHandler(IDbContextFactory<TvContext> dbC
                 ContentPath = e.ContentPath,
                 TextContent = e.TextContent,
                 FadeInMs = e.FadeInMs,
-                FadeOutMs = e.FadeOutMs
+                FadeOutMs = e.FadeOutMs,
+                HtmlContent = e.HtmlContent,
+                CssContent = e.CssContent,
+                AnimationDurationSeconds = e.AnimationDurationSeconds,
+                AnimationFps = e.AnimationFps
             }).ToList(),
             Rules = l.Rules.Select(r => new ScreenLayoutRuleDto
             {

@@ -88,8 +88,7 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
                 MediaItemId = media.Id,
                 Start = start.UtcDateTime,
                 Finish = start.Add(duration).UtcDateTime,
-                FillerKind = FillerKind.Fallback,
-                CustomTitle = channel.FallbackSlate?.CustomTitle
+                FillerKind = FillerKind.Fallback
             };
 
             return Option<PlayoutItem>.Some(playoutItem);

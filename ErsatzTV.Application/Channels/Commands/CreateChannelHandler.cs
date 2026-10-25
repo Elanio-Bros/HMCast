@@ -106,8 +106,6 @@ public class CreateChannelHandler(
                 channel.FallbackSlate = new ChannelFallbackSlate
                 {
                     Mode = request.FallbackSlateMode,
-                    CustomTitle = request.FallbackCustomTitle,
-                    CustomMessage = request.FallbackCustomMessage,
                     MediaItemId = request.FallbackMediaItemId,
                     CollectionId = request.FallbackCollectionId,
                     PlaylistId = request.FallbackPlaylistId,
