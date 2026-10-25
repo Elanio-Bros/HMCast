@@ -108,7 +108,6 @@ public class TvContext : DbContext
     public DbSet<FFmpegProfile> FFmpegProfiles { get; set; }
     public DbSet<Resolution> Resolutions { get; set; }
     public DbSet<LanguageCode> LanguageCodes { get; set; }
-    public DbSet<TraktList> TraktLists { get; set; }
     public DbSet<ExternalCollection> ExternalCollections { get; set; }
     public DbSet<CommercialPreset> CommercialPresets { get; set; }
     public DbSet<ProgramScheduleItemCommercial> ProgramScheduleItemCommercials { get; set; }
@@ -157,7 +156,7 @@ public class TvContext : DbContext
             modelBuilder.Entity<ProgramSchedule>().Property(ps => ps.Name).UseCollation(collation);
             modelBuilder.Entity<ShowMetadata>().Property(sm => sm.Title).UseCollation(collation);
             modelBuilder.Entity<SmartCollection>().Property(sc => sc.Name).UseCollation(collation);
-            modelBuilder.Entity<TraktList>().Property(t => t.Name).UseCollation(collation);
+            modelBuilder.Entity<ExternalCollection>().Property(ec => ec.Name).UseCollation(collation);
         }
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TvContext).Assembly);

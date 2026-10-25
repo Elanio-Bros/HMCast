@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
@@ -177,8 +177,6 @@ public class PlexMovieRepository : IPlexMovieRepository
             .ThenInclude(mv => mv.Streams)
             .Include(i => i.LibraryPath)
             .ThenInclude(lp => lp.Library)
-            .Include(i => i.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(i => i.Key, i => i.Key == item.Key, cancellationToken);
 
         foreach (PlexMovie plexMovie in maybeExisting)

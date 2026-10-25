@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Emby;
@@ -91,8 +91,6 @@ public class EmbyTelevisionRepository(
             .ThenInclude(mm => mm.Artwork)
             .Include(m => m.ShowMetadata)
             .ThenInclude(mm => mm.Guids)
-            .Include(m => m.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(s => s.ItemId, s => s.ItemId == item.ItemId, cancellationToken);
 
         foreach (EmbyShow embyShow in maybeExisting)
@@ -172,8 +170,6 @@ public class EmbyTelevisionRepository(
             .Include(m => m.EpisodeMetadata)
             .ThenInclude(mm => mm.Writers)
             .Include(m => m.Season)
-            .Include(m => m.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(s => s.ItemId, s => s.ItemId == item.ItemId, cancellationToken);
 
         foreach (EmbyEpisode embyEpisode in maybeExisting)

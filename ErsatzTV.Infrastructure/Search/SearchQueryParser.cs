@@ -33,7 +33,6 @@ public partial class SearchQueryParser(ISmartCollectionCache smartCollectionCach
             { LuceneSearchIndex.ContentRatingField, keywordAnalyzer },
             { LuceneSearchIndex.ReleaseDateField, keywordAnalyzer },
             { LuceneSearchIndex.AddedDateField, keywordAnalyzer },
-            { LuceneSearchIndex.TraktListField, keywordAnalyzer },
             { LuceneSearchIndex.ShowContentRatingField, keywordAnalyzer },
             { LuceneSearchIndex.LibraryFolderIdField, keywordAnalyzer },
             { LuceneSearchIndex.VideoCodecField, keywordAnalyzer },

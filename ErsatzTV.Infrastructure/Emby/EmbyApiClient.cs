@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -429,8 +429,7 @@ public partial class EmbyApiClient : IEmbyApiClient
                 ItemId = item.Id,
                 Etag = item.Etag,
                 MediaVersions = [version],
-                MovieMetadata = [metadata],
-                TraktListItems = []
+                MovieMetadata = [metadata]
             };
 
             return movie;
@@ -578,8 +577,7 @@ public partial class EmbyApiClient : IEmbyApiClient
             {
                 ItemId = item.Id,
                 Etag = item.Etag,
-                ShowMetadata = new List<ShowMetadata> { metadata },
-                TraktListItems = new List<TraktListItem>()
+                ShowMetadata = new List<ShowMetadata> { metadata }
             };
 
             return show;
@@ -706,8 +704,7 @@ public partial class EmbyApiClient : IEmbyApiClient
             {
                 ItemId = item.Id,
                 Etag = item.Etag,
-                SeasonMetadata = new List<SeasonMetadata> { metadata },
-                TraktListItems = new List<TraktListItem>()
+                SeasonMetadata = new List<SeasonMetadata> { metadata }
             };
 
             if (item.IndexNumber.HasValue)
@@ -772,8 +769,7 @@ public partial class EmbyApiClient : IEmbyApiClient
                 ItemId = item.Id,
                 Etag = item.Etag,
                 MediaVersions = [version],
-                EpisodeMetadata = [metadata],
-                TraktListItems = []
+                EpisodeMetadata = [metadata]
             };
 
             return episode;

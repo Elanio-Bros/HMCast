@@ -178,7 +178,7 @@
         }
 
         <!-- COLLECTIONS & LIBRARIES (GRID) -->
-        @if (MatchesFilter("Collections Libraries collection smart_collection library_name trakt_list"))
+        @if (MatchesFilter("Collections Libraries collection smart_collection library_name"))
         {
             <div class="mb-4">
                 <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-muted text-uppercase mb-2 d-block" Style="font-size: 0.8rem; letter-spacing: 0.5px;">
@@ -188,7 +188,6 @@
                     @RenderTermCard("collection:", "Items in collection", "collection:\"Marvel\"")
                     @RenderTermCard("smart_collection:", "Nest smart collection", "smart_collection:\"90s Comedies\"")
                     @RenderTermCard("library_name:", "Filter by library", "library_name:\"Movies\"")
-                    @RenderTermCard("trakt_list:", "Items from Trakt list", "trakt_list:\"username/list-slug\"")
                 </div>
             </div>
         }

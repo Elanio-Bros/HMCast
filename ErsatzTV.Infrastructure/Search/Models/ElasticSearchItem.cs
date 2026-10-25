@@ -115,9 +115,6 @@ public class ElasticSearchItem : MinimalElasticSearchItem
     [JsonPropertyName(LuceneSearchIndex.WriterField)]
     public List<string> Writer { get; set; } = [];
 
-    [JsonPropertyName(LuceneSearchIndex.TraktListField)]
-    public List<string> TraktList { get; set; } = [];
-
     [JsonPropertyName(LuceneSearchIndex.SeasonNumberField)]
     public int SeasonNumber { get; set; }
 

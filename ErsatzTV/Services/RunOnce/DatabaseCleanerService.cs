@@ -94,17 +94,6 @@ public class DatabaseCleanerService(
 
     private static async Task RemoveOrphanedPlaylists(TvContext dbContext, CancellationToken cancellationToken)
     {
-        // remove orphaned playlists
-        await dbContext.Playlists
-            .Where(p => p.IsSystem && !dbContext.TraktLists.Any(t => t.PlaylistId == p.Id))
-            .ExecuteDeleteAsync(cancellationToken);
-
-        // turn off "generate playlist" on trakt lists with no referenced playlist
-        await dbContext.TraktLists
-            .Where(t => t.Playlist == null && t.GeneratePlaylist)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(t => t.GeneratePlaylist, false),
-                cancellationToken);
 
         // set playback order when unset
         await dbContext.PlaylistItems

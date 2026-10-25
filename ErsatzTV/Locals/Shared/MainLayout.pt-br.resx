@@ -50,9 +50,6 @@
     <data name="ButtonSchedulingSchedules" xml:space="preserve">
         <value>Horários</value>
     </data>
-    <data name="ButtonListsTraktLists" xml:space="preserve">
-        <value>Listas Trakt</value>
-    </data>
     <data name="NavGroupBroadcast" xml:space="preserve">
         <value>TRANSMISSÃO</value>
     </data>

@@ -1,8 +1,8 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Core.Trakt;
 
-public record TraktListItemWithGuids(
+public record TraktItemWithGuids(
     int TraktId,
     int Rank,
     string DisplayTitle,
@@ -10,5 +10,5 @@ public record TraktListItemWithGuids(
     int? Year,
     int Season,
     int Episode,
-    TraktListItemKind Kind,
+    TraktItemKind Kind,
     List<string> Guids);

@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
@@ -48,8 +48,6 @@ public class ImageRepository : IImageRepository
             .ThenInclude(ov => ov.MediaFiles)
             .Include(ov => ov.MediaVersions)
             .ThenInclude(ov => ov.Streams)
-            .Include(ov => ov.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(i => i.MediaVersions.First().MediaFiles.First().Path)
             .SingleOrDefaultAsync(i => i.MediaVersions.First().MediaFiles.First().Path == path, cancellationToken);
 
@@ -143,11 +141,7 @@ public class ImageRepository : IImageRepository
                         ],
                         Streams = []
                     }
-                ],
-                TraktListItems = new List<TraktListItem>
-                {
-                    Capacity = 0
-                }
+                ]
             };
 
             await dbContext.Images.AddAsync(image, cancellationToken);

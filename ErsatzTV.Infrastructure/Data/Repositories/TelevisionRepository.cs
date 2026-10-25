@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
@@ -253,8 +253,6 @@ public class TelevisionRepository : ITelevisionRepository
                     .ThenInclude(sm => sm.Guids)
                     .Include(s => s.LibraryPath)
                     .ThenInclude(lp => lp.Library)
-                    .Include(s => s.TraktListItems)
-                    .ThenInclude(tli => tli.TraktList)
                     .OrderBy(s => s.Id)
                     .SingleOrDefaultAsync(s => s.Id == id)
                     .Map(Optional);
@@ -281,8 +279,7 @@ public class TelevisionRepository : ITelevisionRepository
             {
                 LibraryPathId = libraryPathId,
                 ShowMetadata = [metadata],
-                Seasons = [],
-                TraktListItems = []
+                Seasons = []
             };
 
             await dbContext.Shows.AddAsync(show);
@@ -310,8 +307,6 @@ public class TelevisionRepository : ITelevisionRepository
             .ThenInclude(sm => sm.Tags)
             .Include(s => s.LibraryPath)
             .ThenInclude(lp => lp.Library)
-            .Include(s => s.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(s => s.ShowId)
             .ThenBy(s => s.SeasonNumber)
             .SingleOrDefaultAsync(s => s.ShowId == show.Id && s.SeasonNumber == seasonNumber);
@@ -355,8 +350,6 @@ public class TelevisionRepository : ITelevisionRepository
             .Include(i => i.LibraryPath)
             .ThenInclude(lp => lp.Library)
             .Include(i => i.Season)
-            .Include(i => i.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(i => i.MediaVersions.First().MediaFiles.First().Path)
             .SingleOrDefaultAsync(i => i.MediaVersions.First().MediaFiles.First().Path == path, cancellationToken);
 
@@ -681,8 +674,7 @@ public class TelevisionRepository : ITelevisionRepository
                         Tags = [],
                         Artwork = []
                     }
-                ],
-                TraktListItems = []
+                ]
             };
             await dbContext.Seasons.AddAsync(season);
             await dbContext.SaveChangesAsync();
@@ -751,8 +743,7 @@ public class TelevisionRepository : ITelevisionRepository
                         ],
                         Streams = []
                     }
-                ],
-                TraktListItems = []
+                ]
             };
             await dbContext.Episodes.AddAsync(episode, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);

@@ -136,9 +136,6 @@ public class SchedulerService : BackgroundService
             await ScanJellyfinMediaSources(cancellationToken);
             await ScanEmbyMediaSources(cancellationToken);
 #endif
-            await RefreshTraktLists(cancellationToken);
-            await MatchTraktLists(cancellationToken);
-
             await ReleaseMemory(cancellationToken);
         }
         catch (OperationCanceledException)
@@ -395,76 +392,6 @@ public class SchedulerService : BackgroundService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error queueing scans for all emby media sources");
-        }
-    }
-
-    private async Task RefreshTraktLists(CancellationToken cancellationToken)
-    {
-        try
-        {
-            using IServiceScope scope = _serviceScopeFactory.CreateScope();
-            TvContext dbContext = scope.ServiceProvider.GetRequiredService<TvContext>();
-
-            DateTime target = DateTime.UtcNow.AddDays(-1);
-
-            List<TraktList> traktLists = await dbContext.TraktLists
-                .AsNoTracking()
-                .Filter(tl => tl.AutoRefresh && (tl.LastUpdate == null || tl.LastUpdate <= target))
-                .ToListAsync(cancellationToken);
-
-            if (traktLists.Count != 0 && _entityLocker.LockTrakt())
-            {
-                TraktList last = traktLists.Last();
-                foreach (TraktList list in traktLists)
-                {
-                    await _workerChannel.WriteAsync(
-                        AddTraktList.Existing(list.User, list.List, list == last),
-                        cancellationToken);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // do nothing
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error queueing refreshes for all trakt lists");
-        }
-    }
-
-    private async Task MatchTraktLists(CancellationToken cancellationToken)
-    {
-        try
-        {
-            using IServiceScope scope = _serviceScopeFactory.CreateScope();
-            TvContext dbContext = scope.ServiceProvider.GetRequiredService<TvContext>();
-
-            DateTime target = DateTime.UtcNow.AddHours(-1);
-
-            List<TraktList> traktLists = await dbContext.TraktLists
-                .AsNoTracking()
-                .Filter(tl => tl.LastMatch == null || tl.LastMatch <= target)
-                .ToListAsync(cancellationToken);
-
-            if (traktLists.Count != 0 && _entityLocker.LockTrakt())
-            {
-                TraktList last = traktLists.Last();
-                foreach (TraktList list in traktLists)
-                {
-                    await _workerChannel.WriteAsync(
-                        new MatchTraktListItems(list.Id, list == last),
-                        cancellationToken);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // do nothing
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error queueing matches for all trakt lists");
         }
     }
 

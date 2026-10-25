@@ -22,17 +22,6 @@ internal static class Mapper
     internal static SmartCollectionResponseModel ProjectToResponseModel(SmartCollection collection) =>
         new(collection.Id, collection.Name, collection.Query);
 
-    internal static TraktListViewModel ProjectToViewModel(TraktList traktList) =>
-        new(
-            traktList.Id,
-            traktList.TraktId,
-            $"{traktList.User}/{traktList.List}",
-            traktList.Name,
-            traktList.ItemCount,
-            traktList.Items.Count(i => i.MediaItemId.HasValue),
-            traktList.AutoRefresh,
-            traktList.GeneratePlaylist);
-
 
     internal static PlaylistViewModel ProjectToViewModel(Playlist playlist) =>
         new(playlist.Id, playlist.Name, playlist.IsSystem);

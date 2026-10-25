@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Infrastructure.Trakt.Models;
+using ErsatzTV.Infrastructure.Trakt.Models;
 using Refit;
 
 namespace ErsatzTV.Infrastructure.Trakt;
@@ -7,27 +7,27 @@ namespace ErsatzTV.Infrastructure.Trakt;
 public interface ITraktApi
 {
     [Get("/users/{user}/lists/{list}")]
-    Task<TraktListResponse> GetUserList(
+    Task<TraktApiListResponse> GetUserList(
         [Header("trakt-api-key")]
         string clientId,
         string user,
         string list);
 
     [Get("/users/{user}/lists/{list}/items")]
-    Task<List<TraktListItemResponse>> GetUserListItems(
+    Task<List<TraktApiItemResponse>> GetUserListItems(
         [Header("trakt-api-key")]
         string clientId,
         string user,
         string list);
 
     [Get("/lists/{list}")]
-    Task<TraktListResponse> GetOfficialList(
+    Task<TraktApiListResponse> GetOfficialList(
         [Header("trakt-api-key")]
         string clientId,
         string list);
 
     [Get("/lists/{list}/items")]
-    Task<List<TraktListItemResponse>> GetOfficialListItems(
+    Task<List<TraktApiItemResponse>> GetOfficialListItems(
         [Header("trakt-api-key")]
         string clientId,
         string list);

@@ -15,6 +15,7 @@ public class ExternalCollection
     public bool AutoSync { get; set; } = true;
     public int SyncFrequencyHours { get; set; } = 24;
     public DateTimeOffset? LastSync { get; set; }
+    public string LastSyncResult { get; set; }
     public int ItemCount { get; set; }
 
     public int? CollectionId { get; set; }

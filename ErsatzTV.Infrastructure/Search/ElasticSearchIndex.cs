@@ -266,7 +266,6 @@ public class ElasticSearchIndex : ISearchIndex
                 .Text(t => t.Actor, t => t.Store(false))
                 .Text(t => t.Director, t => t.Store(false))
                 .Text(t => t.Writer, t => t.Store(false))
-                .Keyword(t => t.TraktList, t => t.Store(false))
                 .IntegerNumber(t => t.SeasonNumber, t => t.Store(false))
                 .Text(t => t.ShowTitle, t => t.Store(false))
                 .Text(t => t.ShowGenre, t => t.Store(false))
@@ -354,9 +353,7 @@ public class ElasticSearchIndex : ISearchIndex
                     Studio = metadata.Studios.Map(s => s.Name).ToList(),
                     Actor = metadata.Actors.Map(a => a.Name).ToList(),
                     Director = metadata.Directors.Map(d => d.Name).ToList(),
-                    Writer = metadata.Writers.Map(w => w.Name).ToList(),
-                    TraktList = movie.TraktListItems
-                        .Map(t => t.TraktList.TraktId.ToString(CultureInfo.InvariantCulture)).ToList()
+                    Writer = metadata.Writers.Map(w => w.Name).ToList()
                 };
 
                 AddStatistics(doc, movie.MediaVersions);
@@ -414,9 +411,7 @@ public class ElasticSearchIndex : ISearchIndex
                     Studio = metadata.Studios.Map(s => s.Name).ToList(),
                     Network = metadata.Tags.Where(t => t.ExternalTypeId == Tag.PlexNetworkTypeId).Map(t => t.Name)
                         .ToList(),
-                    Actor = metadata.Actors.Map(a => a.Name).ToList(),
-                    TraktList = show.TraktListItems.Map(t => t.TraktList.TraktId.ToString(CultureInfo.InvariantCulture))
-                        .ToList()
+                    Actor = metadata.Actors.Map(a => a.Name).ToList()
                 };
 
                 foreach ((string key, List<string> value) in GetMetadataGuids(metadata))
@@ -479,8 +474,6 @@ public class ElasticSearchIndex : ISearchIndex
                     ContentRating = GetContentRatings(showMetadata.ContentRating),
                     ReleaseDate = GetReleaseDate(metadata.ReleaseDate),
                     AddedDate = GetAddedDate(metadata.DateAdded),
-                    TraktList = season.TraktListItems
-                        .Map(t => t.TraktList.TraktId.ToString(CultureInfo.InvariantCulture)).ToList(),
                     Tag = metadata.Tags.Map(a => a.Name).ToList(),
                     TagFull = metadata.Tags.Map(t => t.Name).ToList()
                 };
@@ -667,9 +660,7 @@ public class ElasticSearchIndex : ISearchIndex
                     Studio = metadata.Studios.Map(s => s.Name).ToList(),
                     Actor = metadata.Actors.Map(a => a.Name).ToList(),
                     Director = metadata.Directors.Map(d => d.Name).ToList(),
-                    Writer = metadata.Writers.Map(w => w.Name).ToList(),
-                    TraktList = episode.TraktListItems
-                        .Map(t => t.TraktList.TraktId.ToString(CultureInfo.InvariantCulture)).ToList()
+                    Writer = metadata.Writers.Map(w => w.Name).ToList()
                 };
 
                 // add some show fields to help filter episodes within a particular show

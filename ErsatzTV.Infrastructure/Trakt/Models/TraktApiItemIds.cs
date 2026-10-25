@@ -1,6 +1,6 @@
-﻿namespace ErsatzTV.Infrastructure.Trakt.Models;
+namespace ErsatzTV.Infrastructure.Trakt.Models;
 
-public class TraktListItemIds
+public class TraktApiItemIds
 {
     public int Trakt { get; set; }
     public int? Tvdb { get; set; }

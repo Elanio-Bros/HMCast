@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
@@ -42,8 +42,6 @@ public class MusicVideoRepository : IMusicVideoRepository
             .ThenInclude(mv => mv.MediaFiles)
             .Include(mv => mv.MediaVersions)
             .ThenInclude(mv => mv.Streams)
-            .Include(mv => mv.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(i => i.MediaVersions.First().MediaFiles.First().Path)
             .SingleOrDefaultAsync(i => i.MediaVersions.First().MediaFiles.First().Path == path);
 
@@ -225,11 +223,7 @@ public class MusicVideoRepository : IMusicVideoRepository
                         ],
                         Streams = []
                     }
-                ],
-                TraktListItems = new List<TraktListItem>
-                {
-                    Capacity = 0
-                }
+                ]
             };
 
             await dbContext.MusicVideos.AddAsync(musicVideo);

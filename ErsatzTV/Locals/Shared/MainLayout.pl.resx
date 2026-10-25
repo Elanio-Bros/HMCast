@@ -81,9 +81,6 @@
     <data name="ButtonListsPlaylists" xml:space="preserve">
         <value>Playlisty</value>
     </data>
-    <data name="ButtonListsTraktLists" xml:space="preserve">
-        <value>Listy Trakt</value>
-    </data>
     <data name="ButtonScheduling" xml:space="preserve">
         <value>Planowanie</value>
     </data>

@@ -648,8 +648,7 @@ public class PlexServerApiClient(PlexEtag plexEtag, ILogger<PlexServerApiClient>
             Etag = plexEtag.ForMovie(response),
             Key = response.Key,
             MovieMetadata = [metadata],
-            MediaVersions = [version],
-            TraktListItems = []
+            MediaVersions = [version]
         };
 
         return movie;
@@ -899,8 +898,7 @@ public class PlexServerApiClient(PlexEtag plexEtag, ILogger<PlexServerApiClient>
         {
             Key = response.Key,
             Etag = plexEtag.ForShow(response),
-            ShowMetadata = new List<ShowMetadata> { metadata },
-            TraktListItems = new List<TraktListItem>()
+            ShowMetadata = new List<ShowMetadata> { metadata }
         };
 
         return show;
@@ -1067,8 +1065,7 @@ public class PlexServerApiClient(PlexEtag plexEtag, ILogger<PlexServerApiClient>
             Key = response.Key,
             Etag = plexEtag.ForSeason(response),
             SeasonNumber = response.Index,
-            SeasonMetadata = new List<SeasonMetadata> { metadata },
-            TraktListItems = new List<TraktListItem>()
+            SeasonMetadata = new List<SeasonMetadata> { metadata }
         };
 
         return season;
@@ -1113,8 +1110,7 @@ public class PlexServerApiClient(PlexEtag plexEtag, ILogger<PlexServerApiClient>
             Key = response.Key,
             Etag = plexEtag.ForEpisode(response),
             EpisodeMetadata = [metadata],
-            MediaVersions = [version],
-            TraktListItems = []
+            MediaVersions = [version]
         };
 
         return episode;
@@ -1260,8 +1256,7 @@ public class PlexServerApiClient(PlexEtag plexEtag, ILogger<PlexServerApiClient>
             Etag = plexEtag.ForMovie(response),
             Key = response.Key,
             OtherVideoMetadata = [metadata],
-            MediaVersions = [version],
-            TraktListItems = []
+            MediaVersions = [version]
         };
 
         return otherVideo;

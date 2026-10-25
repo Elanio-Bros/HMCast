@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using ErsatzTV.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +17,6 @@ public static class QueryableExtensions
         movies
             .Include(mi => mi.Collections)
             .Include(mi => mi.LibraryPath).ThenInclude(lp => lp.Library)
-            .Include(mi => mi.TraktListItems).ThenInclude(tli => tli.TraktList)
             .Include(m => m.MovieMetadata).ThenInclude(mm => mm.Genres)
             .Include(m => m.MovieMetadata).ThenInclude(mm => mm.Tags)
             .Include(m => m.MovieMetadata).ThenInclude(mm => mm.Studios)
@@ -33,7 +32,6 @@ public static class QueryableExtensions
         episodes
             .Include(mi => mi.Collections)
             .Include(mi => mi.LibraryPath).ThenInclude(lp => lp.Library)
-            .Include(mi => mi.TraktListItems).ThenInclude(tli => tli.TraktList)
             .Include(m => m.EpisodeMetadata).ThenInclude(mm => mm.Genres)
             .Include(m => m.EpisodeMetadata).ThenInclude(mm => mm.Tags)
             .Include(m => m.EpisodeMetadata).ThenInclude(mm => mm.Studios)
@@ -52,7 +50,6 @@ public static class QueryableExtensions
         seasons
             .Include(mi => mi.Collections)
             .Include(mi => mi.LibraryPath).ThenInclude(lp => lp.Library)
-            .Include(mi => mi.TraktListItems).ThenInclude(tli => tli.TraktList)
             .Include(m => m.SeasonMetadata).ThenInclude(mm => mm.Genres)
             .Include(m => m.SeasonMetadata).ThenInclude(mm => mm.Tags)
             .Include(m => m.SeasonMetadata).ThenInclude(mm => mm.Studios)
@@ -66,7 +63,6 @@ public static class QueryableExtensions
         shows
             .Include(mi => mi.Collections)
             .Include(mi => mi.LibraryPath).ThenInclude(lp => lp.Library)
-            .Include(mi => mi.TraktListItems).ThenInclude(tli => tli.TraktList)
             .Include(m => m.ShowMetadata).ThenInclude(mm => mm.Genres)
             .Include(m => m.ShowMetadata).ThenInclude(mm => mm.Tags)
             .Include(m => m.ShowMetadata).ThenInclude(mm => mm.Studios)

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -273,8 +273,6 @@ public class PlexTelevisionRepository : IPlexTelevisionRepository
             .ThenInclude(sm => sm.Guids)
             .Include(i => i.LibraryPath)
             .ThenInclude(lp => lp.Library)
-            .Include(i => i.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(i => i.Key, i => i.Key == item.Key, cancellationToken);
 
         foreach (PlexShow plexShow in maybeExisting)
@@ -302,8 +300,6 @@ public class PlexTelevisionRepository : IPlexTelevisionRepository
             .ThenInclude(sm => sm.Tags)
             .Include(s => s.LibraryPath)
             .ThenInclude(l => l.Library)
-            .Include(s => s.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(i => i.Key, i => i.Key == item.Key, cancellationToken);
 
         foreach (PlexSeason plexSeason in maybeExisting)
@@ -348,8 +344,6 @@ public class PlexTelevisionRepository : IPlexTelevisionRepository
             .Include(i => i.LibraryPath)
             .ThenInclude(lp => lp.Library)
             .Include(e => e.Season)
-            .Include(e => e.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(i => i.Key, i => i.Key == item.Key, cancellationToken);
 
         foreach (PlexEpisode plexEpisode in maybeExisting)

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Metadata;
@@ -52,7 +52,6 @@ public sealed class LuceneSearchIndex : ISearchIndex
     internal const string ContentRatingField = "content_rating";
     internal const string DirectorField = "director";
     internal const string WriterField = "writer";
-    internal const string TraktListField = "trakt_list";
     internal const string AlbumField = "album";
     internal const string ArtistField = "artist";
     internal const string StateField = "state";
@@ -532,15 +531,6 @@ public sealed class LuceneSearchIndex : ISearchIndex
                     doc.Add(new TextField(WriterField, writer.Name, Field.Store.NO));
                 }
 
-                foreach (TraktListItem item in movie.TraktListItems)
-                {
-                    doc.Add(
-                        new StringField(
-                            TraktListField,
-                            item.TraktList.TraktId.ToString(CultureInfo.InvariantCulture),
-                            Field.Store.NO));
-                }
-
                 AddMetadataGuids(metadata, doc);
 
                 _writer.UpdateDocument(new Term(IdField, movie.Id.ToString(CultureInfo.InvariantCulture)), doc);
@@ -723,15 +713,6 @@ public sealed class LuceneSearchIndex : ISearchIndex
                     doc.Add(new TextField(ActorField, actor.Name, Field.Store.NO));
                 }
 
-                foreach (TraktListItem item in show.TraktListItems)
-                {
-                    doc.Add(
-                        new StringField(
-                            TraktListField,
-                            item.TraktList.TraktId.ToString(CultureInfo.InvariantCulture),
-                            Field.Store.NO));
-                }
-
                 AddMetadataGuids(metadata, doc);
 
                 _writer.UpdateDocument(new Term(IdField, show.Id.ToString(CultureInfo.InvariantCulture)), doc);
@@ -839,15 +820,6 @@ public sealed class LuceneSearchIndex : ISearchIndex
                         AddedDateField,
                         metadata.DateAdded.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
                         Field.Store.NO));
-
-                foreach (TraktListItem item in season.TraktListItems)
-                {
-                    doc.Add(
-                        new StringField(
-                            TraktListField,
-                            item.TraktList.TraktId.ToString(CultureInfo.InvariantCulture),
-                            Field.Store.NO));
-                }
 
                 foreach (Tag tag in metadata.Tags)
                 {
@@ -1184,15 +1156,6 @@ public sealed class LuceneSearchIndex : ISearchIndex
                 foreach (Writer writer in metadata.Writers)
                 {
                     doc.Add(new TextField(WriterField, writer.Name, Field.Store.NO));
-                }
-
-                foreach (TraktListItem item in episode.TraktListItems)
-                {
-                    doc.Add(
-                        new StringField(
-                            TraktListField,
-                            item.TraktList.TraktId.ToString(CultureInfo.InvariantCulture),
-                            Field.Store.NO));
                 }
 
                 AddMetadataGuids(metadata, doc);

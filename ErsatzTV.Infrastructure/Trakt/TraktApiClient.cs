@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Trakt;
 using ErsatzTV.Core.Trakt;
@@ -14,50 +14,44 @@ public class TraktApiClient(
     ILogger<TraktApiClient> logger)
     : ITraktApiClient
 {
-    public async Task<Either<BaseError, TraktList>> GetUserList(string user, string list)
+    public async Task<Either<BaseError, TraktCollectionInfo>> GetUserList(string user, string list)
     {
         try
         {
-            TraktListResponse response = string.Equals(user, "official", StringComparison.OrdinalIgnoreCase)
+            TraktApiListResponse response = string.Equals(user, "official", StringComparison.OrdinalIgnoreCase)
                 ? await traktApi.GetOfficialList(traktConfiguration.Value.ClientId, list)
                 : await traktApi.GetUserList(traktConfiguration.Value.ClientId, user, list);
 
-            return new TraktList
-            {
-                TraktId = response.Ids.Trakt,
-
-                // slug must be used here for proper URL generation
-                User = response.User.Ids.Slug,
-
-                List = response.Ids.Slug,
-                Name = response.Name,
-                Description = response.Description,
-                ItemCount = response.ItemCount,
-                Items = []
-            };
+            return new TraktCollectionInfo(
+                response.User?.Ids?.Slug ?? user,
+                response.Ids?.Slug ?? list,
+                response.Name,
+                response.Description,
+                response.ItemCount,
+                response.Ids?.Trakt ?? 0);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error getting trakt list");
+            logger.LogError(ex, "Error getting trakt collection");
             return BaseError.New(ex.Message);
         }
     }
 
-    public async Task<Either<BaseError, List<TraktListItemWithGuids>>> GetUserListItems(string user, string list)
+    public async Task<Either<BaseError, List<TraktItemWithGuids>>> GetUserListItems(string user, string list)
     {
         try
         {
-            var result = new List<TraktListItemWithGuids>();
+            var result = new List<TraktItemWithGuids>();
 
-            List<TraktListItemResponse> apiItems = string.Equals(user, "official", StringComparison.OrdinalIgnoreCase)
+            List<TraktApiItemResponse> apiItems = string.Equals(user, "official", StringComparison.OrdinalIgnoreCase)
                 ? await traktApi.GetOfficialListItems(traktConfiguration.Value.ClientId, list)
                 : await traktApi.GetUserListItems(traktConfiguration.Value.ClientId, user, list);
 
-            foreach (TraktListItemResponse apiItem in apiItems)
+            foreach (TraktApiItemResponse apiItem in apiItems)
             {
-                TraktListItemWithGuids item = apiItem.Type.ToLowerInvariant() switch
+                TraktItemWithGuids item = apiItem.Type.ToLowerInvariant() switch
                 {
-                    "movie" => new TraktListItemWithGuids(
+                    "movie" => new TraktItemWithGuids(
                         apiItem.Id,
                         apiItem.Rank,
                         $"{apiItem.Movie.Title} ({apiItem.Movie.Year})",
@@ -65,9 +59,9 @@ public class TraktApiClient(
                         apiItem.Movie.Year,
                         0,
                         0,
-                        TraktListItemKind.Movie,
+                        TraktItemKind.Movie,
                         GuidsFromIds(apiItem.Movie.Ids)),
-                    "show" => new TraktListItemWithGuids(
+                    "show" => new TraktItemWithGuids(
                         apiItem.Id,
                         apiItem.Rank,
                         $"{apiItem.Show.Title} ({apiItem.Show.Year})",
@@ -75,9 +69,9 @@ public class TraktApiClient(
                         apiItem.Show.Year,
                         0,
                         0,
-                        TraktListItemKind.Show,
+                        TraktItemKind.Show,
                         GuidsFromIds(apiItem.Show.Ids)),
-                    "season" => new TraktListItemWithGuids(
+                    "season" => new TraktItemWithGuids(
                         apiItem.Id,
                         apiItem.Rank,
                         $"{apiItem.Show.Title} ({apiItem.Show.Year}) S{apiItem.Season.Number:00}",
@@ -85,9 +79,9 @@ public class TraktApiClient(
                         apiItem.Show.Year,
                         apiItem.Season.Number,
                         0,
-                        TraktListItemKind.Season,
+                        TraktItemKind.Season,
                         GuidsFromIds(apiItem.Season.Ids)),
-                    "episode" => new TraktListItemWithGuids(
+                    "episode" => new TraktItemWithGuids(
                         apiItem.Id,
                         apiItem.Rank,
                         $"{apiItem.Show.Title} ({apiItem.Show.Year}) S{apiItem.Episode.Season:00}E{apiItem.Episode.Number:00}",
@@ -95,7 +89,7 @@ public class TraktApiClient(
                         apiItem.Show.Year,
                         apiItem.Episode.Season,
                         apiItem.Episode.Number,
-                        TraktListItemKind.Episode,
+                        TraktItemKind.Episode,
                         GuidsFromIds(apiItem.Episode.Ids)),
                     _ => null
                 };
@@ -110,12 +104,12 @@ public class TraktApiClient(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error getting trakt list items");
+            logger.LogError(ex, "Error getting trakt collection items");
             return BaseError.New(ex.Message);
         }
     }
 
-    private static List<string> GuidsFromIds(TraktListItemIds ids)
+    private static List<string> GuidsFromIds(TraktApiItemIds ids)
     {
         var result = new List<string>();
 

@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
@@ -45,8 +45,6 @@ public class RemoteStreamRepository(
             .ThenInclude(mv => mv.MediaFiles)
             .Include(rs => rs.MediaVersions)
             .ThenInclude(mv => mv.Streams)
-            .Include(rs => rs.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(i => i.MediaVersions.First().MediaFiles.First().Path)
             .SingleOrDefaultAsync(i => i.MediaVersions.First().MediaFiles.First().Path == path, cancellationToken);
 
@@ -164,11 +162,7 @@ public class RemoteStreamRepository(
                         ],
                         Streams = []
                     }
-                ],
-                TraktListItems = new List<TraktListItem>
-                {
-                    Capacity = 0
-                }
+                ]
             };
 
             await dbContext.RemoteStreams.AddAsync(remoteStream, cancellationToken);

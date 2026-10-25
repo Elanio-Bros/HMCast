@@ -43,7 +43,6 @@ public class ConfigElementKey
     public static ConfigElementKey PlayoutsDetailPageSize => new("pages.playouts.detail_page_size");
     public static ConfigElementKey PlayoutsDetailShowFiller => new("pages.playouts.detail_show_filler");
     public static ConfigElementKey LogsPageSize => new("pages.logs.page_size");
-    public static ConfigElementKey TraktListsPageSize => new("pages.trakt.lists_page_size");
     public static ConfigElementKey LibraryRefreshInterval => new("scanner.library_refresh_interval");
     public static ConfigElementKey PlayoutDaysToBuild => new("playout.days_to_build");
     public static ConfigElementKey PlayoutSkipMissingItems => new("playout.skip_missing_items");

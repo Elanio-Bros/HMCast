@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
@@ -91,8 +91,6 @@ public class MovieRepository : IMovieRepository
             .ThenInclude(mv => mv.MediaFiles)
             .Include(i => i.MediaVersions)
             .ThenInclude(mv => mv.Streams)
-            .Include(i => i.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .OrderBy(i => i.MediaVersions.First().MediaFiles.First().Path)
             .SingleOrDefaultAsync(i => i.MediaVersions.First().MediaFiles.First().Path == path, cancellationToken);
 
@@ -254,8 +252,7 @@ public class MovieRepository : IMovieRepository
                         ],
                         Streams = []
                     }
-                ],
-                TraktListItems = []
+                ]
             };
             await dbContext.Movies.AddAsync(movie, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);

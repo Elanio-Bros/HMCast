@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Emby;
@@ -176,8 +176,6 @@ public class EmbyMovieRepository : IEmbyMovieRepository
             .ThenInclude(mm => mm.Artwork)
             .Include(m => m.MovieMetadata)
             .ThenInclude(mm => mm.Guids)
-            .Include(m => m.TraktListItems)
-            .ThenInclude(tli => tli.TraktList)
             .SelectOneAsync(m => m.ItemId, m => m.ItemId == item.ItemId, cancellationToken);
 
         foreach (EmbyMovie embyMovie in maybeExisting)
