@@ -353,7 +353,6 @@ public class PlaylistHistoryTests
     private static SchedulingEngine CreateEngine(IMediaCollectionRepository repo) =>
         new(
             repo,
-            Substitute.For<IGraphicsElementRepository>(),
             NullLogger<SchedulingEngine>.Instance);
 
     private static List<PlayoutHistory> ScriptedHistoryFor(

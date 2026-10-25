@@ -59,20 +59,8 @@ public class YamlPlayoutAllHandler(EnumeratorCache enumeratorCache) : YamlPlayou
                         OutPoint = itemDuration,
                         FillerKind = GetFillerKind(all, context),
                         CustomTitle = string.IsNullOrWhiteSpace(all.CustomTitle) ? null : all.CustomTitle,
-                        GuideGroup = context.PeekNextGuideGroup(),
-                        PlayoutItemGraphicsElements = []
+                        GuideGroup = context.PeekNextGuideGroup()
                     };
-
-                    foreach ((int graphicsElementId, string variablesJson) in context.GetGraphicsElements())
-                    {
-                        playoutItem.PlayoutItemGraphicsElements.Add(
-                            new PlayoutItemGraphicsElement
-                            {
-                                PlayoutItem = playoutItem,
-                                GraphicsElementId = graphicsElementId,
-                                Variables = variablesJson
-                            });
-                    }
 
                     await AddItemAndMidRoll(context, playoutItem, mediaItem, executeSequence);
                     context.AdvanceGuideGroup();

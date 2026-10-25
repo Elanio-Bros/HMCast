@@ -30,7 +30,6 @@ public record ReplaceProgramScheduleItem(
     int? DiscardToFillAttempts,
     string CustomTitle,
     GuideMode GuideMode,
-    List<int> GraphicsElementIds,
     string PreferredAudioLanguageCode,
     string PreferredAudioTitle,
     string PreferredSubtitleLanguageCode,

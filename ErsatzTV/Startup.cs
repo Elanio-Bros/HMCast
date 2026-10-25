@@ -969,12 +969,10 @@ public class Startup
             MultiEpisodeShuffleCollectionEnumeratorFactory>();
         services.AddScoped<IChannelLogoGenerator, ChannelLogoGenerator>();
         services.AddScoped<IGraphicsEngine, GraphicsEngine>();
-        services.AddScoped<IGraphicsElementRepository, GraphicsElementRepository>();
         services.AddScoped<ITemplateDataRepository, TemplateDataRepository>();
         services.AddScoped<IGraphicsElementLoader, GraphicsElementLoader>();
         services.AddScoped<IGraphicsEngineContextFactory, GraphicsEngineContextFactory>();
         services.AddScoped<TemplateFunctions>();
-        services.AddScoped<IGraphicsElementSelector, GraphicsElementSelector>();
         services.AddScoped<IHlsInitSegmentCache, HlsInitSegmentCache>();
         services.AddScoped<IMpegTsScriptService, MpegTsScriptService>();
         services.AddScoped<ILanguageCodeService, LanguageCodeService>();

@@ -3,7 +3,6 @@ using System.IO.Abstractions;
 using System.Threading.Channels;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
-using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.Maintenance;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -101,8 +100,6 @@ public class StartFFmpegNextSessionHandler(
                 .GetValue<int>(ConfigElementKey.FFmpegSegmenterTimeout, cancellationToken)
                 .Map(maybeTimeout => maybeTimeout.Match(i => TimeSpan.FromSeconds(i), () => TimeSpan.FromMinutes(1)));
         }
-
-        await mediator.Send(new RefreshGraphicsElements(), cancellationToken);
 
         PrepareTranscodeFolder(request.ChannelNumber);
 

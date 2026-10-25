@@ -49,14 +49,6 @@ public class
             DetachEntity(dbContext, item);
             item.ProgramScheduleId = 0;
             item.ProgramSchedule = schedule;
-
-
-            foreach (ProgramScheduleItemGraphicsElement graphicsElement in item.ProgramScheduleItemGraphicsElements)
-            {
-                DetachEntity(dbContext, graphicsElement);
-                graphicsElement.ProgramScheduleItemId = 0;
-                graphicsElement.ProgramScheduleItem = item;
-            }
         }
 
         await dbContext.ProgramSchedules.AddAsync(schedule, cancellationToken);
@@ -81,7 +73,6 @@ public class
         dbContext.ProgramSchedules
             .AsNoTracking()
             .Include(ps => ps.Items)
-            .ThenInclude(ps => ps.ProgramScheduleItemGraphicsElements)
             .SelectOneAsync(p => p.Id, p => p.Id == request.ProgramScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Schedule does not exist."));
 

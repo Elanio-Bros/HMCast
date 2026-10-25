@@ -105,20 +105,8 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
                 PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
-                PlayoutItemGraphicsElements = [],
                 SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
-
-            foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
-                         .ProgramScheduleItemGraphicsElements ?? [])
-            {
-                playoutItem.PlayoutItemGraphicsElements.Add(
-                    new PlayoutItemGraphicsElement
-                    {
-                        PlayoutItem = playoutItem,
-                        GraphicsElementId = programScheduleItemGraphicsElement.GraphicsElementId
-                    });
-            }
 
             playoutItems.Add(playoutItem);
 

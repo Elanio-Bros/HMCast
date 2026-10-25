@@ -1,10 +1,9 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Threading.Channels;
 using ErsatzTV.Application;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Emby;
 using ErsatzTV.Application.FFmpeg;
-using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.Jellyfin;
 using ErsatzTV.Application.Maintenance;
 using ErsatzTV.Application.MediaCollections;
@@ -139,8 +138,6 @@ public class SchedulerService : BackgroundService
 #endif
             await RefreshTraktLists(cancellationToken);
             await MatchTraktLists(cancellationToken);
-
-            await RefreshGraphicsElements(cancellationToken);
 
             await ReleaseMemory(cancellationToken);
         }
@@ -486,25 +483,6 @@ public class SchedulerService : BackgroundService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error refreshing mpeg-ts scripts");
-        }
-    }
-
-    private async ValueTask RefreshGraphicsElements(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await _workerChannel.WriteAsync(new RefreshGraphicsElements(), cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            // do nothing
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(
-                ex,
-                "Error queueing message in SchedulerService.{Method}",
-                nameof(RefreshGraphicsElements));
         }
     }
 

@@ -25,7 +25,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
     private readonly IFFmpegProcessService _ffmpegProcessService;
     private readonly ILogger<GetPlayoutItemProcessByChannelNumberHandler> _logger;
     private readonly IMusicVideoCreditsGenerator _musicVideoCreditsGenerator;
-    private readonly IGraphicsElementSelector _graphicsElementSelector;
     private readonly IDynamicPlayoutItemService _dynamicPlayoutItemService;
     private readonly ISongVideoGenerator _songVideoGenerator;
     private readonly IChannelFallbackSlateService _channelFallbackSlateService;
@@ -39,7 +38,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         IExternalJsonPlayoutItemProvider externalJsonPlayoutItemProvider,
         ISongVideoGenerator songVideoGenerator,
         IMusicVideoCreditsGenerator musicVideoCreditsGenerator,
-        IGraphicsElementSelector graphicsElementSelector,
         IDynamicPlayoutItemService dynamicPlayoutItemService,
         IChannelFallbackSlateService channelFallbackSlateService,
         IScreenLayoutEngine screenLayoutEngine,
@@ -51,7 +49,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         _externalJsonPlayoutItemProvider = externalJsonPlayoutItemProvider;
         _songVideoGenerator = songVideoGenerator;
         _musicVideoCreditsGenerator = musicVideoCreditsGenerator;
-        _graphicsElementSelector = graphicsElementSelector;
         _dynamicPlayoutItemService = dynamicPlayoutItemService;
         _channelFallbackSlateService = channelFallbackSlateService;
         _screenLayoutEngine = screenLayoutEngine;
@@ -98,10 +95,6 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
 
         maybePlayoutItem = await dbContext.PlayoutItems
             .AsNoTracking()
-
-            // get graphics elements
-            .Include(i => i.PlayoutItemGraphicsElements)
-            .ThenInclude(pige => pige.GraphicsElement)
             .Include(i => i.MediaItem)
             .ThenInclude(mi => (mi as Episode).EpisodeMetadata)
             .ThenInclude(em => em.Subtitles)
@@ -334,12 +327,6 @@ SkipDbPlayoutItemQuery:
                     cancellationToken);
             }
 
-            List<PlayoutItemGraphicsElement> graphicsElements = _graphicsElementSelector.SelectGraphicsElements(
-                channel,
-                playoutItemWithPath.PlayoutItem,
-                now,
-                shouldLogMessages: true);
-
             if (playoutItemWithPath.PlayoutItem.MediaItem is Image)
             {
                 audioPath = string.Empty;
@@ -422,7 +409,7 @@ SkipDbPlayoutItemQuery:
                 finish,
                 effectiveNow,
                 originalDuration,
-                graphicsElements,
+                [],
                 channel.FFmpegProfile.VaapiDisplay,
                 channel.FFmpegProfile.VaapiDriver,
                 channel.FFmpegProfile.VaapiDevice,

@@ -54,20 +54,8 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
                 PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
-                PlayoutItemGraphicsElements = [],
                 SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
-
-            foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
-                         .ProgramScheduleItemGraphicsElements ?? [])
-            {
-                playoutItem.PlayoutItemGraphicsElements.Add(
-                    new PlayoutItemGraphicsElement
-                    {
-                        PlayoutItem = playoutItem,
-                        GraphicsElementId = programScheduleItemGraphicsElement.GraphicsElementId
-                    });
-            }
 
             List<PlayoutItem> playoutItems = [playoutItem];
 

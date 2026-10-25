@@ -44,8 +44,6 @@ public class TroubleshootController(
         [FromQuery]
         StreamingMode streamingMode,
         [FromQuery]
-        List<int> graphicsElement,
-        [FromQuery]
         string streamSelector,
         [FromQuery]
         int? subtitleId,
@@ -78,7 +76,6 @@ public class TroubleshootController(
                     streamingEngine,
                     ffmpegProfile,
                     streamSelector,
-                    graphicsElement,
                     subtitleId,
                     musicVideoCreditsTemplate,
                     ss,

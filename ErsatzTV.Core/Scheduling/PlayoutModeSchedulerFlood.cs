@@ -77,20 +77,8 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
                 PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
-                PlayoutItemGraphicsElements = [],
                 SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
-
-            foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
-                         .ProgramScheduleItemGraphicsElements ?? [])
-            {
-                playoutItem.PlayoutItemGraphicsElements.Add(
-                    new PlayoutItemGraphicsElement
-                    {
-                        PlayoutItem = playoutItem,
-                        GraphicsElementId = programScheduleItemGraphicsElement.GraphicsElementId
-                    });
-            }
 
             var enumeratorStates = new Dictionary<CollectionKey, CollectionEnumeratorState>();
             foreach ((CollectionKey key, IMediaCollectionEnumerator enumerator) in collectionEnumerators)

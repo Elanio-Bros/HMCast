@@ -55,8 +55,6 @@ internal static class Mapper
                     duration.DiscardToFillAttempts,
                     duration.CustomTitle,
                     duration.GuideMode,
-                    duration.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
-                        .ToList(),
                     duration.PreferredAudioLanguageCode,
                     duration.PreferredAudioTitle,
                     duration.PreferredSubtitleLanguageCode,
@@ -95,8 +93,6 @@ internal static class Mapper
                     flood.FillWithGroupMode,
                     flood.CustomTitle,
                     flood.GuideMode,
-                    flood.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
-                        .ToList(),
                     flood.PreferredAudioLanguageCode,
                     flood.PreferredAudioTitle,
                     flood.PreferredSubtitleLanguageCode,
@@ -137,8 +133,6 @@ internal static class Mapper
                     multiple.Count,
                     multiple.CustomTitle,
                     multiple.GuideMode,
-                    multiple.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
-                        .ToList(),
                     multiple.PreferredAudioLanguageCode,
                     multiple.PreferredAudioTitle,
                     multiple.PreferredSubtitleLanguageCode,
@@ -177,8 +171,6 @@ internal static class Mapper
                     one.FillWithGroupMode,
                     one.CustomTitle,
                     one.GuideMode,
-                    one.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
-                        .ToList(),
                     one.PreferredAudioLanguageCode,
                     one.PreferredAudioTitle,
                     one.PreferredSubtitleLanguageCode,

@@ -287,14 +287,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                 }
             }
 
-            List<GraphicsElement> graphicsElements = [];
-            if (request.GraphicsElementIds.Count > 0)
-            {
-                graphicsElements = await dbContext.GraphicsElements
-                    .Where(ge => request.GraphicsElementIds.Contains(ge.Id))
-                    .ToListAsync(cancellationToken);
-            }
-
             switch (request.StreamingEngine)
             {
                 case StreamingEngine.Next:
@@ -305,7 +297,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                         channel,
                         seek,
                         duration,
-                        graphicsElements,
                         cancellationToken);
                 default:
                     return await GetLegacyProcess(
@@ -319,7 +310,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                         channel,
                         seek,
                         duration,
-                        graphicsElements,
                         cancellationToken);
             }
         }
@@ -337,7 +327,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         Channel channel,
         TimeSpan seek,
         TimeSpan duration,
-        List<GraphicsElement> graphicsElements,
         CancellationToken cancellationToken)
     {
         Validation<BaseError, string> channelBinaryResult = await ChannelBinaryMustExist();
@@ -386,9 +375,7 @@ public class PrepareTroubleshootingPlaybackHandler(
             SubtitleMode = SubtitleMode,
             BlockKey = null,
             CollectionKey = null,
-            CollectionEtag = null,
-            GraphicsElements = null,
-            PlayoutItemGraphicsElements = [.. graphicsElements.Map(ge => new PlayoutItemGraphicsElement { GraphicsElement = ge })]
+            CollectionEtag = null
         };
 
         // the canvas endpoint resolves this item from the store since it has no database row
@@ -616,7 +603,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         Channel channel,
         TimeSpan seek,
         TimeSpan duration,
-        List<GraphicsElement> graphicsElements,
         CancellationToken cancellationToken)
     {
         MediaVersion version = mediaItem.GetHeadVersion();
@@ -659,7 +645,7 @@ public class PrepareTroubleshootingPlaybackHandler(
             now + duration,
             now,
             duration,
-            graphicsElements.Map(ge => new PlayoutItemGraphicsElement { GraphicsElement = ge }).ToList(),
+            [],
             ffmpegProfile.VaapiDisplay,
             ffmpegProfile.VaapiDriver,
             ffmpegProfile.VaapiDevice,

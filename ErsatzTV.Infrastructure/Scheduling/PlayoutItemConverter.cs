@@ -6,7 +6,6 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.FFmpeg;
-using ErsatzTV.Core.Graphics;
 using ErsatzTV.Core.Interfaces.Emby;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Jellyfin;
@@ -17,7 +16,6 @@ using ErsatzTV.FFmpeg.Format;
 using ErsatzTV.FFmpeg.State;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
-using ErsatzTV.Infrastructure.Streaming.Graphics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MediaStream = ErsatzTV.Core.Domain.MediaStream;
@@ -32,7 +30,6 @@ public class PlayoutItemConverter(
     IEmbyPathReplacementService embyPathReplacementService,
     ICustomStreamSelector customStreamSelector,
     IFFmpegStreamSelector ffmpegStreamSelector,
-    IGraphicsElementSelector graphicsElementSelector,
     IDbContextFactory<TvContext> dbContextFactory,
     ILogger<PlayoutItemConverter> logger) : IPlayoutItemConverter
 {
@@ -214,12 +211,6 @@ public class PlayoutItemConverter(
                     subtitles,
                     shouldLogMessages,
                     cancellationToken);
-                SelectGraphics(
-                    channel,
-                    playoutItem,
-                    nextPlayoutItem,
-                    headVersion.RFrameRate,
-                    shouldLogMessages);
             }
         }
 
@@ -638,85 +629,6 @@ public class PlayoutItemConverter(
         }
 
         return source;
-    }
-
-    private void SelectGraphics(
-        Channel channel,
-        PlayoutItem playoutItem,
-        Core.Next.PlayoutItem nextPlayoutItem,
-        string frameRate,
-        bool shouldLogMessages)
-    {
-        nextPlayoutItem.Graphics ??= [];
-
-        // match the legacy engine, which never overlays copied video; next would transcode every item
-        if (channel.FFmpegProfile.VideoFormat is FFmpegProfileVideoFormat.Copy)
-        {
-            return;
-        }
-
-        List<PlayoutItemGraphicsElement> graphicsElements = graphicsElementSelector.SelectGraphicsElements(
-            channel,
-            playoutItem,
-            playoutItem.StartOffset,
-            shouldLogMessages);
-
-        if (graphicsElements.Count == 0)
-        {
-            return;
-        }
-
-        var outputFrameSize = new Resolution
-        {
-            Width = channel.FFmpegProfile.Resolution.Width,
-            Height = channel.FFmpegProfile.Resolution.Height,
-        };
-
-        Core.Next.CanvasLayout canvasLayout = null;
-        string regionValue = null;
-
-        DateTimeOffset exp = UrlExpiry(playoutItem);
-
-        string sig = InternalUrlSigner.Sign(
-            exp,
-            "graphics",
-            channel.Number,
-            $"{playoutItem.Id}",
-            regionValue ?? string.Empty);
-        string regionQuery = regionValue is null ? string.Empty : $"&region={regionValue}";
-
-        var layer = new Core.Next.GraphicsLayer
-        {
-            Kind = Core.Next.GraphicsLayerKind.Canvas,
-            Location = Core.Next.GraphicsLocation.TopLeft,
-            Layout = canvasLayout,
-            Source = new Core.Next.PlayoutItemSource
-            {
-                SourceType = Core.Next.SourceType.Http,
-                Uri =
-                    $"http://localhost:{Settings.StreamingPort}/internal/graphics/{channel.Number}/{playoutItem.Id}?exp={exp.ToUnixTimeSeconds()}&sig={sig}{regionQuery}",
-                Reconnect = false,
-                ProbeHint = new Core.Next.ProbeHint
-                {
-                    FormatName = "nut",
-                    Video =
-                    [
-                        new Core.Next.VideoHint
-                        {
-                            Codec = "ffv1",
-                            Width = outputFrameSize.Width,
-                            Height = outputFrameSize.Height,
-                            PixFmt = "bgra",
-                            StreamIndex = 0,
-                            FrameRate = frameRate,
-                        }
-                    ]
-                }
-            }
-        };
-
-        nextPlayoutItem.Graphics.Clear();
-        nextPlayoutItem.Graphics.Add(layer);
     }
 
     private static async Task<List<Subtitle>> GetSubtitles(

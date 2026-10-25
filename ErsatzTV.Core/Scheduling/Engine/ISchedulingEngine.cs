@@ -111,12 +111,6 @@ public interface ISchedulingEngine
     void LockGuideGroup(bool advance, string customTitle);
     void UnlockGuideGroup();
 
-    Task GraphicsOn(
-        List<string> graphicsElements,
-        Dictionary<string, string> variables,
-        CancellationToken cancellationToken);
-
-    Task GraphicsOff(List<string> graphicsElements, CancellationToken cancellationToken);
     void PreRollOn(string content);
     void PreRollOff();
 

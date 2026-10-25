@@ -66,8 +66,6 @@ public class ProgramScheduleItem
     public bool MarathonShuffleGroups { get; set; }
     public bool MarathonShuffleItems { get; set; }
     public int? MarathonBatchSize { get; set; }
-    public List<GraphicsElement> GraphicsElements { get; set; }
-    public List<ProgramScheduleItemGraphicsElement> ProgramScheduleItemGraphicsElements { get; set; }
     public string PreferredAudioLanguageCode { get; set; }
     public string PreferredAudioTitle { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }

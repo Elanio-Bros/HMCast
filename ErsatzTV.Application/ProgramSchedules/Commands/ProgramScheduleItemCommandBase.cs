@@ -254,17 +254,6 @@ public abstract class ProgramScheduleItemCommandBase
         result.RespectMediaSkipChapters = item.RespectMediaSkipChapters;
         result.FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers;
 
-        foreach (int graphicsElementId in item.GraphicsElementIds)
-        {
-            result.ProgramScheduleItemGraphicsElements ??= [];
-            result.ProgramScheduleItemGraphicsElements.Add(
-                new ProgramScheduleItemGraphicsElement
-                {
-                    ProgramScheduleItem = result,
-                    GraphicsElementId = graphicsElementId
-                });
-        }
-
         return result;
     }
 

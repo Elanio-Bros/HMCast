@@ -114,7 +114,6 @@ public class TvContext : DbContext
     public DbSet<ProgramScheduleItemCommercial> ProgramScheduleItemCommercials { get; set; }
     public DbSet<PlaylistItemCommercial> PlaylistItemCommercials { get; set; }
     public DbSet<Subtitle> Subtitles { get; set; }
-    public DbSet<GraphicsElement> GraphicsElements { get; set; }
     public DbSet<MediaSkip> MediaSkips { get; set; }
     public DbSet<ScreenLayout> ScreenLayouts { get; set; }
     public DbSet<ScreenLayoutElement> ScreenLayoutElements { get; set; }
@@ -124,6 +123,7 @@ public class TvContext : DbContext
     {
         optionsBuilder.UseLoggerFactory(_loggerFactory);
         optionsBuilder.AddInterceptors(_slowQueryInterceptor);
+        optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

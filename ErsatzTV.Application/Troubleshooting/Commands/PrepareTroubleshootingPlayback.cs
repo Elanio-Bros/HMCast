@@ -12,7 +12,6 @@ public record PrepareTroubleshootingPlayback(
     StreamingEngine StreamingEngine,
     int FFmpegProfileId,
     string StreamSelector,
-    List<int> GraphicsElementIds,
     int? SubtitleId,
     string MusicVideoCreditsTemplate,
     Option<int> SeekSeconds,

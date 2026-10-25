@@ -21,8 +21,6 @@ public static class PlayoutItemQueryableExtensions
     /// </summary>
     public static IQueryable<PlayoutItem> IncludeForNextPlayout(this IQueryable<PlayoutItem> dbSet) =>
         dbSet
-            .Include(i => i.PlayoutItemGraphicsElements)
-            .ThenInclude(pige => pige.GraphicsElement)
             .Include(i => i.MediaItem)
             .ThenInclude(mi => mi.LibraryPath)
             .ThenInclude(lp => lp.Library)

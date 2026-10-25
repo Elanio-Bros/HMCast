@@ -121,20 +121,8 @@ public class YamlPlayoutDurationHandler(EnumeratorCache enumeratorCache) : YamlP
                     OutPoint = itemDuration,
                     GuideGroup = context.PeekNextGuideGroup(),
                     FillerKind = fillerKind,
-                    CustomTitle = string.IsNullOrWhiteSpace(customTitle) ? null : customTitle,
-                    PlayoutItemGraphicsElements = []
+                    CustomTitle = string.IsNullOrWhiteSpace(customTitle) ? null : customTitle
                 };
-
-                foreach ((int graphicsElementId, string variablesJson) in context.GetGraphicsElements())
-                {
-                    playoutItem.PlayoutItemGraphicsElements.Add(
-                        new PlayoutItemGraphicsElement
-                        {
-                            PlayoutItem = playoutItem,
-                            GraphicsElementId = graphicsElementId,
-                            Variables = variablesJson
-                        });
-                }
 
                 if (remainingToFill - itemDuration >= TimeSpan.Zero || !stopBeforeEnd)
                 {

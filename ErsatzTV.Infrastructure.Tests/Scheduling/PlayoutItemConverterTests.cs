@@ -31,7 +31,6 @@ public class PlayoutItemConverterTests
     private MockFileSystem _fileSystem = null!;
     private PlayoutItemConverter _converter = null!;
     private Channel _channel = null!;
-    private IGraphicsElementSelector _graphics = null!;
     private DateTimeOffset _start;
 
     [SetUp]
@@ -52,11 +51,9 @@ public class PlayoutItemConverterTests
         selector.SelectSubtitleStream(default!, default!, default!, default, default, default)
             .ReturnsForAnyArgs(call => Task.FromResult(
                 call.Arg<ImmutableList<Subtitle>>().HeadOrNone()));
-        _graphics = Substitute.For<IGraphicsElementSelector>();
-        _graphics.SelectGraphicsElements(default!, default!, default, default).ReturnsForAnyArgs([]);
         _converter = new PlayoutItemConverter(
             _fileSystem, plex, jellyfin, emby,
-            Substitute.For<ICustomStreamSelector>(), selector, _graphics,
+            Substitute.For<ICustomStreamSelector>(), selector,
             Substitute.For<IDbContextFactory<TvContext>>(),
             Substitute.For<ILogger<PlayoutItemConverter>>());
         _channel = new Channel(Guid.NewGuid())
@@ -241,18 +238,6 @@ public class PlayoutItemConverterTests
         subtitles.Count.ShouldBe(2);
         await Convert(new JellyfinMovie(), subtitles, suppliedSubtitles: Some(subtitles));
         subtitles.Count.ShouldBe(2);
-    }
-
-    [Test]
-    public async Task Video_copy_profile_has_no_graphics()
-    {
-        _channel.FFmpegProfile.VideoFormat = FFmpegProfileVideoFormat.Copy;
-        _graphics.SelectGraphicsElements(default!, default!, default, default).ReturnsForAnyArgs(
-            [new PlayoutItemGraphicsElement { GraphicsElement = new GraphicsElement() }]);
-
-        Next.PlayoutItem result = await Convert(new Movie(), []);
-
-        result.Graphics.ShouldBeEmpty();
     }
 
     [TestCase("png", "png_pipe")]

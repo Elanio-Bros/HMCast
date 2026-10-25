@@ -13,7 +13,6 @@ namespace ErsatzTV.Core.Scheduling.Engine;
 
 public class SchedulingEngine(
     IMediaCollectionRepository mediaCollectionRepository,
-    IGraphicsElementRepository graphicsElementRepository,
     ILogger<SchedulingEngine> logger)
     : ISchedulingEngine
 {
@@ -22,7 +21,6 @@ public class SchedulingEngine(
         NullValueHandling = NullValueHandling.Ignore
     };
 
-    private readonly Dictionary<string, Option<GraphicsElement>> _graphicsElementCache = new();
     private readonly Dictionary<string, EnumeratorDetails> _enumerators = new();
     private readonly Dictionary<string, ImmutableList<MediaItem>> _enumeratorMediaItems = new();
     private readonly SchedulingEngineState _state = new(0);
@@ -696,8 +694,7 @@ public class SchedulingEngine(
                     OutPoint = itemDuration,
                     GuideGroup = _state.PeekNextGuideGroup(),
                     FillerKind = fillerKind,
-                    CustomTitle = null,
-                    PlayoutItemGraphicsElements = []
+                    CustomTitle = null
                 };
 
                 if (!string.IsNullOrWhiteSpace(customTitle))
@@ -707,17 +704,6 @@ public class SchedulingEngine(
                 else if (!string.IsNullOrWhiteSpace(_state.CustomTitle))
                 {
                     playoutItem.CustomTitle = _state.CustomTitle;
-                }
-
-                foreach ((int graphicsElementId, string variablesJson) in _state.GetGraphicsElements())
-                {
-                    playoutItem.PlayoutItemGraphicsElements.Add(
-                        new PlayoutItemGraphicsElement
-                        {
-                            PlayoutItem = playoutItem,
-                            GraphicsElementId = graphicsElementId,
-                            Variables = variablesJson
-                        });
                 }
 
                 if (remainingToFill - itemDuration >= TimeSpan.Zero || !stopBeforeEnd)
@@ -878,8 +864,7 @@ public class SchedulingEngine(
                     OutPoint = itemDuration,
                     FillerKind = GetFillerKind(fillerKind),
                     CustomTitle = null,
-                    GuideGroup = _state.PeekNextGuideGroup(),
-                    PlayoutItemGraphicsElements = []
+                    GuideGroup = _state.PeekNextGuideGroup()
                 };
 
                 if (!string.IsNullOrWhiteSpace(customTitle))
@@ -889,17 +874,6 @@ public class SchedulingEngine(
                 else if (!string.IsNullOrWhiteSpace(_state.CustomTitle))
                 {
                     playoutItem.CustomTitle = _state.CustomTitle;
-                }
-
-                foreach ((int graphicsElementId, string variablesJson) in _state.GetGraphicsElements())
-                {
-                    playoutItem.PlayoutItemGraphicsElements.Add(
-                        new PlayoutItemGraphicsElement
-                        {
-                            PlayoutItem = playoutItem,
-                            GraphicsElementId = graphicsElementId,
-                            Variables = variablesJson
-                        });
                 }
 
                 //await AddItemAndMidRoll(context, playoutItem, mediaItem, executeSequence);
@@ -951,45 +925,6 @@ public class SchedulingEngine(
     {
         _state.UnlockGuideGroup();
     }
-
-    public async Task GraphicsOn(
-        List<string> graphicsElements,
-        Dictionary<string, string> variables,
-        CancellationToken cancellationToken)
-    {
-        string variablesJson = null;
-        if (variables.Count > 0)
-        {
-            variablesJson = JsonConvert.SerializeObject(variables, JsonSettings);
-        }
-
-        foreach (string element in graphicsElements.Where(e => !string.IsNullOrWhiteSpace(e)))
-        {
-            foreach (GraphicsElement ge in await GetGraphicsElementByPath(element, cancellationToken))
-            {
-                _state.SetGraphicsElement(ge.Id, variablesJson);
-            }
-        }
-    }
-
-    public async Task GraphicsOff(List<string> graphicsElements, CancellationToken cancellationToken)
-    {
-        if (graphicsElements.Count == 0)
-        {
-            _state.ClearGraphicsElements();
-        }
-        else
-        {
-            foreach (string element in graphicsElements.Where(e => !string.IsNullOrWhiteSpace(e)))
-            {
-                foreach (GraphicsElement ge in await GetGraphicsElementByPath(element, cancellationToken))
-                {
-                    _state.RemoveGraphicsElement(ge.Id);
-                }
-            }
-        }
-    }
-
 
     public void PreRollOn(string content) => _state.PreRollOn(content);
 
@@ -1391,32 +1326,6 @@ public class SchedulingEngine(
         return FillerKind.None;
     }
 
-    private async Task<Option<GraphicsElement>> GetGraphicsElementByPath(
-        string path,
-        CancellationToken cancellationToken)
-    {
-        if (_graphicsElementCache.TryGetValue(path, out Option<GraphicsElement> cachedGraphicsElement))
-        {
-            foreach (GraphicsElement graphicsElement in cachedGraphicsElement)
-            {
-                return graphicsElement;
-            }
-        }
-        else
-        {
-            Option<GraphicsElement> maybeGraphicsElement =
-                await graphicsElementRepository.GetGraphicsElementByPath(path, cancellationToken);
-            _graphicsElementCache.Add(path, maybeGraphicsElement);
-            foreach (GraphicsElement graphicsElement in maybeGraphicsElement)
-            {
-                return graphicsElement;
-            }
-        }
-
-        return Option<GraphicsElement>.None;
-    }
-
-
     public record SerializedState(
         int? GuideGroup,
         bool? GuideGroupLocked,
@@ -1427,7 +1336,6 @@ public class SchedulingEngine(
         private int _guideGroup = guideGroup;
         private bool _guideGroupLocked;
         private bool _guideGroupTitle;
-        private readonly Dictionary<int, string> _graphicsElements = [];
         private readonly Stack<FillerKind> _fillerKind = new();
         private Option<string> _preRollPlaylist = Option<string>.None;
 
@@ -1503,12 +1411,6 @@ public class SchedulingEngine(
 
             _guideGroupTitle = false;
         }
-
-        public void SetGraphicsElement(int id, string variablesJson) => _graphicsElements.Add(id, variablesJson);
-        public void RemoveGraphicsElement(int id) => _graphicsElements.Remove(id);
-        public void ClearGraphicsElements() => _graphicsElements.Clear();
-        public Dictionary<int, string> GetGraphicsElements() => _graphicsElements;
-
 
         public void PreRollOn(string playlist) => _preRollPlaylist = playlist;
         public void PreRollOff() => _preRollPlaylist = Option<string>.None;

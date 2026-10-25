@@ -440,46 +440,6 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
         return Ok();
     }
 
-    [HttpPost("graphics_on", Name = "GraphicsOn")]
-    [Tags("Scripted Control")]
-    [EndpointSummary("Turn on graphics elements")]
-    public async Task<IActionResult> GraphicsOn(
-        [FromRoute]
-        Guid buildId,
-        [FromBody]
-        ControlGraphicsOn request,
-        CancellationToken cancellationToken = default)
-    {
-        ISchedulingEngine engine = scriptedPlayoutBuilderService.GetEngine(buildId);
-        if (engine == null)
-        {
-            return NotFound($"Active build engine not found for build {buildId}.");
-        }
-
-        await engine.GraphicsOn(request.Graphics, request.Variables, cancellationToken);
-        return Ok();
-    }
-
-    [HttpPost("graphics_off", Name = "GraphicsOff")]
-    [Tags("Scripted Control")]
-    [EndpointSummary("Turn off graphics elements")]
-    public async Task<IActionResult> GraphicsOff(
-        [FromRoute]
-        Guid buildId,
-        [FromBody]
-        ControlGraphicsOff request,
-        CancellationToken cancellationToken = default)
-    {
-        ISchedulingEngine engine = scriptedPlayoutBuilderService.GetEngine(buildId);
-        if (engine == null)
-        {
-            return NotFound($"Active build engine not found for build {buildId}.");
-        }
-
-        await engine.GraphicsOff(request.Graphics, cancellationToken);
-        return Ok();
-    }
-
     [HttpPost("pre_roll_on", Name = "PreRollOn")]
     [Tags("Scripted Control")]
     [EndpointSummary("Turn on pre-roll playlist")]

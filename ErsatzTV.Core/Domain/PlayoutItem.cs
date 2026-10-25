@@ -29,8 +29,6 @@ public class PlayoutItem
     public string BlockKey { get; set; }
     public string CollectionKey { get; set; }
     public string CollectionEtag { get; set; }
-    public List<GraphicsElement> GraphicsElements { get; set; }
-    public List<PlayoutItemGraphicsElement> PlayoutItemGraphicsElements { get; set; }
     public DateTimeOffset StartOffset => new DateTimeOffset(Start, TimeSpan.Zero).ToLocalTime();
     public DateTimeOffset FinishOffset => new DateTimeOffset(Finish, TimeSpan.Zero).ToLocalTime();
 
@@ -43,14 +41,6 @@ public class PlayoutItem
 
     public PlayoutItem Clone()
     {
-        var graphicsElementsCopy = new List<PlayoutItemGraphicsElement>();
-        if (PlayoutItemGraphicsElements != null)
-        {
-            graphicsElementsCopy.AddRange(
-                PlayoutItemGraphicsElements.Select(wm => new PlayoutItemGraphicsElement
-                    { GraphicsElementId = wm.GraphicsElementId }));
-        }
-
         return new PlayoutItem
         {
             MediaItemId = MediaItemId,
@@ -72,21 +62,12 @@ public class PlayoutItem
             BlockKey = BlockKey,
             CollectionKey = CollectionKey,
             CollectionEtag = CollectionEtag,
-            PlayoutItemGraphicsElements = graphicsElementsCopy,
             SchedulingContext = SchedulingContext
         };
     }
 
     public PlayoutItem ForChapter(MediaChapter chapter)
     {
-        var graphicsElementsCopy = new List<PlayoutItemGraphicsElement>();
-        if (PlayoutItemGraphicsElements != null)
-        {
-            graphicsElementsCopy.AddRange(
-                PlayoutItemGraphicsElements.Select(wm => new PlayoutItemGraphicsElement
-                    { GraphicsElementId = wm.GraphicsElementId }));
-        }
-
         return new PlayoutItem
         {
             MediaItemId = MediaItemId,
@@ -109,7 +90,6 @@ public class PlayoutItem
             BlockKey = BlockKey,
             CollectionKey = CollectionKey,
             CollectionEtag = CollectionEtag,
-            PlayoutItemGraphicsElements = graphicsElementsCopy,
             SchedulingContext = SchedulingContext
         };
     }

@@ -61,24 +61,8 @@ public static class YamlPlayoutContextTests
     }
 
     [TestFixture]
-    public class GraphicsAndMidRollPersistence
+    public class MidRollPersistence
     {
-        [Test]
-        public void Checkpoint_Should_Preserve_Graphics_Elements()
-        {
-            var context = new YamlPlayoutContext(new Playout(), new YamlPlayoutDefinition(), 1);
-            context.SetGraphicsElement(7, null);
-            context.SetGraphicsElement(8, "{\"title\":\"x\"}");
-            var restored = new YamlPlayoutContext(new Playout(), new YamlPlayoutDefinition(), 1);
-            restored.Reset(new PlayoutAnchor
-            {
-                NextStart = DateTime.UtcNow,
-                Context = context.Serialize()
-            }, DateTimeOffset.UtcNow);
-            restored.GetGraphicsElements().Count.ShouldBe(2);
-            restored.GetGraphicsElements()[7].ShouldBeNull();
-            restored.GetGraphicsElements()[8].ShouldBe("{\"title\":\"x\"}");
-        }
 
         [Test]
         public void Checkpoint_Should_Preserve_MidRoll()
@@ -96,27 +80,23 @@ public static class YamlPlayoutContextTests
         }
 
         [Test]
-        public void Checkpoint_Should_Preserve_Cleared_Graphics_And_MidRoll()
+        public void Checkpoint_Should_Preserve_Cleared_MidRoll()
         {
             var context = new YamlPlayoutContext(new Playout(), new YamlPlayoutDefinition(), 1);
-            context.SetGraphicsElement(7, null);
-            context.ClearGraphicsElements();
             context.SetMidRollSequence(new YamlPlayoutContext.MidRollSequence("ads", "true"));
             context.ClearMidRollSequence();
             var restored = new YamlPlayoutContext(new Playout(), new YamlPlayoutDefinition(), 1);
-            restored.SetGraphicsElement(9, null);
             restored.SetMidRollSequence(new YamlPlayoutContext.MidRollSequence("stale", "true"));
             restored.Reset(new PlayoutAnchor
             {
                 NextStart = DateTime.UtcNow,
                 Context = context.Serialize()
             }, DateTimeOffset.UtcNow);
-            restored.GetGraphicsElements().ShouldBeEmpty();
             restored.GetMidRollSequence().IsNone.ShouldBeTrue();
         }
 
         [Test]
-        public void Old_Checkpoint_Should_Remain_Readable_Without_Graphics_Or_MidRoll()
+        public void Old_Checkpoint_Should_Remain_Readable_Without_MidRoll()
         {
             var context = new YamlPlayoutContext(new Playout(), new YamlPlayoutDefinition(), 1);
             context.Reset(new PlayoutAnchor
@@ -126,77 +106,11 @@ public static class YamlPlayoutContextTests
             }, DateTimeOffset.UtcNow);
             context.InstructionIndex.ShouldBe(4);
             context.GetPostRollSequence().ShouldBe(Some("idents"));
-            context.GetGraphicsElements().ShouldBeEmpty();
             context.GetMidRollSequence().IsNone.ShouldBeTrue();
         }
     }
 
-    [TestFixture]
-    public class ScheduleSwitching
-    {
-        private static YamlPlayoutContext CreateContext()
-        {
-            var definition = new YamlPlayoutDefinition
-            {
-                Playout = [new YamlPlayoutInstruction()],
-                Schedules =
-                [
-                    new YamlPlayoutScheduleItem
-                    {
-                        Name = "Christmas",
-                        StartDate = "12-25",
-                        EndDate = "12-25",
-                        Playout = [new YamlPlayoutInstruction()]
-                    }
-                ]
-            };
 
-            return new YamlPlayoutContext(new Playout(), definition, 1);
-        }
-
-        [Test]
-        public void Switching_Should_Not_Leak_Graphics_Elements_Across_Lists()
-        {
-            YamlPlayoutContext context = CreateContext();
-
-            // default playout turns a graphics element on
-            context.SetGraphicsElement(1, null);
-            context.GetGraphicsElements().ShouldContainKey(1);
-
-            // crossing into the schedule should start with a clean ambient state
-            context.SwitchToSchedule("Christmas");
-            context.GetGraphicsElements().ShouldNotContainKey(1);
-
-            // the schedule can turn on the same element without throwing
-            Should.NotThrow(() => context.SetGraphicsElement(1, null));
-            context.GetGraphicsElements().ShouldContainKey(1);
-        }
-
-        [Test]
-        public void Returning_To_Default_Should_Restore_Its_Graphics_Elements()
-        {
-            YamlPlayoutContext context = CreateContext();
-
-            context.SetGraphicsElement(1, "default-vars");
-            context.SwitchToSchedule("Christmas");
-            context.SetGraphicsElement(1, "christmas-vars");
-
-            // returning to the default playout restores its ambient state
-            context.SwitchToSchedule(null);
-            context.GetGraphicsElements().ShouldContainKey(1);
-            context.GetGraphicsElements()[1].ShouldBe("default-vars");
-        }
-
-        [Test]
-        public void SetGraphicsElement_Should_Be_Idempotent()
-        {
-            YamlPlayoutContext context = CreateContext();
-
-            context.SetGraphicsElement(1, "a");
-            Should.NotThrow(() => context.SetGraphicsElement(1, "b"));
-            context.GetGraphicsElements()[1].ShouldBe("b");
-        }
-    }
 
     [TestFixture]
     public class SequenceOrderPersistence

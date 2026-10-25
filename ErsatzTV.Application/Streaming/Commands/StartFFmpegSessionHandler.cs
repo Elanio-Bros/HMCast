@@ -1,8 +1,7 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO.Abstractions;
 using System.Threading.Channels;
 using ErsatzTV.Application.Channels;
-using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.Maintenance;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -102,8 +101,6 @@ public class StartFFmpegSessionHandler : IRequestHandler<StartFFmpegSession, Eit
         {
             idleTimeout = Option<TimeSpan>.None;
         }
-
-        await _mediator.Send(new RefreshGraphicsElements(), cancellationToken);
 
         PrepareTranscodeFolder(request.ChannelNumber);
 

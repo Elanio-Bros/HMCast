@@ -1,4 +1,3 @@
-using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core.Domain;
@@ -29,7 +28,6 @@ public record ProgramScheduleItemFloodViewModel : ProgramScheduleItemViewModel
         FillWithGroupMode fillWithGroupMode,
         string customTitle,
         GuideMode guideMode,
-        List<GraphicsElementViewModel> graphicsElements,
         string preferredAudioLanguageCode,
         string preferredAudioTitle,
         string preferredSubtitleLanguageCode,
@@ -55,7 +53,6 @@ public record ProgramScheduleItemFloodViewModel : ProgramScheduleItemViewModel
         fillWithGroupMode,
         customTitle,
         guideMode,
-        graphicsElements,
         preferredAudioLanguageCode,
         preferredAudioTitle,
         preferredSubtitleLanguageCode,

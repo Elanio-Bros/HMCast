@@ -16,7 +16,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
     };
 
     private readonly Stack<FillerKind> _fillerKind = new();
-    private readonly Dictionary<int, string> _graphicsElements = [];
 
     private System.Collections.Generic.HashSet<int> _visitedInstructions = [];
     private int _guideGroup = guideGroup;
@@ -302,7 +301,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             // first time entering this list; start fresh with no ambient modifiers
             _instructionIndex = 0;
             _visitedInstructions = [];
-            _graphicsElements.Clear();
             _fillerKind.Clear();
             _preRollSequence = Option<string>.None;
             _postRollSequence = Option<string>.None;
@@ -314,7 +312,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         new(
             _instructionIndex,
             [.. _visitedInstructions],
-            new Dictionary<int, string>(_graphicsElements),
             [.. _fillerKind],
             _preRollSequence,
             _postRollSequence,
@@ -325,12 +322,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         _instructionIndex = state.InstructionIndex;
 
         _visitedInstructions = [.. state.VisitedInstructions];
-
-        _graphicsElements.Clear();
-        foreach ((int id, string variables) in state.GraphicsElements)
-        {
-            _graphicsElements[id] = variables;
-        }
 
         _fillerKind.Clear();
         // stack was captured top-first; push in reverse to preserve order
@@ -386,11 +377,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
 
     public void UnlockGuideGroup() => _guideGroupLocked = false;
 
-    public void SetGraphicsElement(int id, string variablesJson) => _graphicsElements[id] = variablesJson;
-    public void RemoveGraphicsElement(int id) => _graphicsElements.Remove(id);
-    public void ClearGraphicsElements() => _graphicsElements.Clear();
-    public IReadOnlyDictionary<int, string> GetGraphicsElements() => _graphicsElements;
-
     public void SetPreRollSequence(string sequence) => _preRollSequence = sequence;
     public void ClearPreRollSequence() => _preRollSequence = Option<string>.None;
     public Option<string> GetPreRollSequence() => _preRollSequence;
@@ -429,10 +415,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             midRollSequence = sequence;
         }
 
-        Dictionary<int, string> graphicsElements = _graphicsElements.Count > 0
-            ? new Dictionary<int, string>(_graphicsElements)
-            : null;
-
         // capture the current active list index alongside the other saved list indices
         var scheduleIndices = _listStates.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.InstructionIndex);
         scheduleIndices[_activeSchedule ?? string.Empty] = _instructionIndex;
@@ -447,8 +429,7 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
             CaptureSequenceOrders(),
             _listFingerprints.Count > 0 ? new Dictionary<string, string>(_listFingerprints) : null,
             postRollSequence,
-            midRollSequence,
-            graphicsElements);
+            midRollSequence);
 
         return JsonConvert.SerializeObject(state, Formatting.None, JsonSettings);
     }
@@ -487,15 +468,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         _postRollSequence = Optional(state.PostRollSequence);
         _midRollSequence = Optional(state.MidRollSequence);
 
-        _graphicsElements.Clear();
-        if (state.GraphicsElements is not null)
-        {
-            foreach ((int id, string variables) in state.GraphicsElements)
-            {
-                _graphicsElements[id] = variables;
-            }
-        }
-
         _listFingerprintsToRestore = state.ListFingerprints;
         _sequenceOrdersToRestore = state.SequenceOrders;
 
@@ -507,7 +479,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
                 _listStates[key] = new ListState(
                     index,
                     [],
-                    new Dictionary<int, string>(),
                     [],
                     Option<string>.None,
                     Option<string>.None,
@@ -565,8 +536,7 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
         Dictionary<string, List<SequenceOrder>> SequenceOrders = null,
         Dictionary<string, string> ListFingerprints = null,
         string PostRollSequence = null,
-        MidRollSequence MidRollSequence = null,
-        Dictionary<int, string> GraphicsElements = null);
+        MidRollSequence MidRollSequence = null);
 
     public record SequenceOrder(string Sequence, List<int> Order);
 
@@ -581,7 +551,6 @@ public class YamlPlayoutContext(Playout playout, YamlPlayoutDefinition definitio
     private sealed record ListState(
         int InstructionIndex,
         System.Collections.Generic.HashSet<int> VisitedInstructions,
-        Dictionary<int, string> GraphicsElements,
         List<FillerKind> FillerKind,
         Option<string> PreRollSequence,
         Option<string> PostRollSequence,

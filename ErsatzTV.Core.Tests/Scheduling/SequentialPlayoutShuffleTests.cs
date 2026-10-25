@@ -164,7 +164,6 @@ public class SequentialPlayoutShuffleTests
                 fileSystem,
                 config,
                 media,
-                Substitute.For<IGraphicsElementRepository>(),
                 validator,
                 NullLogger<SequentialPlayoutBuilder>.Instance);
 

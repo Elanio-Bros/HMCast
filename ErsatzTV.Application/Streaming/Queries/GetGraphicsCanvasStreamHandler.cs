@@ -17,7 +17,6 @@ namespace ErsatzTV.Application.Streaming;
 
 public class GetGraphicsCanvasStreamHandler(
     IDbContextFactory<TvContext> dbContextFactory,
-    IGraphicsElementSelector graphicsElementSelector,
     IGraphicsEngineContextFactory graphicsEngineContextFactory,
     IGraphicsEngine graphicsEngine,
     IFFmpegSegmenterService ffmpegSegmenterService,
@@ -62,12 +61,6 @@ public class GetGraphicsCanvasStreamHandler(
                 finish = now + request.Duration;
             }
 
-            List<PlayoutItemGraphicsElement> graphicsElements = graphicsElementSelector.SelectGraphicsElements(
-                channel,
-                playoutItem,
-                now,
-                shouldLogMessages: false);
-
             DateTimeOffset channelStartTime = contentStart;
             if (ffmpegSegmenterService.TryGetWorker(request.ChannelNumber, out IHlsSessionWorker worker))
             {
@@ -85,7 +78,7 @@ public class GetGraphicsCanvasStreamHandler(
                 channel,
                 playoutItem.MediaItem,
                 headVersion,
-                graphicsElements,
+                [],
                 request.FrameRate,
                 channelStartTime,
                 contentStart,

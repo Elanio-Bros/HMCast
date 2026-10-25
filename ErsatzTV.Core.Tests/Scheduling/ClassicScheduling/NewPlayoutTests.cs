@@ -43,18 +43,9 @@ public class NewPlayoutTests : PlayoutBuilderTestBase
                 PlaybackOrder = PlaybackOrder.Chronological,
                 MultipleMode = MultipleMode.Count,
                 Count = "2",
-                FillWithGroupMode = FillWithGroupMode.FillWithShuffledGroups,
-                ProgramScheduleItemGraphicsElements = []
+                FillWithGroupMode = FillWithGroupMode.FillWithShuffledGroups
             }
         };
-
-        // having a graphics element reference the schedule item triggers the bug
-        items[0].ProgramScheduleItemGraphicsElements.Add(new ProgramScheduleItemGraphicsElement
-        {
-            GraphicsElementId = 1,
-            ProgramScheduleItem = items[0],
-            ProgramScheduleItemId = items[0].Id
-        });
 
         var playout = new Playout
         {

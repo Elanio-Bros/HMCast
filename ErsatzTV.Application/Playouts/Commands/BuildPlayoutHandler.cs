@@ -201,18 +201,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     if (result.AddedItems.Count > 0)
                     {
                         changeCount += 1;
-                        bool anyGraphicsElements = result.AddedItems.Any(i =>
-                            i.PlayoutItemGraphicsElements is not null && i.PlayoutItemGraphicsElements.Count > 0);
-                        if (anyGraphicsElements)
-                        {
-                            // need to use slow ef core to also insert graphics elements properly
-                            await dbContext.AddRangeAsync(result.AddedItems, cancellationToken);
-                        }
-                        else
-                        {
-                            // no graphics, bulk insert is ok
-                            await dbContext.BulkInsertAsync(result.AddedItems, cancellationToken: cancellationToken);
-                        }
+                        await dbContext.BulkInsertAsync(result.AddedItems, cancellationToken: cancellationToken);
                     }
 
                     if (result.HistoryToRemove.Count > 0)
@@ -408,9 +397,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .AsNoTracking()
             .Where(ps => ps.Playouts.Any(p => p.Id == playoutId))
             .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.ProgramScheduleItemGraphicsElements)
-            .ThenInclude(psi => psi.GraphicsElement)
-            .Include(ps => ps.Items)
             .ThenInclude(psi => psi.Collection)
             .Include(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
@@ -419,10 +405,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
             .AsNoTracking()
             .Where(pt => pt.PlayoutId == playoutId)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.ProgramScheduleItemGraphicsElements)
-            .ThenInclude(psi => psi.GraphicsElement)
             .Include(a => a.ProgramSchedule)
             .ThenInclude(ps => ps.Items)
             .ThenInclude(psi => psi.Collection)

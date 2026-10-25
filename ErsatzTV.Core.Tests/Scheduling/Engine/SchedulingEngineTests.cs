@@ -19,7 +19,6 @@ public class SchedulingEngineTests
     {
         var engine = new SchedulingEngine(
             Substitute.For<IMediaCollectionRepository>(),
-            Substitute.For<IGraphicsElementRepository>(),
             Substitute.For<ILogger<SchedulingEngine>>());
 
         var anchor = new PlayoutAnchor
@@ -50,7 +49,6 @@ public class SchedulingEngineTests
 
         var engine = new SchedulingEngine(
             mediaCollectionRepository,
-            Substitute.For<IGraphicsElementRepository>(),
             Substitute.For<ILogger<SchedulingEngine>>());
 
         var start = new DateTimeOffset(2025, 4, 15, 12, 0, 0, TimeSpan.FromHours(-5));

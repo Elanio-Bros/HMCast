@@ -201,8 +201,6 @@ public class HMCast30DatabaseBaselineTests
                 .Where(pt => pt.PlayoutId == 1)
                 .Include(a => a.ProgramSchedule)
                 .ThenInclude(ps => ps.Items)
-                .ThenInclude(psi => psi.ProgramScheduleItemGraphicsElements)
-                .ThenInclude(psi => psi.GraphicsElement)
                 .Include(a => a.ProgramSchedule)
                 .ThenInclude(ps => ps.Items)
                 .ThenInclude(psi => psi.Collection)

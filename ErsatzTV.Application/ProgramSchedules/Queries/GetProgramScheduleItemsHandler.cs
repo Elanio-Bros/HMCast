@@ -38,8 +38,6 @@ public class GetProgramScheduleItemsHandler(IDbContextFactory<TvContext> dbConte
             .ThenInclude(sm => sm.Artwork)
             .Include(i => i.MediaItem)
             .ThenInclude(i => (i as Artist).ArtistMetadata)
-            .Include(i => i.ProgramScheduleItemGraphicsElements)
-            .ThenInclude(i => i.GraphicsElement)
             .ToListAsync(cancellationToken)
             .Map(programScheduleItems => programScheduleItems.Map(ProjectToViewModel)
                 .Map(psi => EnforceProperties(maybeProgramSchedule, psi)).ToList());

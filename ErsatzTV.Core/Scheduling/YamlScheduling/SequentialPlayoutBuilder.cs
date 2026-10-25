@@ -24,7 +24,6 @@ public class SequentialPlayoutBuilder(
     IFileSystem fileSystem,
     IConfigElementRepository configElementRepository,
     IMediaCollectionRepository mediaCollectionRepository,
-    IGraphicsElementRepository graphicsElementRepository,
     ISequentialScheduleValidator sequentialScheduleValidator,
     ILogger<SequentialPlayoutBuilder> logger)
     : ISequentialPlayoutBuilder
@@ -543,7 +542,7 @@ public class SequentialPlayoutBuilder(
         }
     }
 
-    private Option<IYamlPlayoutHandler> GetHandlerForInstruction(
+    private static Option<IYamlPlayoutHandler> GetHandlerForInstruction(
         Dictionary<YamlPlayoutInstruction, IYamlPlayoutHandler> handlers,
         EnumeratorCache enumeratorCache,
         YamlPlayoutInstruction instruction)
@@ -562,8 +561,6 @@ public class SequentialPlayoutBuilder(
             YamlPlayoutPreRollInstruction => new YamlPlayoutPreRollHandler(),
             YamlPlayoutPostRollInstruction => new YamlPlayoutPostRollHandler(),
             YamlPlayoutMidRollInstruction => new YamlPlayoutMidRollHandler(),
-            YamlPlayoutGraphicsOnInstruction => new YamlPlayoutGraphicsOnHandler(graphicsElementRepository),
-            YamlPlayoutGraphicsOffInstruction => new YamlPlayoutGraphicsOffHandler(graphicsElementRepository),
 
             YamlPlayoutSkipItemsInstruction => new YamlPlayoutSkipItemsHandler(enumeratorCache),
             YamlPlayoutSkipToItemInstruction => new YamlPlayoutSkipToItemHandler(enumeratorCache),
@@ -622,8 +619,6 @@ public class SequentialPlayoutBuilder(
                         { "count", typeof(YamlPlayoutCountInstruction) },
                         { "duration", typeof(YamlPlayoutDurationInstruction) },
                         { "epg_group", typeof(YamlPlayoutEpgGroupInstruction) },
-                        { "graphics_on", typeof(YamlPlayoutGraphicsOnInstruction) },
-                        { "graphics_off", typeof(YamlPlayoutGraphicsOffInstruction) },
                         { "pad_to_next", typeof(YamlPlayoutPadToNextInstruction) },
                         { "pad_until", typeof(YamlPlayoutPadUntilInstruction) },
                         { "pre_roll", typeof(YamlPlayoutPreRollInstruction) },
