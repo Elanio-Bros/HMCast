@@ -28,11 +28,6 @@ public interface IProgramScheduleItemRequest
     int? DiscardToFillAttempts { get; }
     string CustomTitle { get; }
     GuideMode GuideMode { get; }
-    int? PreRollFillerId { get; }
-    int? MidRollFillerId { get; }
-    int? PostRollFillerId { get; }
-    int? TailFillerId { get; }
-    int? FallbackFillerId { get; }
     List<int> GraphicsElementIds { get; }
     string PreferredAudioLanguageCode { get; }
     string PreferredAudioTitle { get; }

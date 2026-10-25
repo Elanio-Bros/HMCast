@@ -2,7 +2,6 @@ using System.IO.Abstractions;
 using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Extensions;
@@ -21,15 +20,10 @@ namespace ErsatzTV.Infrastructure.Scheduling;
 
 public class DynamicPlayoutItemService(
     IFileSystem fileSystem,
-    IMediaCollectionRepository mediaCollectionRepository,
-    ITelevisionRepository televisionRepository,
-    IArtistRepository artistRepository,
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService) : IDynamicPlayoutItemService
 {
-    private static readonly Random FallbackRandom = new();
-
 #pragma warning disable CA1805
 #if DEBUG_NO_SYNC
     private static readonly bool IsDebugNoSync = true;
@@ -38,136 +32,12 @@ public class DynamicPlayoutItemService(
 #endif
 #pragma warning restore CA1805
 
-    public async Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallbackFiller(
+    public Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallbackFiller(
         TvContext dbContext,
         Channel channel,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        Either<BaseError, PlayoutItemWithPath> result = new UnableToLocatePlayoutItem();
-
-        Option<Playout> maybePlayout = await dbContext.Playouts
-            .AsNoTracking()
-            .SelectOneAsync(
-                p => p.ChannelId,
-                p => p.ChannelId == (channel.MirrorSourceChannelId ?? channel.Id),
-                cancellationToken);
-
-        foreach (Playout playout in maybePlayout)
-        {
-            result = await CheckForFallbackFiller(
-                dbContext,
-                channel,
-                playout,
-                now,
-                cancellationToken);
-        }
-
-        if (maybePlayout.IsNone)
-        {
-            result = await CheckForFallbackFiller(
-                dbContext,
-                channel,
-                null,
-                now,
-                cancellationToken);
-        }
-
-        return result;
-    }
-
-    private async Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallbackFiller(
-        TvContext dbContext,
-        Channel channel,
-        Playout playout,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        // check for channel fallback
-        Option<FillerPreset> maybeFallback = await dbContext.FillerPresets
-            .SelectOneAsync(w => w.Id, w => w.Id == channel.FallbackFillerId, cancellationToken);
-
-        // then check for global fallback
-        if (maybeFallback.IsNone)
-        {
-            maybeFallback = await dbContext.ConfigElements
-                .GetValue<int>(ConfigElementKey.FFmpegGlobalFallbackFillerId, cancellationToken)
-                .BindT(fillerId => dbContext.FillerPresets.SelectOneAsync(
-                    w => w.Id,
-                    w => w.Id == fillerId,
-                    cancellationToken));
-        }
-
-
-        foreach (FillerPreset fallbackPreset in maybeFallback)
-        {
-            // turn this into a playout item
-
-            var collectionKey = CollectionKey.ForFillerPreset(fallbackPreset);
-            List<MediaItem> items = await MediaItemsForCollection.Collect(
-                mediaCollectionRepository,
-                televisionRepository,
-                artistRepository,
-                collectionKey,
-                cancellationToken);
-
-            // ignore the fallback filler preset if it has no items
-            if (items.Count == 0)
-            {
-                break;
-            }
-
-            // get a random item
-            MediaItem item = items[FallbackRandom.Next(items.Count)];
-
-            Option<TimeSpan> maybeDuration = await dbContext.PlayoutItems
-                .Filter(pi => pi.Playout.ChannelId == (channel.MirrorSourceChannelId ?? channel.Id))
-                .Filter(pi => pi.Start > now.UtcDateTime)
-                .OrderBy(pi => pi.Start)
-                .FirstOrDefaultAsync(cancellationToken)
-                .Map(Optional)
-                .MapT(pi => pi.StartOffset - now);
-
-            MediaVersion version = item.GetHeadVersion();
-
-            version.MediaFiles = await dbContext.MediaFiles
-                .AsNoTracking()
-                .Filter(mf => mf.MediaVersionId == version.Id)
-                .ToListAsync(cancellationToken);
-
-            version.Streams = await dbContext.MediaStreams
-                .AsNoTracking()
-                .Filter(ms => ms.MediaVersionId == version.Id)
-                .ToListAsync(cancellationToken);
-
-            // always play min(duration to next item, version.Duration)
-            var durationForPlayout = item.GetDurationForPlayout();
-            TimeSpan duration = await maybeDuration.IfNoneAsync(durationForPlayout);
-            if (durationForPlayout < duration)
-            {
-                duration = durationForPlayout;
-            }
-
-            DateTimeOffset finish = now.Add(duration);
-
-            var playoutItem = new PlayoutItem
-            {
-                MediaItem = item,
-                MediaItemId = item.Id,
-                Start = now.UtcDateTime,
-                Finish = finish.UtcDateTime,
-                FillerKind = FillerKind.Fallback,
-                InPoint = TimeSpan.Zero,
-                OutPoint = duration,
-                GraphicsElements = [],
-                PlayoutItemGraphicsElements = []
-            };
-
-            return await ValidatePlayoutItemPath(dbContext, playoutItem, cancellationToken);
-        }
-
-        return new UnableToLocatePlayoutItem();
-    }
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, PlayoutItemWithPath>>(new UnableToLocatePlayoutItem());
 
     public async Task<Either<BaseError, PlayoutItemWithPath>> ValidatePlayoutItemPath(
         TvContext dbContext,

@@ -91,9 +91,6 @@
     <data name="ButtonListsTraktLists" xml:space="preserve">
         <value>Trakt Lists</value>
     </data>
-    <data name="ButtonListsFillerPresets" xml:space="preserve">
-        <value>Filler Presets</value>
-    </data>
     <data name="ButtonScheduling" xml:space="preserve">
         <value>Scheduling</value>
     </data>

@@ -37,10 +37,6 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
             await configElementRepository.GetValue<bool>(
                 ConfigElementKey.FFmpegProbeForInterlacedFrames,
                 cancellationToken);
-        Option<int> fallbackFiller =
-            await configElementRepository.GetValue<int>(
-                ConfigElementKey.FFmpegGlobalFallbackFillerId,
-                cancellationToken);
         Option<int> hlsSegmenterIdleTimeout =
             await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegSegmenterTimeout, cancellationToken);
         Option<int> workAheadSegmenterLimit =
@@ -72,12 +68,6 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
             HlsDirectOutputFormat = await outputFormatKind.IfNoneAsync(OutputFormatKind.MpegTs),
             DefaultMpegTsScript = await defaultMpegTsScript.IfNoneAsync("default"),
         };
-
-
-        foreach (int fallbackFillerId in fallbackFiller)
-        {
-            result.GlobalFallbackFillerId = fallbackFillerId;
-        }
 
         return result;
     }

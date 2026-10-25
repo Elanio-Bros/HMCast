@@ -21,14 +21,6 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
     {
         var warnings = new PlayoutBuildWarnings();
 
-        // Logger.LogDebug(
-        //     "DurationSchedule: {ItemId} {CurrentTime} {DurationFinish} {InDurationFiller} {HardStop}",
-        //     scheduleItem.Id,
-        //     playoutBuilderState.CurrentTime,
-        //     playoutBuilderState.DurationFinish,
-        //     playoutBuilderState.InDurationFiller,
-        //     hardStop);
-
         var playoutItems = new List<PlayoutItem>();
 
         PlayoutBuilderState nextState = playoutBuilderState;
@@ -42,13 +34,6 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
         while (contentEnumerator.Current.IsSome && willFinishInTime &&
                nextState.CurrentTime < nextState.DurationFinish.IfNone(SystemTime.MaxValueUtc))
         {
-            // Logger.LogDebug(
-            //     "Duration Loop: CT: {CurrentTime} DF: {DurationFinish} Filler: {InDurationFiller} Stop: {HardStop}",
-            //     nextState.CurrentTime,
-            //     nextState.DurationFinish,
-            //     nextState.InDurationFiller,
-            //     hardStop);
-
             MediaItem mediaItem = contentEnumerator.Current.ValueUnsafe();
 
             // find when we should start this item, based on the current time
@@ -70,14 +55,11 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
                 {
                     DurationFinish = itemStartTime + blockDuration
                 };
-
-                // Logger.LogDebug("Setting duration finish to {DurationFinish}", nextState.DurationFinish);
             }
 
             durationUntil = nextState.DurationFinish;
 
             TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
-            List<MediaChapter> itemChapters = ChaptersForMediaItem(mediaItem);
 
             if (itemDuration > scheduleItem.PlayoutDuration)
             {
@@ -165,7 +147,7 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
                     PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                     SubtitleMode = scheduleItem.SubtitleMode,
                     PlayoutItemGraphicsElements = [],
-                    SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
+                    SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
                 };
 
                 foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
@@ -189,36 +171,17 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
                     enumeratorStates.Add(key, enumerator.State.Clone());
                 }
 
-                List<PlayoutItem> maybePlayoutItems = AddFiller(
-                    nextState,
-                    collectionEnumerators,
-                    scheduleItem,
-                    playoutItem,
-                    itemChapters,
-                    warnings,
-                    cancellationToken);
-
-                // foreach (PlayoutItem pi in maybePlayoutItems.OrderBy(pi => pi.StartOffset))
-                // {
-                //     Logger.LogDebug(
-                //         "  - PI Start: {Start} - {Id} - {FillerKind}",
-                //         pi.StartOffset,
-                //         pi.MediaItemId,
-                //         pi.FillerKind);
-                // }
-
-                DateTimeOffset itemEndTimeWithFiller = maybePlayoutItems.Max(pi => pi.FinishOffset);
+                DateTimeOffset itemEndTime = itemStartTime + itemDuration;
 
                 willFinishInTime = itemStartTime > durationFinish ||
-                                   itemEndTimeWithFiller <= durationFinish;
+                                   itemEndTime <= durationFinish;
                 if (willFinishInTime)
                 {
-                    // LogScheduledItem(scheduleItem, mediaItem, itemStartTime);
-                    playoutItems.AddRange(maybePlayoutItems);
+                    playoutItems.Add(playoutItem);
 
                     nextState = nextState with
                     {
-                        CurrentTime = itemEndTimeWithFiller,
+                        CurrentTime = itemEndTime,
 
                         // only bump guide group if we don't have a custom title
                         NextGuideGroup = string.IsNullOrWhiteSpace(scheduleItem.CustomTitle)
@@ -236,7 +199,7 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
                         enumerator.ResetState(enumeratorStates[key]);
                     }
 
-                    TimeSpan durationBlock = itemEndTimeWithFiller - itemStartTime;
+                    TimeSpan durationBlock = itemEndTime - itemStartTime;
                     if (durationBlock > scheduleItem.PlayoutDuration)
                     {
                         Logger.LogWarning(
@@ -276,43 +239,7 @@ public class PlayoutModeSchedulerDuration(ILogger logger)
             switch (scheduleItem.TailMode)
             {
                 case TailMode.Filler:
-                    if (scheduleItem.TailFiller != null)
-                    {
-                        (nextState, playoutItems) = AddTailFiller(
-                            nextState,
-                            collectionEnumerators,
-                            scheduleItem,
-                            playoutItems,
-                            nextItemStart,
-                            warnings,
-                            cancellationToken);
-                    }
-
-                    if (scheduleItem.FallbackFiller != null)
-                    {
-                        (nextState, playoutItems) = AddFallbackFiller(
-                            nextState,
-                            collectionEnumerators,
-                            scheduleItem,
-                            playoutItems,
-                            nextItemStart,
-                            cancellationToken);
-                    }
-
-                    nextState = nextState with { CurrentTime = nextItemStart };
-                    break;
                 case TailMode.Offline:
-                    if (scheduleItem.FallbackFiller != null)
-                    {
-                        (nextState, playoutItems) = AddFallbackFiller(
-                            nextState,
-                            collectionEnumerators,
-                            scheduleItem,
-                            playoutItems,
-                            nextItemStart,
-                            cancellationToken);
-                    }
-
                     nextState = nextState with { CurrentTime = nextItemStart };
                     break;
             }

@@ -1,5 +1,4 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Domain.Scheduling;
 
 namespace ErsatzTV.Core.Scheduling;
@@ -149,41 +148,5 @@ public class CollectionKey : Record<CollectionKey>
                 FakeCollectionKey = item.FakeCollectionKey
             },
             _ => throw new ArgumentOutOfRangeException(nameof(item))
-        };
-
-    public static CollectionKey ForFillerPreset(FillerPreset filler) =>
-        filler.CollectionType switch
-        {
-            CollectionType.Collection => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                CollectionId = filler.CollectionId
-            },
-            CollectionType.TelevisionShow => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                MediaItemId = filler.MediaItemId
-            },
-            CollectionType.TelevisionSeason => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                MediaItemId = filler.MediaItemId
-            },
-            CollectionType.Artist => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                MediaItemId = filler.MediaItemId
-            },
-            CollectionType.SmartCollection => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                SmartCollectionId = filler.SmartCollectionId
-            },
-            CollectionType.Playlist => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                PlaylistId = filler.PlaylistId
-            },
-            _ => throw new ArgumentOutOfRangeException(nameof(filler))
         };
 }

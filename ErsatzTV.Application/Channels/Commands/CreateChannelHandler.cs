@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
@@ -39,13 +38,11 @@ public class CreateChannelHandler(
     private static async Task<Validation<BaseError, Channel>> Validate(TvContext dbContext, CreateChannel request, CancellationToken cancellationToken) =>
         (ValidateName(request), await ValidateNumber(dbContext, request, cancellationToken),
             await FFmpegProfileMustExist(dbContext, request, cancellationToken),
-            await FillerPresetMustExist(dbContext, request, cancellationToken),
             await MirrorSourceMustBeValid(dbContext, request, cancellationToken))
         .Apply((
             name,
             number,
             ffmpegProfileId,
-            fillerPresetId,
             _) =>
         {
             var artwork = new List<Artwork>();
@@ -135,12 +132,6 @@ public class CreateChannelHandler(
                 channel.StreamingMode = StreamingMode.HttpLiveStreamingSegmenter;
             }
 
-
-            foreach (int id in fillerPresetId)
-            {
-                channel.FallbackFillerId = id;
-            }
-
             return channel;
         });
 
@@ -178,27 +169,6 @@ public class CreateChannelHandler(
             .Filter(c => c > 0)
             .MapT(_ => createChannel.FFmpegProfileId)
             .Map(o => o.ToValidation<BaseError>($"FFmpegProfile {createChannel.FFmpegProfileId} does not exist."));
-
-
-    private static async Task<Validation<BaseError, Option<int>>> FillerPresetMustExist(
-        TvContext dbContext,
-        CreateChannel createChannel,
-        CancellationToken cancellationToken)
-    {
-        if (createChannel.FallbackFillerId is null)
-        {
-            return Option<int>.None;
-        }
-
-        return await dbContext.FillerPresets
-            .Filter(fp => fp.FillerKind == FillerKind.Fallback)
-            .CountAsync(w => w.Id == createChannel.FallbackFillerId, cancellationToken)
-            .Map(Optional)
-            .Filter(c => c > 0)
-            .MapT(_ => Optional(createChannel.FallbackFillerId))
-            .Map(o => o.ToValidation<BaseError>(
-                $"Fallback filler {createChannel.FallbackFillerId} does not exist."));
-    }
 
     private static async Task<Validation<BaseError, Unit>> MirrorSourceMustBeValid(
         TvContext dbContext,

@@ -420,16 +420,6 @@ public class ScheduleIntegrationTests
             .ThenInclude(psi => psi.Collection)
             .Include(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.PreRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.MidRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.PostRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.TailFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.FallbackFiller)
             .FirstOrDefaultAsync();
 
         List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
@@ -445,21 +435,6 @@ public class ScheduleIntegrationTests
             .Include(a => a.ProgramSchedule)
             .ThenInclude(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.PreRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.MidRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.PostRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.TailFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.FallbackFiller)
             .ToListAsync();
 
         List<PlayoutHistory> playoutHistory = await dbContext.PlayoutHistory

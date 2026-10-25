@@ -23,7 +23,6 @@ public class ConfigElementKey
     public static ConfigElementKey FFmpegSubtitleCacheNulStripped => new("ffmpeg.subtitle_cache_nul_stripped");
     public static ConfigElementKey FFmpegProbeForInterlacedFrames => new("ffmpeg.probe_for_interlaced_frames");
     public static ConfigElementKey FFmpegPreferredLanguageCode => new("ffmpeg.preferred_language_code");
-    public static ConfigElementKey FFmpegGlobalFallbackFillerId => new("ffmpeg.global_fallback_filler_id");
     public static ConfigElementKey FFmpegSegmenterTimeout => new("ffmpeg.segmenter.timeout_seconds");
     public static ConfigElementKey FFmpegWorkAheadSegmenters => new("ffmpeg.segmenter.work_ahead_limit");
     public static ConfigElementKey FFmpegInitialSegmentCount => new("ffmpeg.segmenter.initial_segment_count");
@@ -45,7 +44,6 @@ public class ConfigElementKey
     public static ConfigElementKey PlayoutsDetailShowFiller => new("pages.playouts.detail_show_filler");
     public static ConfigElementKey LogsPageSize => new("pages.logs.page_size");
     public static ConfigElementKey TraktListsPageSize => new("pages.trakt.lists_page_size");
-    public static ConfigElementKey FillerPresetsPageSize => new("pages.filler_presets.page_size");
     public static ConfigElementKey LibraryRefreshInterval => new("scanner.library_refresh_interval");
     public static ConfigElementKey PlayoutDaysToBuild => new("playout.days_to_build");
     public static ConfigElementKey PlayoutSkipMissingItems => new("playout.skip_missing_items");

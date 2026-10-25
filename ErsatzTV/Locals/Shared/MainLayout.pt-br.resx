@@ -50,9 +50,6 @@
     <data name="ButtonSchedulingSchedules" xml:space="preserve">
         <value>Horários</value>
     </data>
-    <data name="ButtonListsFillerPresets" xml:space="preserve">
-        <value>Predefinições de preenchimento</value>
-    </data>
     <data name="ButtonListsTraktLists" xml:space="preserve">
         <value>Listas Trakt</value>
     </data>

@@ -93,21 +93,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                 // the ui sees items and gaps from the same build
                 await _playoutGapInserter.InsertGaps(request.PlayoutId, cancellationToken);
 
-                if (playoutBuildResult.Warnings.TailFillerTooLong > 0)
-                {
-                    _logger.LogDebug(
-                        "Playout {PlayoutId} skipped {Count} tail filler items that were too long to fit",
-                        request.PlayoutId,
-                        playoutBuildResult.Warnings.TailFillerTooLong);
-                }
 
-                if (playoutBuildResult.Warnings.MidRollContentWithoutChapters > 0)
-                {
-                    _logger.LogDebug(
-                        "Playout {PlayoutId} converted mid-roll to post-roll for {Count} items that have no chapter markers",
-                        request.PlayoutId,
-                        playoutBuildResult.Warnings.MidRollContentWithoutChapters);
-                }
 
                 if (playoutBuildResult.Warnings.DurationFillerSkipped > 0)
                 {
@@ -428,16 +414,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .ThenInclude(psi => psi.Collection)
             .Include(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.PreRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.MidRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.PostRollFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.TailFiller)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.FallbackFiller)
             .FirstOrDefaultAsync();
 
         List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
@@ -453,21 +429,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .Include(a => a.ProgramSchedule)
             .ThenInclude(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.PreRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.MidRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.PostRollFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.TailFiller)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.FallbackFiller)
             .ToListAsync();
 
         List<PlayoutHistory> playoutHistory = await dbContext.PlayoutHistory

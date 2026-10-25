@@ -190,12 +190,6 @@ namespace ErsatzTV.Locals.Shared {
             }
         }
         
-        internal static string ButtonListsFillerPresets {
-            get {
-                return ResourceManager.GetString("ButtonListsFillerPresets", resourceCulture);
-            }
-        }
-        
         internal static string ButtonScheduling {
             get {
                 return ResourceManager.GetString("ButtonScheduling", resourceCulture);

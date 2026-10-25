@@ -1,6 +1,5 @@
 using System.IO.Abstractions;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
@@ -988,70 +987,36 @@ public class PlayoutBuilder : IPlayoutBuilder
         PlayoutReferenceData referenceData,
         CancellationToken cancellationToken)
     {
-        IEnumerable<KeyValuePair<CollectionKey, Option<FillerPreset>>> collectionKeys =
+        IEnumerable<CollectionKey> collectionKeys =
             GetAllCollectionKeys(referenceData);
 
         IEnumerable<Task<KeyValuePair<CollectionKey, List<MediaItem>>>> tasks = collectionKeys.Select(async key =>
         {
-            List<MediaItem> mediaItems = await FetchMediaItemsForKeyAsync(key.Key, key.Value, cancellationToken);
-            return new KeyValuePair<CollectionKey, List<MediaItem>>(key.Key, mediaItems);
+            List<MediaItem> mediaItems = await FetchMediaItemsForKeyAsync(key, cancellationToken);
+            return new KeyValuePair<CollectionKey, List<MediaItem>>(key, mediaItems);
         });
 
         return Map.createRange(await Task.WhenAll(tasks));
     }
 
-    private static IEnumerable<KeyValuePair<CollectionKey, Option<FillerPreset>>> GetAllCollectionKeys(
+    private static IEnumerable<CollectionKey> GetAllCollectionKeys(
         PlayoutReferenceData referenceData) =>
         referenceData.ProgramSchedule.Items
             .Append(referenceData.ProgramScheduleAlternates.Bind(psa => psa.ProgramSchedule.Items))
             .DistinctBy(item => item.Id)
             .SelectMany(CollectionKeysForItem)
-            .DistinctBy(kvp => kvp.Key);
+            .Distinct();
 
     private async Task<List<MediaItem>> FetchMediaItemsForKeyAsync(
         CollectionKey collectionKey,
-        Option<FillerPreset> fillerPreset,
         CancellationToken cancellationToken)
     {
-        List<MediaItem> result = await MediaItemsForCollection.Collect(
+        return await MediaItemsForCollection.Collect(
             _mediaCollectionRepository,
             _televisionRepository,
             _artistRepository,
             collectionKey,
             cancellationToken);
-
-        foreach (FillerPreset _ in fillerPreset.Where(p => p.UseChaptersAsMediaItems))
-        {
-            var fakeResults = new List<MediaItem>();
-            var uniqueId = 1;
-
-            foreach (MediaItem mediaItem in result)
-            {
-                MediaVersion version = mediaItem.GetHeadVersion();
-                var allChapters = Optional(version.Chapters).Flatten().OrderBy(c => c.StartTime).ToList();
-                if (allChapters.Count > 0)
-                {
-                    foreach (MediaChapter chapter in allChapters)
-                    {
-                        var chapterVersion = new ChapterMediaVersion(chapter);
-                        var chapterItem = new ChapterMediaItem(uniqueId++, mediaItem, chapterVersion);
-                        fakeResults.Add(chapterItem);
-                    }
-                }
-                else
-                {
-                    // still use a fake item here so we don't have id conflicts
-                    var chapterVersion = new ChapterMediaVersion(
-                        new MediaChapter { StartTime = TimeSpan.Zero, EndTime = mediaItem.GetDurationForPlayout() });
-                    var chapterItem = new ChapterMediaItem(uniqueId++, mediaItem, chapterVersion);
-                    fakeResults.Add(chapterItem);
-                }
-            }
-
-            return fakeResults;
-        }
-
-        return result;
     }
 
     private async Task<Option<CollectionKey>> CheckForEmptyCollections(
@@ -1530,54 +1495,9 @@ public class PlayoutBuilder : IPlayoutBuilder
         }
     }
 
-    private static List<KeyValuePair<CollectionKey, Option<FillerPreset>>> CollectionKeysForItem(
+    private static List<CollectionKey> CollectionKeysForItem(
         ProgramScheduleItem item)
     {
-        var result = new List<KeyValuePair<CollectionKey, Option<FillerPreset>>>
-        {
-            new(CollectionKey.ForScheduleItem(item), Option<FillerPreset>.None)
-        };
-
-        if (item.PreRollFiller != null)
-        {
-            result.Add(
-                new KeyValuePair<CollectionKey, Option<FillerPreset>>(
-                    CollectionKey.ForFillerPreset(item.PreRollFiller),
-                    item.PreRollFiller));
-        }
-
-        if (item.MidRollFiller != null)
-        {
-            result.Add(
-                new KeyValuePair<CollectionKey, Option<FillerPreset>>(
-                    CollectionKey.ForFillerPreset(item.MidRollFiller),
-                    item.MidRollFiller));
-        }
-
-        if (item.PostRollFiller != null)
-        {
-            result.Add(
-                new KeyValuePair<CollectionKey, Option<FillerPreset>>(
-                    CollectionKey.ForFillerPreset(item.PostRollFiller),
-                    item.PostRollFiller));
-        }
-
-        if (item.TailFiller != null)
-        {
-            result.Add(
-                new KeyValuePair<CollectionKey, Option<FillerPreset>>(
-                    CollectionKey.ForFillerPreset(item.TailFiller),
-                    item.TailFiller));
-        }
-
-        if (item.FallbackFiller != null)
-        {
-            result.Add(
-                new KeyValuePair<CollectionKey, Option<FillerPreset>>(
-                    CollectionKey.ForFillerPreset(item.FallbackFiller),
-                    item.FallbackFiller));
-        }
-
-        return result;
+        return [CollectionKey.ForScheduleItem(item)];
     }
 }

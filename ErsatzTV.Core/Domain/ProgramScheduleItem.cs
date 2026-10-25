@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations.Schema;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Scheduling;
 using Newtonsoft.Json;
 
@@ -67,16 +66,6 @@ public class ProgramScheduleItem
     public bool MarathonShuffleGroups { get; set; }
     public bool MarathonShuffleItems { get; set; }
     public int? MarathonBatchSize { get; set; }
-    public int? PreRollFillerId { get; set; }
-    public FillerPreset PreRollFiller { get; set; }
-    public int? MidRollFillerId { get; set; }
-    public FillerPreset MidRollFiller { get; set; }
-    public int? PostRollFillerId { get; set; }
-    public FillerPreset PostRollFiller { get; set; }
-    public int? TailFillerId { get; set; }
-    public FillerPreset TailFiller { get; set; }
-    public int? FallbackFillerId { get; set; }
-    public FillerPreset FallbackFiller { get; set; }
     public List<GraphicsElement> GraphicsElements { get; set; }
     public List<ProgramScheduleItemGraphicsElement> ProgramScheduleItemGraphicsElements { get; set; }
     public string PreferredAudioLanguageCode { get; set; }

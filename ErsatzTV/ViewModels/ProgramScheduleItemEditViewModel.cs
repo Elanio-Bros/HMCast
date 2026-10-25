@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using ErsatzTV.Annotations;
-using ErsatzTV.Application.Filler;
 using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
@@ -90,11 +89,6 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     public PlaylistViewModel Playlist { get; set; }
     public string SearchTitle { get; set; }
     public string SearchQuery { get; set; }
-    public FillerPresetViewModel PreRollFiller { get; set; }
-    public FillerPresetViewModel MidRollFiller { get; set; }
-    public FillerPresetViewModel PostRollFiller { get; set; }
-    public FillerPresetViewModel TailFiller { get; set; }
-    public FillerPresetViewModel FallbackFiller { get; set; }
     public IReadOnlyCollection<GraphicsElementViewModel> GraphicsElements { get; set; }
     public string PreferredAudioLanguageCode { get; set; }
     public string PreferredAudioTitle { get; set; }

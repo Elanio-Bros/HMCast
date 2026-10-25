@@ -59,8 +59,6 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
                     : hardStop - itemStartTime;
             }
 
-            List<MediaChapter> itemChapters = ChaptersForMediaItem(mediaItem);
-
             var playoutItem = new PlayoutItem
             {
                 PlayoutId = playoutBuilderState.PlayoutId,
@@ -80,7 +78,7 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
                 PlayoutItemGraphicsElements = [],
-                SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
+                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
 
             foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
@@ -100,30 +98,20 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
                 enumeratorStates.Add(key, enumerator.State.Clone());
             }
 
-            List<PlayoutItem> maybePlayoutItems = AddFiller(
-                nextState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItem,
-                itemChapters,
-                warnings,
-                cancellationToken);
-
-            DateTimeOffset itemEndTimeWithFiller = maybePlayoutItems.Max(pi => pi.FinishOffset);
+            DateTimeOffset itemEndTime = itemStartTime + itemDuration;
 
             // if the next schedule item is supposed to start during this item,
             // don't schedule this item and just move on
             willFinishInTime = peekScheduleItemStart < itemStartTime ||
-                               peekScheduleItemStart >= itemEndTimeWithFiller;
+                               peekScheduleItemStart >= itemEndTime;
 
             if (willFinishInTime)
             {
-                playoutItems.AddRange(maybePlayoutItems);
-                // LogScheduledItem(scheduleItem, mediaItem, itemStartTime);
+                playoutItems.Add(playoutItem);
 
                 nextState = nextState with
                 {
-                    CurrentTime = itemEndTimeWithFiller,
+                    CurrentTime = itemEndTime,
                     InFlood = true,
 
                     // only bump guide group if we don't have a custom title
@@ -144,10 +132,6 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
             }
         }
 
-        // _logger.LogDebug(
-        //     "Advancing to next schedule item after playout mode {PlayoutMode}",
-        //     "Flood");
-
         nextState = nextState with
         {
             InFlood = playoutItems.Count != 0 && nextState.CurrentTime >= hardStop,
@@ -162,32 +146,6 @@ public class PlayoutModeSchedulerFlood(ILogger logger) : PlayoutModeSchedulerBas
         if (!nextState.InFlood && !scheduledNone)
         {
             nextState.ScheduleItemsEnumerator.MoveNext();
-        }
-
-        ProgramScheduleItem peekItem = nextScheduleItem;
-        DateTimeOffset peekItemStart = GetFillerStartTimeAfter(nextState, peekItem, hardStop);
-
-        if (scheduleItem.TailFiller != null)
-        {
-            (nextState, playoutItems) = AddTailFiller(
-                nextState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItems,
-                peekItemStart,
-                warnings,
-                cancellationToken);
-        }
-
-        if (scheduleItem.FallbackFiller != null)
-        {
-            (nextState, playoutItems) = AddFallbackFiller(
-                nextState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItems,
-                peekItemStart,
-                cancellationToken);
         }
 
         nextState = nextState with { NextGuideGroup = nextState.IncrementGuideGroup };

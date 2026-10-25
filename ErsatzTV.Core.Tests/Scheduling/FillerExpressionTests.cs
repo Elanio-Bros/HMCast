@@ -1,5 +1,4 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Scheduling;
 using NUnit.Framework;
 using Shouldly;
@@ -28,13 +27,9 @@ public class FillerExpressionTests
         };
 
         // skip first 5 min of content, wait at least 5 min between points, only match up to 2 points
-        var fillerPreset = new FillerPreset
-        {
-            FillerKind = FillerKind.MidRoll,
-            Expression = "(point > 5 * 60) and (last_mid_filler > 5 * 60) and (matched_points < 2)"
-        };
+        const string expression = "(point > 5 * 60) and (last_mid_filler > 5 * 60) and (matched_points < 2)";
 
-        List<MediaChapter> result = FillerExpression.FilterChapters(fillerPreset.Expression, chapters, playoutItem);
+        List<MediaChapter> result = FillerExpression.FilterChapters(expression, chapters, playoutItem);
 
         result.Count.ShouldBe(3);
         result[0].EndTime.ShouldBe(TimeSpan.FromMinutes(10));
@@ -61,14 +56,10 @@ public class FillerExpressionTests
         };
 
         // skip first 5 min of content, wait at least 5 min between points, only match up to 2 points
-        var fillerPreset = new FillerPreset
-        {
-            FillerKind = FillerKind.MidRoll,
-            Expression =
-                "(total_progress >= 0.2 and matched_points = 0) or (total_progress >= 0.6 and matched_points = 1)"
-        };
+        const string expression =
+            "(total_progress >= 0.2 and matched_points = 0) or (total_progress >= 0.6 and matched_points = 1)";
 
-        List<MediaChapter> result = FillerExpression.FilterChapters(fillerPreset.Expression, chapters, playoutItem);
+        List<MediaChapter> result = FillerExpression.FilterChapters(expression, chapters, playoutItem);
 
         result.Count.ShouldBe(3);
         result[0].EndTime.ShouldBe(TimeSpan.FromMinutes(10));
@@ -94,14 +85,9 @@ public class FillerExpressionTests
             new() { ChapterId = 6, StartTime = TimeSpan.FromMinutes(25), EndTime = TimeSpan.FromMinutes(30), Title = "Here" }
         };
 
-        var fillerPreset = new FillerPreset
-        {
-            FillerKind = FillerKind.MidRoll,
-            Expression =
-                "title == 'here'"
-        };
+        const string expression = "title == 'here'";
 
-        List<MediaChapter> result = FillerExpression.FilterChapters(fillerPreset.Expression, chapters, playoutItem);
+        List<MediaChapter> result = FillerExpression.FilterChapters(expression, chapters, playoutItem);
 
         result.Count.ShouldBe(3);
         result[0].EndTime.ShouldBe(TimeSpan.FromMinutes(10));
@@ -127,14 +113,9 @@ public class FillerExpressionTests
             new() { ChapterId = 6, StartTime = TimeSpan.FromMinutes(25), EndTime = TimeSpan.FromMinutes(30), Title = "Here" }
         };
 
-        var fillerPreset = new FillerPreset
-        {
-            FillerKind = FillerKind.MidRoll,
-            Expression =
-                "title != 'not here'"
-        };
+        const string expression = "title != 'not here'";
 
-        List<MediaChapter> result = FillerExpression.FilterChapters(fillerPreset.Expression, chapters, playoutItem);
+        List<MediaChapter> result = FillerExpression.FilterChapters(expression, chapters, playoutItem);
 
         result.Count.ShouldBe(3);
         result[0].EndTime.ShouldBe(TimeSpan.FromMinutes(10));
@@ -160,14 +141,9 @@ public class FillerExpressionTests
             new() { ChapterId = 6, StartTime = TimeSpan.FromMinutes(25), EndTime = TimeSpan.FromMinutes(30), Title = "Here" }
         };
 
-        var fillerPreset = new FillerPreset
-        {
-            FillerKind = FillerKind.MidRoll,
-            Expression =
-                "title like \"%here%\""
-        };
+        const string expression = "title like \"%here%\"";
 
-        List<MediaChapter> result = FillerExpression.FilterChapters(fillerPreset.Expression, chapters, playoutItem);
+        List<MediaChapter> result = FillerExpression.FilterChapters(expression, chapters, playoutItem);
 
         result.Count.ShouldBe(6);
         result[0].EndTime.ShouldBe(TimeSpan.FromMinutes(5));

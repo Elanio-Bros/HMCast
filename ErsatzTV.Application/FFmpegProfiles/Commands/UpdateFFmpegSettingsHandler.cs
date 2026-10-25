@@ -118,18 +118,6 @@ public class UpdateFFmpegSettingsHandler(
             request.Settings.ProbeForInterlacedFrames,
             cancellationToken);
 
-        if (request.Settings.GlobalFallbackFillerId is not null)
-        {
-            await configElementRepository.Upsert(
-                ConfigElementKey.FFmpegGlobalFallbackFillerId,
-                request.Settings.GlobalFallbackFillerId.Value,
-                cancellationToken);
-        }
-        else
-        {
-            await configElementRepository.Delete(ConfigElementKey.FFmpegGlobalFallbackFillerId, cancellationToken);
-        }
-
         await configElementRepository.Upsert(
             ConfigElementKey.FFmpegSegmenterTimeout,
             request.Settings.HlsSegmenterIdleTimeout,

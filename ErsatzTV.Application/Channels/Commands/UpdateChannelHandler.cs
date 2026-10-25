@@ -171,7 +171,6 @@ public class UpdateChannelHandler(
         c.StreamingEngine = update.StreamingEngine;
         c.NextEngineTextSubtitleMode = update.NextEngineTextSubtitleMode;
         c.StreamingMode = update.StreamingMode;
-        c.FallbackFillerId = update.FallbackFillerId;
 
         if (c.StreamingEngine is StreamingEngine.Next &&
             c.StreamingMode is not StreamingMode.HttpLiveStreamingSegmenter &&

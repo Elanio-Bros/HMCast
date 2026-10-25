@@ -1,10 +1,8 @@
 @page "/settings/ffmpeg"
 @using ErsatzTV.Application.Configuration
 @using ErsatzTV.Application.FFmpegProfiles
-@using ErsatzTV.Application.Filler
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Resolutions
-@using ErsatzTV.Core.Domain.Filler
 @using ErsatzTV.Core.FFmpeg
 @using ErsatzTV.FFmpeg.OutputFormat
 @implements IDisposable
@@ -81,18 +79,6 @@
             </MudStack>
             <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                 <div class="d-flex">
-                    <MudText>Global Fallback Filler</MudText>
-                </div>
-                <MudSelect @bind-Value="_ffmpegSettings.GlobalFallbackFillerId" Clearable="true">
-                    <MudSelectItem T="int?" Value="@((int?)null)">(none)</MudSelectItem>
-                    @foreach (FillerPresetViewModel fillerPreset in _fillerPresets)
-                    {
-                        <MudSelectItem T="int?" Value="@fillerPreset.Id">@fillerPreset.Name</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudStack>
-            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                <div class="d-flex">
                     <MudText>HLS Segmenter Idle Timeout</MudText>
                 </div>
                 <MudTextField @bind-Value="_ffmpegSettings.HlsSegmenterIdleTimeout" Validation="@(new Func<int, string>(ValidateHlsSegmenterIdleTimeout))" Required="true" RequiredError="HLS Segmenter idle timeout is required!" Adornment="Adornment.End" AdornmentText="seconds" HelperText="The number of seconds to continue transcoding a channel while no requests have been received from any client"/>
@@ -165,7 +151,6 @@
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private FFmpegSettingsViewModel _ffmpegSettings = new();
     private List<LanguageCodeViewModel> _availableCultures = [];
-    private List<FillerPresetViewModel> _fillerPresets = [];
     private List<ResolutionViewModel> _customResolutions = [];
     private readonly List<MpegTsScript> _mpegTsScripts = [];
 
@@ -189,8 +174,6 @@
             _ffmpegSettings = await Mediator.Send(new GetFFmpegSettings(), token);
             _success = File.Exists(_ffmpegSettings.FFmpegPath) && File.Exists(_ffmpegSettings.FFprobePath);
             _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
-            _fillerPresets = await Mediator.Send(new GetAllFillerPresets(), token)
-                .Map(list => list.Filter(fp => fp.FillerKind == FillerKind.Fallback).ToList());
 
             _mpegTsScripts.Clear();
             _mpegTsScripts.AddRange(await Mediator.Send(new GetMpegTsScripts(), token));

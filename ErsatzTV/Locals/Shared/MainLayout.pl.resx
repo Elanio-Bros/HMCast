@@ -84,9 +84,6 @@
     <data name="ButtonListsTraktLists" xml:space="preserve">
         <value>Listy Trakt</value>
     </data>
-    <data name="ButtonListsFillerPresets" xml:space="preserve">
-        <value>Szablony wypełniaczy</value>
-    </data>
     <data name="ButtonScheduling" xml:space="preserve">
         <value>Planowanie</value>
     </data>

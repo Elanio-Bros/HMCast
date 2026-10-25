@@ -24,7 +24,6 @@ public record ChannelViewModel(
     StreamingEngine StreamingEngine,
     NextEngineTextSubtitleMode NextEngineTextSubtitleMode,
     StreamingMode StreamingMode,
-    int? FallbackFillerId,
     int PlayoutCount,
     string PreferredSubtitleLanguageCode,
     ChannelSubtitleMode SubtitleMode,

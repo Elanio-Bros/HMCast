@@ -86,7 +86,6 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
             DateTimeOffset itemStartTime = GetStartTimeAfter(nextState, scheduleItem, Option<ILogger>.Some(Logger));
 
             TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
-            List<MediaChapter> itemChapters = ChaptersForMediaItem(mediaItem);
 
             var playoutItem = new PlayoutItem
             {
@@ -107,7 +106,7 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
                 PlayoutItemGraphicsElements = [],
-                SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
+                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
 
             foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
@@ -121,17 +120,7 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
                     });
             }
 
-            // LogScheduledItem(scheduleItem, mediaItem, itemStartTime);
-
-            playoutItems.AddRange(
-                AddFiller(
-                    nextState,
-                    collectionEnumerators,
-                    scheduleItem,
-                    playoutItem,
-                    itemChapters,
-                    warnings,
-                    cancellationToken));
+            playoutItems.Add(playoutItem);
 
             nextState = nextState with
             {
@@ -149,10 +138,6 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
 
         if (nextState.MultipleRemaining.IfNone(-1) == 0)
         {
-            // _logger.LogDebug(
-            //     "Advancing to next schedule item after playout mode {PlayoutMode}",
-            //     "Multiple");
-
             nextState = nextState with
             {
                 MultipleRemaining = None,
@@ -164,31 +149,6 @@ public class PlayoutModeSchedulerMultiple(Map<CollectionKey, int> collectionItem
             };
 
             nextState.ScheduleItemsEnumerator.MoveNext();
-        }
-
-        DateTimeOffset nextItemStart = GetFillerStartTimeAfter(nextState, nextScheduleItem, hardStop);
-
-        if (scheduleItem.TailFiller != null)
-        {
-            (nextState, playoutItems) = AddTailFiller(
-                nextState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItems,
-                nextItemStart,
-                warnings,
-                cancellationToken);
-        }
-
-        if (scheduleItem.FallbackFiller != null)
-        {
-            (nextState, playoutItems) = AddFallbackFiller(
-                nextState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItems,
-                nextItemStart,
-                cancellationToken);
         }
 
         nextState = nextState with { NextGuideGroup = nextState.IncrementGuideGroup };

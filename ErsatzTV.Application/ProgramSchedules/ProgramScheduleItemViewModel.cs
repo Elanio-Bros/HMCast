@@ -1,4 +1,3 @@
-using ErsatzTV.Application.Filler;
 using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
@@ -29,11 +28,6 @@ public abstract record ProgramScheduleItemViewModel(
     FillWithGroupMode FillWithGroupMode,
     string CustomTitle,
     GuideMode GuideMode,
-    FillerPresetViewModel PreRollFiller,
-    FillerPresetViewModel MidRollFiller,
-    FillerPresetViewModel PostRollFiller,
-    FillerPresetViewModel TailFiller,
-    FillerPresetViewModel FallbackFiller,
     List<GraphicsElementViewModel> GraphicsElements,
     string PreferredAudioLanguageCode,
     string PreferredAudioTitle,
@@ -49,9 +43,9 @@ public abstract record ProgramScheduleItemViewModel(
     {
         CollectionType.Collection => Collection?.Name,
         CollectionType.TelevisionShow =>
-            MediaItem?.Name, // $"{TelevisionShow?.Title} ({TelevisionShow?.Year})",
+            MediaItem?.Name,
         CollectionType.TelevisionSeason =>
-            MediaItem?.Name, // $"{TelevisionSeason?.Title} ({TelevisionSeason?.Plot})",
+            MediaItem?.Name,
         CollectionType.Artist =>
             MediaItem?.Name,
         CollectionType.SmartCollection =>

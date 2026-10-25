@@ -1,6 +1,5 @@
 using Destructurama;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
@@ -127,7 +126,6 @@ public abstract class PlayoutBuilderTestBase
 
     private static ProgramScheduleItem Flood(
         SmartCollection smartCollection,
-        SmartCollection fillerCollection,
         PlaybackOrder playbackOrder) =>
         new ProgramScheduleItemFlood
         {
@@ -137,15 +135,7 @@ public abstract class PlayoutBuilderTestBase
             SmartCollection = smartCollection,
             SmartCollectionId = smartCollection.Id,
             StartTime = null,
-            PlaybackOrder = playbackOrder,
-            FallbackFiller = new FillerPreset
-            {
-                Id = 1,
-                CollectionType = CollectionType.SmartCollection,
-                SmartCollection = fillerCollection,
-                SmartCollectionId = fillerCollection.Id,
-                FillerKind = FillerKind.Fallback
-            }
+            PlaybackOrder = playbackOrder
         };
 
     protected TestData TestDataFloodForSmartCollectionItems(
@@ -159,18 +149,11 @@ public abstract class PlayoutBuilderTestBase
             Query = "asdf"
         };
 
-        var fillerCollection = new SmartCollection
-        {
-            Id = 2,
-            Query = "qwerty"
-        };
-
         IConfigElementRepository configRepo = configMock ?? Substitute.For<IConfigElementRepository>();
 
         var collectionRepo = new FakeMediaCollectionRepository(
             Map(
-                (mediaCollection.Id, mediaItems),
-                (fillerCollection.Id, mediaItems.Take(1).ToList())
+                (mediaCollection.Id, mediaItems)
             )
         );
         var televisionRepo = new FakeTelevisionRepository();
@@ -186,7 +169,7 @@ public abstract class PlayoutBuilderTestBase
             new MockFileSystem(),
             Logger);
 
-        var items = new List<ProgramScheduleItem> { Flood(mediaCollection, fillerCollection, playbackOrder) };
+        var items = new List<ProgramScheduleItem> { Flood(mediaCollection, playbackOrder) };
 
         var playout = new Playout
         {

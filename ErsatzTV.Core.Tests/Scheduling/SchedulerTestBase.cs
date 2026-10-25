@@ -1,5 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Scheduling;
 
@@ -31,37 +30,6 @@ public abstract class SchedulerTestBase
         new()
         {
             { CollectionKey.ForScheduleItem(scheduleItem), enumerator }
-        };
-
-    protected static Dictionary<CollectionKey, IMediaCollectionEnumerator> CollectionEnumerators(
-        ProgramScheduleItem scheduleItem,
-        IMediaCollectionEnumerator enumerator1,
-        FillerPreset fillerPreset,
-        IMediaCollectionEnumerator enumerator2,
-        FillerPreset fillerPreset2,
-        IMediaCollectionEnumerator enumerator3) =>
-        new()
-        {
-            { CollectionKey.ForScheduleItem(scheduleItem), enumerator1 },
-            { CollectionKey.ForFillerPreset(fillerPreset), enumerator2 },
-            { CollectionKey.ForFillerPreset(fillerPreset2), enumerator3 }
-        };
-
-    protected static Dictionary<CollectionKey, IMediaCollectionEnumerator> CollectionEnumerators(
-        ProgramScheduleItem scheduleItem,
-        IMediaCollectionEnumerator enumerator1,
-        FillerPreset fillerPreset,
-        IMediaCollectionEnumerator enumerator2,
-        FillerPreset fillerPreset2,
-        IMediaCollectionEnumerator enumerator3,
-        FillerPreset fillerPreset3,
-        IMediaCollectionEnumerator enumerator4) =>
-        new()
-        {
-            { CollectionKey.ForScheduleItem(scheduleItem), enumerator1 },
-            { CollectionKey.ForFillerPreset(fillerPreset), enumerator2 },
-            { CollectionKey.ForFillerPreset(fillerPreset2), enumerator3 },
-            { CollectionKey.ForFillerPreset(fillerPreset3), enumerator4 }
         };
 
     private static Movie TestMovie(int id, TimeSpan duration, DateTime aired, int chapterCount = 0)
@@ -115,15 +83,4 @@ public abstract class SchedulerTestBase
             MediaItems = mediaItems
         };
     }
-
-    protected static Dictionary<CollectionKey, IMediaCollectionEnumerator> CollectionEnumerators(
-        ProgramScheduleItem scheduleItem,
-        IMediaCollectionEnumerator enumerator1,
-        FillerPreset fillerPreset,
-        IMediaCollectionEnumerator enumerator2) =>
-        new()
-        {
-            { CollectionKey.ForScheduleItem(scheduleItem), enumerator1 },
-            { CollectionKey.ForFillerPreset(fillerPreset), enumerator2 }
-        };
 }

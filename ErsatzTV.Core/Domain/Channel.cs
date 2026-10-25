@@ -1,5 +1,4 @@
 using System.Net;
-using ErsatzTV.Core.Domain.Filler;
 
 namespace ErsatzTV.Core.Domain;
 
@@ -18,8 +17,6 @@ public class Channel
     public int FFmpegProfileId { get; set; }
     public FFmpegProfile FFmpegProfile { get; set; }
     public double? SlugSeconds { get; set; }
-    public int? FallbackFillerId { get; set; }
-    public FillerPreset FallbackFiller { get; set; }
     public StreamingEngine StreamingEngine { get; set; }
     public NextEngineTextSubtitleMode NextEngineTextSubtitleMode { get; set; }
     public StreamingMode StreamingMode { get; set; }

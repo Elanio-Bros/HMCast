@@ -35,12 +35,6 @@ public class ChannelConfiguration : IEntityTypeConfiguration<Channel>
             .WithOne()
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(i => i.FallbackFiller)
-            .WithMany()
-            .HasForeignKey(i => i.FallbackFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
         builder.Property(c => c.Group)
             .IsRequired()
             .HasDefaultValue("ErsatzTV");

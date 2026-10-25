@@ -55,21 +55,6 @@ internal static class Mapper
                     duration.DiscardToFillAttempts,
                     duration.CustomTitle,
                     duration.GuideMode,
-                    duration.PreRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(duration.PreRollFiller)
-                        : null,
-                    duration.MidRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(duration.MidRollFiller)
-                        : null,
-                    duration.PostRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(duration.PostRollFiller)
-                        : null,
-                    duration.TailFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(duration.TailFiller)
-                        : null,
-                    duration.FallbackFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(duration.FallbackFiller)
-                        : null,
                     duration.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
                         .ToList(),
                     duration.PreferredAudioLanguageCode,
@@ -110,21 +95,6 @@ internal static class Mapper
                     flood.FillWithGroupMode,
                     flood.CustomTitle,
                     flood.GuideMode,
-                    flood.PreRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(flood.PreRollFiller)
-                        : null,
-                    flood.MidRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(flood.MidRollFiller)
-                        : null,
-                    flood.PostRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(flood.PostRollFiller)
-                        : null,
-                    flood.TailFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(flood.TailFiller)
-                        : null,
-                    flood.FallbackFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(flood.FallbackFiller)
-                        : null,
                     flood.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
                         .ToList(),
                     flood.PreferredAudioLanguageCode,
@@ -167,21 +137,6 @@ internal static class Mapper
                     multiple.Count,
                     multiple.CustomTitle,
                     multiple.GuideMode,
-                    multiple.PreRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(multiple.PreRollFiller)
-                        : null,
-                    multiple.MidRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(multiple.MidRollFiller)
-                        : null,
-                    multiple.PostRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(multiple.PostRollFiller)
-                        : null,
-                    multiple.TailFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(multiple.TailFiller)
-                        : null,
-                    multiple.FallbackFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(multiple.FallbackFiller)
-                        : null,
                     multiple.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
                         .ToList(),
                     multiple.PreferredAudioLanguageCode,
@@ -222,21 +177,6 @@ internal static class Mapper
                     one.FillWithGroupMode,
                     one.CustomTitle,
                     one.GuideMode,
-                    one.PreRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(one.PreRollFiller)
-                        : null,
-                    one.MidRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(one.MidRollFiller)
-                        : null,
-                    one.PostRollFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(one.PostRollFiller)
-                        : null,
-                    one.TailFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(one.TailFiller)
-                        : null,
-                    one.FallbackFiller != null
-                        ? Filler.Mapper.ProjectToViewModel(one.FallbackFiller)
-                        : null,
                     one.ProgramScheduleItemGraphicsElements.Map(ge => Graphics.Mapper.ProjectToViewModel(ge.GraphicsElement))
                         .ToList(),
                     one.PreferredAudioLanguageCode,

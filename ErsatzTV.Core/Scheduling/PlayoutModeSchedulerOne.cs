@@ -35,7 +35,6 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
             }
 
             TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
-            List<MediaChapter> itemChapters = ChaptersForMediaItem(mediaItem);
 
             var playoutItem = new PlayoutItem
             {
@@ -56,7 +55,7 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
                 PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
                 SubtitleMode = scheduleItem.SubtitleMode,
                 PlayoutItemGraphicsElements = [],
-                SchedulingContext = GetSchedulingContext(scheduleItem, null, contentEnumerator)
+                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
             };
 
             foreach (ProgramScheduleItemGraphicsElement programScheduleItemGraphicsElement in scheduleItem
@@ -70,14 +69,7 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
                     });
             }
 
-            List<PlayoutItem> playoutItems = AddFiller(
-                playoutBuilderState,
-                collectionEnumerators,
-                scheduleItem,
-                playoutItem,
-                itemChapters,
-                warnings,
-                cancellationToken);
+            List<PlayoutItem> playoutItems = [playoutItem];
 
             PlayoutBuilderState nextState = playoutBuilderState with
             {
@@ -86,38 +78,6 @@ public class PlayoutModeSchedulerOne(ILogger logger) : PlayoutModeSchedulerBase<
 
             nextState.ScheduleItemsEnumerator.MoveNext();
             contentEnumerator.MoveNext(itemStartTime);
-
-            // LogScheduledItem(scheduleItem, mediaItem, itemStartTime);
-
-            // only play one item from collection, so always advance to the next item
-            // Logger.LogDebug(
-            //     "Advancing to next schedule item after playout mode {PlayoutMode}",
-            //     "One");
-
-            DateTimeOffset nextItemStart = GetFillerStartTimeAfter(nextState, nextScheduleItem, hardStop);
-
-            if (scheduleItem.TailFiller != null)
-            {
-                (nextState, playoutItems) = AddTailFiller(
-                    nextState,
-                    collectionEnumerators,
-                    scheduleItem,
-                    playoutItems,
-                    nextItemStart,
-                    warnings,
-                    cancellationToken);
-            }
-
-            if (scheduleItem.FallbackFiller != null)
-            {
-                (nextState, playoutItems) = AddFallbackFiller(
-                    nextState,
-                    collectionEnumerators,
-                    scheduleItem,
-                    playoutItems,
-                    nextItemStart,
-                    cancellationToken);
-            }
 
             nextState = nextState with { NextGuideGroup = nextState.IncrementGuideGroup };
 

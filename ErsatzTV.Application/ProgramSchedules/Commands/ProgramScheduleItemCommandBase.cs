@@ -1,6 +1,5 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -19,38 +18,10 @@ public abstract class ProgramScheduleItemCommandBase
             .SelectOneAsync(ps => ps.Id, ps => ps.Id == programScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("[ProgramScheduleId] does not exist."));
 
-    protected static async Task<Either<BaseError, ProgramSchedule>> FillerConfigurationMustBeValid(
-        TvContext dbContext,
-        IProgramScheduleItemRequest item,
-        ProgramSchedule programSchedule)
-    {
-        var allFillerIds = Optional(item.PreRollFillerId)
-            .Append(Optional(item.MidRollFillerId))
-            .Append(Optional(item.PostRollFillerId))
-            .ToList();
-
-        List<FillerPreset> allFiller = await dbContext.FillerPresets
-            .Filter(fp => allFillerIds.Contains(fp.Id))
-            .ToListAsync();
-
-        if (allFiller.Count(f => f.PadToNearestMinute.HasValue) > 1)
-        {
-            return BaseError.New("Schedule may only contain one filler preset that is configured to pad");
-        }
-
-        if (allFiller.Any(fp => fp.PadToNearestMinute.HasValue) && !item.FallbackFillerId.HasValue)
-        {
-            return BaseError.New("Fallback filler is required when padding");
-        }
-
-        return programSchedule;
-    }
-
     protected static Validation<BaseError, ProgramSchedule> PlayoutModeMustBeValid(
         IProgramScheduleItemRequest item,
         ProgramSchedule programSchedule)
     {
-
         switch (item.PlayoutMode)
         {
             case PlayoutMode.Flood:
@@ -85,16 +56,6 @@ public abstract class ProgramScheduleItemCommandBase
                 if (item.DiscardToFillAttempts is null)
                 {
                     return BaseError.New("[DiscardToFillAttempts] is required for playout mode 'duration'");
-                }
-
-                if (item.TailMode == TailMode.Filler && item.TailFillerId == null)
-                {
-                    return BaseError.New("Tail Filler is required with tail mode Filler");
-                }
-
-                if (item.TailFillerId != null && item.TailMode != TailMode.Filler)
-                {
-                    return BaseError.New("Tail Filler will not be used unless tail mode is set to Filler");
                 }
 
                 break;
@@ -195,11 +156,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FillWithGroupMode = FillWithGroupMode.None,
                 CustomTitle = item.CustomTitle,
                 GuideMode = item.GuideMode,
-                PreRollFillerId = item.PreRollFillerId,
-                MidRollFillerId = item.MidRollFillerId,
-                PostRollFillerId = item.PostRollFillerId,
-                TailFillerId = item.TailFillerId,
-                FallbackFillerId = item.FallbackFillerId,
                 PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
                 PreferredAudioTitle = item.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
@@ -226,11 +182,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FillWithGroupMode = FillWithGroupMode.None,
                 CustomTitle = item.CustomTitle,
                 GuideMode = item.GuideMode,
-                PreRollFillerId = item.PreRollFillerId,
-                MidRollFillerId = item.MidRollFillerId,
-                PostRollFillerId = item.PostRollFillerId,
-                TailFillerId = item.TailFillerId,
-                FallbackFillerId = item.FallbackFillerId,
                 PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
                 PreferredAudioTitle = item.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
@@ -259,11 +210,6 @@ public abstract class ProgramScheduleItemCommandBase
                 Count = item.MultipleMode is MultipleMode.Count ? item.MultipleCount ?? "0" : "0",
                 CustomTitle = item.CustomTitle,
                 GuideMode = item.GuideMode,
-                PreRollFillerId = item.PreRollFillerId,
-                MidRollFillerId = item.MidRollFillerId,
-                PostRollFillerId = item.PostRollFillerId,
-                TailFillerId = item.TailFillerId,
-                FallbackFillerId = item.FallbackFillerId,
                 PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
                 PreferredAudioTitle = item.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
@@ -295,11 +241,6 @@ public abstract class ProgramScheduleItemCommandBase
                     item.DiscardToFillAttempts.GetValueOrDefault()),
                 CustomTitle = item.CustomTitle,
                 GuideMode = item.GuideMode,
-                PreRollFillerId = item.PreRollFillerId,
-                MidRollFillerId = item.MidRollFillerId,
-                PostRollFillerId = item.PostRollFillerId,
-                TailFillerId = item.TailFillerId,
-                FallbackFillerId = item.FallbackFillerId,
                 PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
                 PreferredAudioTitle = item.PreferredAudioTitle,
                 PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
@@ -312,7 +253,6 @@ public abstract class ProgramScheduleItemCommandBase
         result.TargetDuration = item.TargetDuration;
         result.RespectMediaSkipChapters = item.RespectMediaSkipChapters;
         result.FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers;
-
 
         foreach (int graphicsElementId in item.GraphicsElementIds)
         {

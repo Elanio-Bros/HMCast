@@ -409,7 +409,7 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
             result.AddedItems.Count.ShouldBe(6);
         }
 
-        playout.ProgramScheduleAnchors.Count.ShouldBe(2);
+        playout.ProgramScheduleAnchors.Count.ShouldBe(1);
         PlayoutProgramScheduleAnchor primaryAnchor =
             playout.ProgramScheduleAnchors.First(a => a.SmartCollectionId == 1);
         primaryAnchor.EnumeratorState.Seed.ShouldBeGreaterThan(0);
@@ -466,9 +466,9 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
             result.AddedItems.Count.ShouldBe(53);
         }
 
-        // two collections, each with a continue anchor and a checkpoint per midnight crossed
-        playout.ProgramScheduleAnchors.Count.ShouldBe(6);
-        playout.ProgramScheduleAnchors.Count(x => x.AnchorDate is not null).ShouldBe(4);
+        // one collection with a continue anchor and a checkpoint per midnight crossed
+        playout.ProgramScheduleAnchors.Count.ShouldBe(3);
+        playout.ProgramScheduleAnchors.Count(x => x.AnchorDate is not null).ShouldBe(2);
         PlayoutProgramScheduleAnchor lastCheckpoint = playout.ProgramScheduleAnchors
             .Filter(psa => psa.SmartCollectionId == 1)
             .OrderByDescending(a => a.AnchorDate ?? DateTime.MinValue)

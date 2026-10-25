@@ -46,7 +46,6 @@ public class ChannelEditViewModel
 
     public NextEngineTextSubtitleMode NextEngineTextSubtitleMode { get; set; }
     public StreamingMode StreamingMode { get; set; }
-    public int? FallbackFillerId { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }
     public ChannelSubtitleMode SubtitleMode { get; set; }
     public ChannelMusicVideoCreditsMode MusicVideoCreditsMode { get; set; }
@@ -97,7 +96,6 @@ public class ChannelEditViewModel
             StreamingEngine,
             NextEngineTextSubtitleMode,
             StreamingMode,
-            FallbackFillerId,
             PreferredSubtitleLanguageCode,
             SubtitleMode,
             MusicVideoCreditsMode,
@@ -139,7 +137,6 @@ public class ChannelEditViewModel
             StreamingEngine,
             NextEngineTextSubtitleMode,
             StreamingMode,
-            FallbackFillerId,
             PreferredSubtitleLanguageCode,
             SubtitleMode,
             MusicVideoCreditsMode,

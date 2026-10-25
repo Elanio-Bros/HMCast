@@ -110,7 +110,6 @@ public class TvContext : DbContext
     public DbSet<LanguageCode> LanguageCodes { get; set; }
     public DbSet<TraktList> TraktLists { get; set; }
     public DbSet<ExternalCollection> ExternalCollections { get; set; }
-    public DbSet<FillerPreset> FillerPresets { get; set; }
     public DbSet<CommercialPreset> CommercialPresets { get; set; }
     public DbSet<ProgramScheduleItemCommercial> ProgramScheduleItemCommercials { get; set; }
     public DbSet<PlaylistItemCommercial> PlaylistItemCommercials { get; set; }
@@ -152,7 +151,6 @@ public class TvContext : DbContext
             modelBuilder.Entity<ArtistMetadata>().Property(b => b.Title).UseCollation(collation);
             modelBuilder.Entity<Channel>().Property(c => c.Name).UseCollation(collation);
             modelBuilder.Entity<Collection>().Property(c => c.Name).UseCollation(collation);
-            modelBuilder.Entity<FillerPreset>().Property(fp => fp.Name).UseCollation(collation);
             modelBuilder.Entity<MetadataGuid>().Property(mg => mg.Guid).UseCollation(collation);
             modelBuilder.Entity<MovieMetadata>().Property(mm => mm.Title).UseCollation(collation);
             modelBuilder.Entity<Playlist>().Property(p => p.Name).UseCollation(collation);

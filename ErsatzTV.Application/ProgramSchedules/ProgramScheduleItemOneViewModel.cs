@@ -1,4 +1,3 @@
-using ErsatzTV.Application.Filler;
 using ErsatzTV.Application.Graphics;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
@@ -30,11 +29,6 @@ public record ProgramScheduleItemOneViewModel : ProgramScheduleItemViewModel
         FillWithGroupMode fillWithGroupMode,
         string customTitle,
         GuideMode guideMode,
-        FillerPresetViewModel preRollFiller,
-        FillerPresetViewModel midRollFiller,
-        FillerPresetViewModel postRollFiller,
-        FillerPresetViewModel tailFiller,
-        FillerPresetViewModel fallbackFiller,
         List<GraphicsElementViewModel> graphicsElements,
         string preferredAudioLanguageCode,
         string preferredAudioTitle,
@@ -61,11 +55,6 @@ public record ProgramScheduleItemOneViewModel : ProgramScheduleItemViewModel
         fillWithGroupMode,
         customTitle,
         guideMode,
-        preRollFiller,
-        midRollFiller,
-        postRollFiller,
-        tailFiller,
-        fallbackFiller,
         graphicsElements,
         preferredAudioLanguageCode,
         preferredAudioTitle,

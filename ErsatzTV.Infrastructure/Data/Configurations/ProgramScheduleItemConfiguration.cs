@@ -34,37 +34,6 @@ public class ProgramScheduleItemConfiguration : IEntityTypeConfiguration<Program
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired(false);
 
-        builder.HasOne(i => i.PreRollFiller)
-            .WithMany()
-            .HasForeignKey(i => i.PreRollFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
-        builder.HasOne(i => i.MidRollFiller)
-            .WithMany()
-            .HasForeignKey(i => i.MidRollFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
-        builder.HasOne(i => i.PostRollFiller)
-            .WithMany()
-            .HasForeignKey(i => i.PostRollFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
-        builder.HasOne(i => i.TailFiller)
-            .WithMany()
-            .HasForeignKey(i => i.TailFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
-        builder.HasOne(i => i.FallbackFiller)
-            .WithMany()
-            .HasForeignKey(i => i.FallbackFillerId)
-            .OnDelete(DeleteBehavior.SetNull)
-            .IsRequired(false);
-
-
         builder.HasMany(c => c.GraphicsElements)
             .WithMany(m => m.ProgramScheduleItems)
             .UsingEntity<ProgramScheduleItemGraphicsElement>(
