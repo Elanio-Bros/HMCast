@@ -159,7 +159,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
     }
 
     public async Task<Dictionary<PlaylistItem, List<MediaItem>>> GetPlaylistItemMap(
-        string groupName,
         string name,
         CancellationToken cancellationToken)
     {

@@ -127,10 +127,9 @@
         "type": "object",
         "properties": {
           "playlist": { "type": "string" },
-          "playlist_group": { "type": "string" },
           "key": { "type": "string" }
         },
-        "required": [ "playlist", "playlist_group", "key" ],
+        "required": [ "playlist", "key" ],
         "additionalProperties": false
       },
       "marathonContent": {

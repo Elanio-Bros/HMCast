@@ -204,7 +204,6 @@ public class SchedulingEngine(
     public async Task AddPlaylist(
         string key,
         string playlist,
-        string playlistGroup,
         CancellationToken cancellationToken)
     {
         if (_enumerators.ContainsKey(key))
@@ -214,7 +213,7 @@ public class SchedulingEngine(
 
         int index = _enumerators.Count;
         Dictionary<PlaylistItem, List<MediaItem>> itemMap =
-            await mediaCollectionRepository.GetPlaylistItemMap(playlistGroup, playlist, cancellationToken);
+            await mediaCollectionRepository.GetPlaylistItemMap(playlist, cancellationToken);
 
         var state = new CollectionEnumeratorState { Seed = _state.Seed + index, Index = 0 };
 
@@ -233,8 +232,7 @@ public class SchedulingEngine(
         if (_enumerators.TryAdd(key, details))
         {
             logger.LogDebug(
-                "Added playlist {Group} / {Name} with key {Key}",
-                playlistGroup,
+                "Added playlist {Name} with key {Key}",
                 playlist,
                 key);
 

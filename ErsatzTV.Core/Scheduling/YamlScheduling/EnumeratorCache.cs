@@ -161,7 +161,6 @@ public class EnumeratorCache(IMediaCollectionRepository mediaCollectionRepositor
 
             Dictionary<PlaylistItem, List<MediaItem>> itemMap =
                 await mediaCollectionRepository.GetPlaylistItemMap(
-                    playlist.PlaylistGroup,
                     playlist.Playlist,
                     cancellationToken);
 

@@ -9,7 +9,4 @@ public record ContentPlaylist
 
     [Description("The name of the existing playlist")]
     public required string Playlist { get; set; }
-
-    [Description("The name of the existing playlist group that contains the named playlist")]
-    public required string PlaylistGroup { get; set; }
 }

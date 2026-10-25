@@ -101,7 +101,7 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
             return NotFound($"Active build engine not found for build {buildId}.");
         }
 
-        await engine.AddPlaylist(request.Key, request.Playlist, request.PlaylistGroup, cancellationToken);
+        await engine.AddPlaylist(request.Key, request.Playlist, cancellationToken);
         return Ok();
     }
 

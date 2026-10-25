@@ -10,7 +10,6 @@ public interface IMediaCollectionRepository
         CancellationToken cancellationToken);
 
     Task<Dictionary<PlaylistItem, List<MediaItem>>> GetPlaylistItemMap(
-        string groupName,
         string name,
         CancellationToken cancellationToken);
 

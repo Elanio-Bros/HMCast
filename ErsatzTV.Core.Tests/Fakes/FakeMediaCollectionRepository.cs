@@ -23,10 +23,9 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
         _playlists[playlistId].AsTask();
 
     public Task<Dictionary<PlaylistItem, List<MediaItem>>> GetPlaylistItemMap(
-        string groupName,
         string name,
         CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
+        Task.FromResult(new Dictionary<PlaylistItem, List<MediaItem>>());
 
     public Task<Dictionary<PlaylistItem, List<MediaItem>>> GetPlaylistItemMap(
         Playlist playlist,

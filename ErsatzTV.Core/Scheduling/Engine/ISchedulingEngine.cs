@@ -36,7 +36,7 @@ public interface ISchedulingEngine
         bool playAllItems);
 
 
-    Task AddPlaylist(string key, string playlist, string playlistGroup, CancellationToken cancellationToken);
+    Task AddPlaylist(string key, string playlist, CancellationToken cancellationToken);
     Task CreatePlaylist(string key, Dictionary<string, int> playlistItems, CancellationToken cancellationToken);
 
     Task AddSmartCollection(

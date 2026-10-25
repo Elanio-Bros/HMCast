@@ -1626,8 +1626,7 @@
       "ContentPlaylist": {
         "required": [
           "key",
-          "playlist",
-          "playlistGroup"
+          "playlist"
         ],
         "type": "object",
         "properties": {
@@ -1638,10 +1637,6 @@
           "playlist": {
             "type": "string",
             "description": "The name of the existing playlist"
-          },
-          "playlistGroup": {
-            "type": "string",
-            "description": "The name of the existing playlist group that contains the named playlist"
           }
         }
       },
