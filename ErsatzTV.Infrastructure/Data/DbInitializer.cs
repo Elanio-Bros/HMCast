@@ -75,6 +75,7 @@ public static class DbInitializer
         var standardResolutions = new List<(string Name, int Width, int Height)>
         {
             ("720x480", 720, 480),
+            ("640x480", 640, 480),
             ("1280x720", 1280, 720),
             ("1920x1080", 1920, 1080),
             ("3840x2160", 3840, 2160),
@@ -108,6 +109,17 @@ public static class DbInitializer
                 Value = res1080.Id.ToString(CultureInfo.InvariantCulture)
             };
             await context.ConfigElements.AddAsync(resolutionConfig, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!context.ConfigElements.Any(c => c.Key == "scanner.library_refresh_interval"))
+        {
+            var refreshConfig = new ConfigElement
+            {
+                Key = "scanner.library_refresh_interval",
+                Value = "6"
+            };
+            await context.ConfigElements.AddAsync(refreshConfig, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
         }
 

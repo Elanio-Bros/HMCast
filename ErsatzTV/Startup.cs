@@ -420,11 +420,15 @@ public class Startup
         string databaseProvider = Configuration.GetValue("provider", Provider.Sqlite.Name);
         var sqliteConnectionString = $"Data Source={FileSystemLayout.DatabasePath};foreign keys=true;";
         string mySqlConnectionString = Configuration.GetValue<string>("MySql:ConnectionString");
+        if (string.IsNullOrWhiteSpace(mySqlConnectionString))
+        {
+            mySqlConnectionString = "Server=localhost;Database=ersatztv;Uid=root;Pwd=password;";
+        }
 
         services.AddDbContext<TvContext>(
             options =>
             {
-                if (databaseProvider == Provider.Sqlite.Name)
+                if (string.Equals(databaseProvider, Provider.Sqlite.Name, StringComparison.OrdinalIgnoreCase))
                 {
                     TvContext.IsSqlite = true;
 
@@ -437,7 +441,7 @@ public class Startup
                         }).ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
                 }
 
-                if (databaseProvider == Provider.MySql.Name)
+                if (string.Equals(databaseProvider, Provider.MySql.Name, StringComparison.OrdinalIgnoreCase))
                 {
                     TvContext.IsSqlite = false;
 
@@ -467,7 +471,7 @@ public class Startup
 
         services.AddDbContextFactory<TvContext>(options =>
         {
-            if (databaseProvider == Provider.Sqlite.Name)
+            if (string.Equals(databaseProvider, Provider.Sqlite.Name, StringComparison.OrdinalIgnoreCase))
             {
                 options.UseSqlite(
                     sqliteConnectionString,
@@ -478,7 +482,7 @@ public class Startup
                     }).ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
             }
 
-            if (databaseProvider == Provider.MySql.Name)
+            if (string.Equals(databaseProvider, Provider.MySql.Name, StringComparison.OrdinalIgnoreCase))
             {
                 ServerVersion serverVersion;
                 try
@@ -502,7 +506,7 @@ public class Startup
             }
         });
 
-        if (databaseProvider == Provider.Sqlite.Name)
+        if (string.Equals(databaseProvider, Provider.Sqlite.Name, StringComparison.OrdinalIgnoreCase))
         {
             Log.Logger.Information("Database is at {DatabasePath}", FileSystemLayout.DatabasePath);
 
@@ -514,7 +518,7 @@ public class Startup
             SqlMapper.AddTypeHandler(new TimeSpanHandler());
         }
 
-        if (databaseProvider == Provider.MySql.Name)
+        if (string.Equals(databaseProvider, Provider.MySql.Name, StringComparison.OrdinalIgnoreCase))
         {
             TvContext.LastInsertedRowId = "last_insert_id()";
             TvContext.CaseInsensitiveCollation = "utf8mb4_general_ci";

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Infrastructure.Data;
@@ -30,19 +30,6 @@ public class DatabaseMigratorService : BackgroundService
         using IServiceScope scope = _serviceScopeFactory.CreateScope();
         await using TvContext dbContext = scope.ServiceProvider.GetRequiredService<TvContext>();
 
-        // extract empty database to speed up initial startup
-        if (TvContext.IsSqlite && !File.Exists(FileSystemLayout.DatabasePath))
-        {
-            _logger.LogInformation("Extracting empty database to {DatabasePath}", FileSystemLayout.DatabasePath);
-            await using Stream resource = typeof(ResourceExtractorService).GetTypeInfo().Assembly
-                .GetManifestResourceStream("ErsatzTV.Resources.empty.sqlite3");
-            if (resource != null)
-            {
-                await using FileStream fs = File.Create(FileSystemLayout.DatabasePath);
-                await resource.CopyToAsync(fs, stoppingToken);
-            }
-        }
-
         _logger.LogInformation("Applying database migrations");
 
         if (TvContext.IsSqlite)
@@ -63,26 +50,7 @@ public class DatabaseMigratorService : BackgroundService
             }
         }
 
-        List<string> pendingMigrations = await dbContext.Database
-            .GetPendingMigrationsAsync(stoppingToken)
-            .Map(l => l.ToList());
-
-        if (pendingMigrations.Any(m => m.Contains("Add_MediaFilePathHash", StringComparison.OrdinalIgnoreCase)))
-        {
-            await dbContext.Database.MigrateAsync("Add_MediaFilePathHash", stoppingToken);
-        }
-
-        List<string> appliedMigrations = await dbContext.Database
-            .GetAppliedMigrationsAsync(stoppingToken)
-            .Map(l => l.ToList());
-
-        if (appliedMigrations.Count > 0)
-        {
-            // this can't be part of a migration, so we have to stop here and run some sql
-            await PopulatePathHashes(dbContext);
-        }
-
-        // then continue migrating
+        // apply migrations
         await dbContext.Database.MigrateAsync(stoppingToken);
 
         _logger.LogInformation("Initializing database");
