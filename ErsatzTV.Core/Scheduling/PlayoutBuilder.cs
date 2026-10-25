@@ -1145,7 +1145,6 @@ public class PlayoutBuilder : IPlayoutBuilder
         && anchor.MediaItemId == collectionKey.MediaItemId
         && anchor.FakeCollectionKey == collectionKey.FakeCollectionKey
         && anchor.SmartCollectionId == collectionKey.SmartCollectionId
-        && anchor.MultiCollectionId == collectionKey.MultiCollectionId
         && anchor.PlaylistId == collectionKey.PlaylistId
         && anchor.SearchQuery == collectionKey.SearchQuery;
 
@@ -1184,7 +1183,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                         PlayoutId = playout.Id,
                         CollectionType = collectionKey.CollectionType,
                         CollectionId = collectionKey.CollectionId,
-                        MultiCollectionId = collectionKey.MultiCollectionId,
                         SmartCollectionId = collectionKey.SmartCollectionId,
                         MediaItemId = collectionKey.MediaItemId,
                         PlaylistId = collectionKey.PlaylistId,
@@ -1222,7 +1220,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                     PlayoutId = playout.Id,
                     CollectionType = collectionKey.CollectionType,
                     CollectionId = collectionKey.CollectionId,
-                    MultiCollectionId = collectionKey.MultiCollectionId,
                     SmartCollectionId = collectionKey.SmartCollectionId,
                     MediaItemId = collectionKey.MediaItemId,
                     PlaylistId = collectionKey.PlaylistId,
@@ -1262,7 +1259,6 @@ public class PlayoutBuilder : IPlayoutBuilder
             .OrderByDescending(a => a.AnchorDate ?? DateTime.MaxValue)
             .FirstOrDefault(a => a.CollectionType == collectionKey.CollectionType
                                  && a.CollectionId == collectionKey.CollectionId
-                                 && a.MultiCollectionId == collectionKey.MultiCollectionId
                                  && a.SmartCollectionId == collectionKey.SmartCollectionId
                                  && a.MediaItemId == collectionKey.MediaItemId
                                  && a.PlaylistId == collectionKey.PlaylistId
@@ -1468,24 +1464,17 @@ public class PlayoutBuilder : IPlayoutBuilder
             .ToList();
     }
 
-    internal static async Task<List<GroupedMediaItem>> GetGroupedMediaItemsForShuffle(
+    internal static Task<List<GroupedMediaItem>> GetGroupedMediaItemsForShuffle(
         IMediaCollectionRepository mediaCollectionRepository,
         ProgramSchedule activeSchedule,
         List<MediaItem> mediaItems,
         CollectionKey collectionKey,
         CancellationToken cancellationToken)
     {
-        if (collectionKey.MultiCollectionId != null)
-        {
-            List<CollectionWithItems> collections = await mediaCollectionRepository
-                .GetMultiCollectionCollections(collectionKey.MultiCollectionId.Value, cancellationToken);
-
-            return MultiCollectionGrouper.GroupMediaItems(RestrictToPlayoutItems(collections, mediaItems));
-        }
-
-        return activeSchedule.KeepMultiPartEpisodesTogether
-            ? MultiPartEpisodeGrouper.GroupMediaItems(mediaItems, activeSchedule.TreatCollectionsAsShows)
-            : mediaItems.Map(mi => new GroupedMediaItem(mi, null)).ToList();
+        return Task.FromResult(
+            activeSchedule.KeepMultiPartEpisodesTogether
+                ? MultiPartEpisodeGrouper.GroupMediaItems(mediaItems, activeSchedule.TreatCollectionsAsShows)
+                : mediaItems.Map(mi => new GroupedMediaItem(mi, null)).ToList());
     }
 
     internal static async Task<List<CollectionWithItems>> GetCollectionItemsForShuffleInOrder(
@@ -1494,21 +1483,10 @@ public class PlayoutBuilder : IPlayoutBuilder
         List<MediaItem> mediaItems,
         CancellationToken cancellationToken)
     {
-        List<CollectionWithItems> result;
-
-        if (collectionKey.MultiCollectionId != null)
-        {
-            result = await mediaCollectionRepository.GetMultiCollectionCollections(
-                collectionKey.MultiCollectionId.Value,
-                cancellationToken);
-        }
-        else
-        {
-            result = await mediaCollectionRepository.GetFakeMultiCollectionCollections(
-                collectionKey.CollectionId,
-                collectionKey.SmartCollectionId,
-                cancellationToken);
-        }
+        List<CollectionWithItems> result = await mediaCollectionRepository.GetFakeCollections(
+            collectionKey.CollectionId,
+            collectionKey.SmartCollectionId,
+            cancellationToken);
 
         return RestrictToPlayoutItems(result, mediaItems);
     }

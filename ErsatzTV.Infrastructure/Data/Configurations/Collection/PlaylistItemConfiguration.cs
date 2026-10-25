@@ -22,12 +22,6 @@ public class PlaylistItemConfiguration : IEntityTypeConfiguration<PlaylistItem>
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired(false);
 
-        builder.HasOne(i => i.MultiCollection)
-            .WithMany()
-            .HasForeignKey(i => i.MultiCollectionId)
-            .OnDelete(DeleteBehavior.Cascade)
-            .IsRequired(false);
-
         builder.HasOne(i => i.SmartCollection)
             .WithMany()
             .HasForeignKey(i => i.SmartCollectionId)

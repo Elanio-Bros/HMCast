@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ErsatzTV.Core.Domain;
 
@@ -10,6 +10,4 @@ public class Collection
     public bool UseCustomPlaybackOrder { get; set; }
     public List<MediaItem> MediaItems { get; set; }
     public List<CollectionItem> CollectionItems { get; set; }
-    public List<MultiCollection> MultiCollections { get; set; }
-    public List<MultiCollectionItem> MultiCollectionItems { get; set; }
 }

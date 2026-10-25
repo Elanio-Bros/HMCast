@@ -142,7 +142,6 @@
             <MudSelectItem Value="CollectionType.TelevisionShow">Television Show</MudSelectItem>
             <MudSelectItem Value="CollectionType.TelevisionSeason">Television Season</MudSelectItem>
             <MudSelectItem Value="CollectionType.Artist">Artist</MudSelectItem>
-            <MudSelectItem Value="CollectionType.MultiCollection">Multi Collection</MudSelectItem>
             <MudSelectItem Value="CollectionType.SmartCollection">Smart Collection</MudSelectItem>
             <MudSelectItem Value="CollectionType.Movie">Movie</MudSelectItem>
             <MudSelectItem Value="CollectionType.Episode">Episode</MudSelectItem>
@@ -170,23 +169,6 @@
         </MudStack>
     }
 
-    @if (_selectedItem.CollectionType == CollectionType.MultiCollection)
-    {
-        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-            <div class="d-flex">
-                <MudText>Multi Collection</MudText>
-            </div>
-            <MudAutocomplete T="MultiCollectionViewModel"
-                             @bind-Value="_selectedItem.MultiCollection" SearchFunc="@SearchMultiCollections"
-                             ToStringFunc="@(c => c?.Name)" Placeholder="Type to search...">
-                <MoreItemsTemplate>
-                    <MudText Align="Align.Center" Class="px-4 py-1">
-                        Only the first 10 items are shown
-                    </MudText>
-                </MoreItemsTemplate>
-            </MudAutocomplete>
-        </MudStack>
-    }
 
     @if (_selectedItem.CollectionType == CollectionType.SmartCollection)
     {
@@ -290,10 +272,6 @@
                    Disabled="@(_selectedItem.CollectionType is CollectionType.Movie or CollectionType.Episode or CollectionType.MusicVideo or CollectionType.OtherVideo or CollectionType.Song or CollectionType.Image)">
             @switch (_selectedItem.CollectionType)
             {
-                case CollectionType.MultiCollection:
-                    <MudSelectItem Value="PlaybackOrder.Shuffle">Shuffle</MudSelectItem>
-                    @* <MudSelectItem Value="PlaybackOrder.ShuffleInOrder">Shuffle In Order</MudSelectItem> *@
-                    break;
                 case CollectionType.Collection:
                 case CollectionType.SmartCollection:
                     <MudSelectItem Value="PlaybackOrder.Chronological">Chronological</MudSelectItem>
@@ -474,15 +452,6 @@ else if (_previewItems is not null)
         return await Mediator.Send(new SearchCollections(value), _cts.Token);
     }
 
-    private async Task<IEnumerable<MultiCollectionViewModel>> SearchMultiCollections(string value, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return new List<MultiCollectionViewModel>();
-        }
-
-        return await Mediator.Send(new SearchMultiCollections(value), _cts.Token);
-    }
 
     private async Task<IEnumerable<SmartCollectionViewModel>> SearchSmartCollections(string value, CancellationToken cancellationToken)
     {
@@ -541,7 +510,6 @@ else if (_previewItems is not null)
             Index = item.Index,
             CollectionType = item.CollectionType,
             Collection = item.Collection,
-            MultiCollection = item.MultiCollection,
             SmartCollection = item.SmartCollection,
             MediaItem = item.MediaItem,
             PlaybackOrder = item.PlaybackOrder,
@@ -571,7 +539,6 @@ else if (_previewItems is not null)
             PlaybackOrder = item.PlaybackOrder,
             CollectionType = item.CollectionType,
             Collection = item.Collection,
-            MultiCollection = item.MultiCollection,
             SmartCollection = item.SmartCollection,
             MediaItem = item.MediaItem,
             Count = item.Count,
@@ -659,7 +626,6 @@ else if (_previewItems is not null)
             item.Index,
             item.CollectionType,
             item.Collection?.Id,
-            item.MultiCollection?.Id,
             item.SmartCollection?.Id,
             item.MediaItem?.MediaItemId,
             item.PlaybackOrder,

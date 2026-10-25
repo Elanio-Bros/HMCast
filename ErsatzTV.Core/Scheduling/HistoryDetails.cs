@@ -76,7 +76,6 @@ internal static class HistoryDetails
         {
             collectionKey.CollectionType,
             collectionKey.CollectionId,
-            collectionKey.MultiCollectionId,
             collectionKey.SmartCollectionId,
             collectionKey.MediaItemId,
             collectionKey.PlaylistId,

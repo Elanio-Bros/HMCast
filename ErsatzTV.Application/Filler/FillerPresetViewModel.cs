@@ -15,7 +15,6 @@ public record FillerPresetViewModel(
     CollectionType CollectionType,
     int? CollectionId,
     int? MediaItemId,
-    int? MultiCollectionId,
     int? SmartCollectionId,
     PlaylistViewModel Playlist,
     string Expression,

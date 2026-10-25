@@ -21,7 +21,6 @@ public class GetProgramScheduleItemsHandler(IDbContextFactory<TvContext> dbConte
         return await dbContext.ProgramScheduleItems
             .Filter(psi => psi.ProgramScheduleId == request.Id)
             .Include(i => i.Collection)
-            .Include(i => i.MultiCollection)
             .Include(i => i.SmartCollection)
             .Include(i => i.Playlist)
             .Include(i => i.MediaItem)

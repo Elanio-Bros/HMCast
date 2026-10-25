@@ -608,7 +608,6 @@ public class SequentialPlayoutBuilder(
                     {
                         { "collection", typeof(YamlPlayoutContentCollectionItem) },
                         { "marathon", typeof(YamlPlayoutContentMarathonItem) },
-                        { "multi_collection", typeof(YamlPlayoutContentMultiCollectionItem) },
                         { "playlist", typeof(YamlPlayoutContentPlaylistItem) },
                         { "search", typeof(YamlPlayoutContentSearchItem) },
                         { "show", typeof(YamlPlayoutContentShowItem) },

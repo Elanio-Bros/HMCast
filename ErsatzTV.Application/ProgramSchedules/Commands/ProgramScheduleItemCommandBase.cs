@@ -50,21 +50,6 @@ public abstract class ProgramScheduleItemCommandBase
         IProgramScheduleItemRequest item,
         ProgramSchedule programSchedule)
     {
-        if (item.MultiCollectionId.HasValue)
-        {
-            switch (item.PlaybackOrder)
-            {
-                case PlaybackOrder.Chronological:
-                case PlaybackOrder.Random:
-                case PlaybackOrder.MultiEpisodeShuffle:
-                case PlaybackOrder.SeasonEpisode:
-                case PlaybackOrder.RandomRotation:
-                    return BaseError.New($"Invalid playback order for multi collection: '{item.PlaybackOrder}'");
-                case PlaybackOrder.Shuffle:
-                case PlaybackOrder.ShuffleInOrder:
-                    break;
-            }
-        }
 
         switch (item.PlayoutMode)
         {
@@ -154,13 +139,6 @@ public abstract class ProgramScheduleItemCommandBase
                 }
 
                 break;
-            case CollectionType.MultiCollection:
-                if (item.MultiCollectionId is null)
-                {
-                    return BaseError.New("[MultiCollection] is required for collection type 'MultiCollection'");
-                }
-
-                break;
             case CollectionType.SmartCollection:
                 if (item.SmartCollectionId is null)
                 {
@@ -204,7 +182,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FixedStartTimeBehavior = item.FixedStartTimeBehavior,
                 CollectionType = item.CollectionType,
                 CollectionId = item.CollectionId,
-                MultiCollectionId = item.MultiCollectionId,
                 SmartCollectionId = item.SmartCollectionId,
                 MediaItemId = item.MediaItemId,
                 PlaylistId = item.PlaylistId,
@@ -236,7 +213,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FixedStartTimeBehavior = item.FixedStartTimeBehavior,
                 CollectionType = item.CollectionType,
                 CollectionId = item.CollectionId,
-                MultiCollectionId = item.MultiCollectionId,
                 SmartCollectionId = item.SmartCollectionId,
                 MediaItemId = item.MediaItemId,
                 PlaylistId = item.PlaylistId,
@@ -268,7 +244,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FixedStartTimeBehavior = item.FixedStartTimeBehavior,
                 CollectionType = item.CollectionType,
                 CollectionId = item.CollectionId,
-                MultiCollectionId = item.MultiCollectionId,
                 SmartCollectionId = item.SmartCollectionId,
                 MediaItemId = item.MediaItemId,
                 PlaylistId = item.PlaylistId,
@@ -302,7 +277,6 @@ public abstract class ProgramScheduleItemCommandBase
                 FixedStartTimeBehavior = item.FixedStartTimeBehavior,
                 CollectionType = item.CollectionType,
                 CollectionId = item.CollectionId,
-                MultiCollectionId = item.MultiCollectionId,
                 SmartCollectionId = item.SmartCollectionId,
                 MediaItemId = item.MediaItemId,
                 PlaylistId = item.PlaylistId,

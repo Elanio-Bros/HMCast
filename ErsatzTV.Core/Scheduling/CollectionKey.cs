@@ -8,7 +8,6 @@ public class CollectionKey : Record<CollectionKey>
 {
     public CollectionType CollectionType { get; set; }
     public int? CollectionId { get; set; }
-    public int? MultiCollectionId { get; set; }
     public int? SmartCollectionId { get; set; }
     public int? MediaItemId { get; set; }
     public int? PlaylistId { get; set; }
@@ -22,7 +21,6 @@ public class CollectionKey : Record<CollectionKey>
         {
             CollectionType = anchor.CollectionType,
             CollectionId = anchor.CollectionId,
-            MultiCollectionId = anchor.MultiCollectionId,
             SmartCollectionId = anchor.SmartCollectionId,
             MediaItemId = anchor.MediaItemId,
             PlaylistId = anchor.PlaylistId,
@@ -52,11 +50,6 @@ public class CollectionKey : Record<CollectionKey>
             {
                 CollectionType = item.CollectionType,
                 MediaItemId = item.MediaItemId
-            },
-            CollectionType.MultiCollection => new CollectionKey
-            {
-                CollectionType = item.CollectionType,
-                MultiCollectionId = item.MultiCollectionId
             },
             CollectionType.SmartCollection => new CollectionKey
             {
@@ -132,12 +125,6 @@ public class CollectionKey : Record<CollectionKey>
                 MediaItemId = item.MediaItemId,
                 FakeCollectionKey = item.FakeCollectionKey
             },
-            CollectionType.MultiCollection => new CollectionKey
-            {
-                CollectionType = item.CollectionType,
-                MultiCollectionId = item.MultiCollectionId,
-                FakeCollectionKey = item.FakeCollectionKey
-            },
             CollectionType.SmartCollection => new CollectionKey
             {
                 CollectionType = item.CollectionType,
@@ -186,11 +173,6 @@ public class CollectionKey : Record<CollectionKey>
             {
                 CollectionType = filler.CollectionType,
                 MediaItemId = filler.MediaItemId
-            },
-            CollectionType.MultiCollection => new CollectionKey
-            {
-                CollectionType = filler.CollectionType,
-                MultiCollectionId = filler.MultiCollectionId
             },
             CollectionType.SmartCollection => new CollectionKey
             {

@@ -56,7 +56,6 @@ public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbCont
             .AsNoTracking()
             .AsSplitQuery()
             .Include(si => si.Collection)
-            .Include(si => si.MultiCollection)
             .Include(si => si.Playlist)
             .Include(si => si.SmartCollection)
             .SingleOrDefaultAsync(si => si.Id == classicContext.ItemId, cancellationToken);
@@ -71,7 +70,6 @@ public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbCont
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(p => p.Collection)
-                .Include(p => p.MultiCollection)
                 .Include(p => p.Playlist)
                 .Include(p => p.SmartCollection)
                 .SingleOrDefaultAsync(p => p.Id == classicContext.FillerPresetId, cancellationToken);
@@ -81,7 +79,6 @@ public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbCont
                 string collectionName = fillerPreset.CollectionType switch
                 {
                     CollectionType.Collection => fillerPreset.Collection.Name,
-                    CollectionType.MultiCollection => fillerPreset.MultiCollection.Name,
                     CollectionType.Playlist => fillerPreset.Playlist.Name,
                     CollectionType.SmartCollection => fillerPreset.SmartCollection.Name,
                     _ => null
@@ -103,7 +100,6 @@ public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbCont
             string collectionName = scheduleItem.CollectionType switch
             {
                 CollectionType.Collection => scheduleItem.Collection.Name,
-                CollectionType.MultiCollection => scheduleItem.MultiCollection.Name,
                 CollectionType.Playlist => scheduleItem.Playlist.Name,
                 CollectionType.SmartCollection => scheduleItem.SmartCollection.Name,
                 _ => null

@@ -37,7 +37,6 @@ public class ConfigElementKey
     public static ConfigElementKey ChannelsPageSize => new("pages.channels.page_size");
     public static ConfigElementKey ChannelsShowDisabled => new("pages.channels.show_disabled");
     public static ConfigElementKey CollectionsPageSize => new("pages.collections.page_size");
-    public static ConfigElementKey MultiCollectionsPageSize => new("pages.multi_collections.page_size");
     public static ConfigElementKey SmartCollectionsPageSize => new("pages.smart_collections.page_size");
     public static ConfigElementKey SchedulesPageSize => new("pages.schedules.page_size");
     public static ConfigElementKey SchedulesDetailPageSize => new("pages.schedules.detail_page_size");

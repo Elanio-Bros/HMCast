@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Domain.Filler;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -26,12 +26,6 @@ public class FillerPresetConfiguration : IEntityTypeConfiguration<FillerPreset>
         builder.HasOne(i => i.MediaItem)
             .WithMany()
             .HasForeignKey(i => i.MediaItemId)
-            .OnDelete(DeleteBehavior.Cascade)
-            .IsRequired(false);
-
-        builder.HasOne(i => i.MultiCollection)
-            .WithMany()
-            .HasForeignKey(i => i.MultiCollectionId)
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired(false);
 

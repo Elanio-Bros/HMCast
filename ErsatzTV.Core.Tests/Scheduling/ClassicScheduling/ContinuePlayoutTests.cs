@@ -189,8 +189,6 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
                     { Index = headAnchor.EnumeratorState.Index + 1, Seed = headAnchor.EnumeratorState.Seed },
                 MediaItem = headAnchor.MediaItem,
                 MediaItemId = headAnchor.MediaItemId,
-                MultiCollection = headAnchor.MultiCollection,
-                MultiCollectionId = headAnchor.MultiCollectionId,
                 SmartCollection = headAnchor.SmartCollection,
                 SmartCollectionId = headAnchor.SmartCollectionId
             });

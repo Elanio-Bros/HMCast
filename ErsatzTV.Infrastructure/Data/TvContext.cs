@@ -92,7 +92,6 @@ public class TvContext : DbContext
     public DbSet<EmbyCollection> EmbyCollections { get; set; }
     public DbSet<Collection> Collections { get; set; }
     public DbSet<CollectionItem> CollectionItems { get; set; }
-    public DbSet<MultiCollection> MultiCollections { get; set; }
     public DbSet<SmartCollection> SmartCollections { get; set; }
     public DbSet<ProgramSchedule> ProgramSchedules { get; set; }
     public DbSet<ProgramScheduleItem> ProgramScheduleItems { get; set; }
@@ -156,7 +155,6 @@ public class TvContext : DbContext
             modelBuilder.Entity<FillerPreset>().Property(fp => fp.Name).UseCollation(collation);
             modelBuilder.Entity<MetadataGuid>().Property(mg => mg.Guid).UseCollation(collation);
             modelBuilder.Entity<MovieMetadata>().Property(mm => mm.Title).UseCollation(collation);
-            modelBuilder.Entity<MultiCollection>().Property(mc => mc.Name).UseCollation(collation);
             modelBuilder.Entity<Playlist>().Property(p => p.Name).UseCollation(collation);
             modelBuilder.Entity<ProgramSchedule>().Property(ps => ps.Name).UseCollation(collation);
             modelBuilder.Entity<ShowMetadata>().Property(sm => sm.Title).UseCollation(collation);

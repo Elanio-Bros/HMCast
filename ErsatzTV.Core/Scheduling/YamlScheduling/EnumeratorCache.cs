@@ -86,11 +86,6 @@ public class EnumeratorCache(IMediaCollectionRepository mediaCollectionRepositor
                     smartCollection.SmartCollection,
                     cancellationToken);
                 break;
-            case YamlPlayoutContentMultiCollectionItem multiCollection:
-                items = await mediaCollectionRepository.GetMultiCollectionItemsByName(
-                    multiCollection.MultiCollection,
-                    cancellationToken);
-                break;
 
             // playlist is handled later
         }

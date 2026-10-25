@@ -8,7 +8,6 @@ public record PlaylistItemViewModel(
     int Index,
     CollectionType CollectionType,
     MediaCollectionViewModel Collection,
-    MultiCollectionViewModel MultiCollection,
     SmartCollectionViewModel SmartCollection,
     NamedMediaItemViewModel MediaItem,
     PlaybackOrder PlaybackOrder,

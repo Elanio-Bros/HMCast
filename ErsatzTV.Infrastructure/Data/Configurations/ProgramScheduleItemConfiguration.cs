@@ -22,12 +22,6 @@ public class ProgramScheduleItemConfiguration : IEntityTypeConfiguration<Program
             .OnDelete(DeleteBehavior.Cascade)
             .IsRequired(false);
 
-        builder.HasOne(i => i.MultiCollection)
-            .WithMany()
-            .HasForeignKey(i => i.MultiCollectionId)
-            .OnDelete(DeleteBehavior.Cascade)
-            .IsRequired(false);
-
         builder.HasOne(i => i.SmartCollection)
             .WithMany()
             .HasForeignKey(i => i.SmartCollectionId)

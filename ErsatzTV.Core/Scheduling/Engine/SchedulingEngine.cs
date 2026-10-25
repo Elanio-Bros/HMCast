@@ -200,45 +200,6 @@ public class SchedulingEngine(
         }
     }
 
-    public async Task AddMultiCollection(
-        string key,
-        string multiCollectionName,
-        PlaybackOrder playbackOrder,
-        CancellationToken cancellationToken)
-    {
-        if (_enumerators.ContainsKey(key))
-        {
-            return;
-        }
-
-        int index = _enumerators.Count;
-        List<MediaItem> items =
-            await mediaCollectionRepository.GetMultiCollectionItemsByName(multiCollectionName, cancellationToken);
-        if (items.Count == 0)
-        {
-            logger.LogWarning("Skipping invalid or empty multi collection {Name}", multiCollectionName);
-            return;
-        }
-
-        _enumeratorMediaItems[key] = items.ToImmutableList();
-        var state = new CollectionEnumeratorState { Seed = _state.Seed + index, Index = 0 };
-        foreach (var enumerator in EnumeratorForContent(items, state, playbackOrder))
-        {
-            string historyKey = HistoryDetails.KeyForSchedulingContent(key, playbackOrder);
-            var details = new EnumeratorDetails(enumerator, historyKey, playbackOrder);
-
-            if (_enumerators.TryAdd(key, details))
-            {
-                logger.LogDebug(
-                    "Added multi collection {Name} with key {Key} and order {Order}",
-                    multiCollectionName,
-                    key,
-                    playbackOrder);
-
-                ApplyHistory(historyKey, items, enumerator, playbackOrder);
-            }
-        }
-    }
 
     public async Task AddPlaylist(
         string key,

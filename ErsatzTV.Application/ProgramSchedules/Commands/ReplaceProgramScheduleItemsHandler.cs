@@ -109,7 +109,6 @@ public class ReplaceProgramScheduleItemsHandler(
                 item.CollectionType,
                 item.CollectionId,
                 item.MediaItemId,
-                item.MultiCollectionId,
                 item.SmartCollectionId,
                 item.PlaylistId,
                 item.SearchQuery);
@@ -135,7 +134,6 @@ public class ReplaceProgramScheduleItemsHandler(
         CollectionType CollectionType,
         int? CollectionId,
         int? MediaItemId,
-        int? MultiCollectionId,
         int? SmartCollectionId,
         int? PlaylistId,
         string SearchQuery);

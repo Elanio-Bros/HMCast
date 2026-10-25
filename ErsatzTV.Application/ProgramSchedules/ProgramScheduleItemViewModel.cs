@@ -16,7 +16,6 @@ public abstract record ProgramScheduleItemViewModel(
     PlayoutMode PlayoutMode,
     CollectionType CollectionType,
     MediaCollectionViewModel Collection,
-    MultiCollectionViewModel MultiCollection,
     SmartCollectionViewModel SmartCollection,
     PlaylistViewModel Playlist,
     NamedMediaItemViewModel MediaItem,
@@ -55,8 +54,6 @@ public abstract record ProgramScheduleItemViewModel(
             MediaItem?.Name, // $"{TelevisionSeason?.Title} ({TelevisionSeason?.Plot})",
         CollectionType.Artist =>
             MediaItem?.Name,
-        CollectionType.MultiCollection =>
-            MultiCollection?.Name,
         CollectionType.SmartCollection =>
             SmartCollection?.Name,
         CollectionType.SearchQuery =>

@@ -30,12 +30,6 @@ public static class MediaItemsForCollection
             case CollectionType.Artist:
                 result.AddRange(await artistRepository.GetArtistItems(collectionKey.MediaItemId ?? 0));
                 break;
-            case CollectionType.MultiCollection:
-                result.AddRange(
-                    await mediaCollectionRepository.GetMultiCollectionItems(
-                        collectionKey.MultiCollectionId ?? 0,
-                        cancellationToken));
-                break;
             case CollectionType.SmartCollection:
                 result.AddRange(
                     await mediaCollectionRepository.GetSmartCollectionItems(

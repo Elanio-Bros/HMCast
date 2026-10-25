@@ -33,11 +33,6 @@ public class QuerySearchTargetsHandler(IDbContextFactory<TvContext> dbContextFac
             .Map(list => list.Map(c => new SearchTargetViewModel(c.Id, c.Name, SearchTargetKind.Collection)));
         result.AddRange(collections);
 
-        IEnumerable<SearchTargetViewModel> multiCollections = await dbContext.MultiCollections
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(mc => new SearchTargetViewModel(mc.Id, mc.Name, SearchTargetKind.MultiCollection)));
-        result.AddRange(multiCollections);
 
         IEnumerable<SmartCollectionSearchTargetViewModel> smartCollections = await dbContext.SmartCollections
             .AsNoTracking()

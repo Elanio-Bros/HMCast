@@ -38,8 +38,6 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
 
     public Task<List<MediaItem>> GetItems(int id) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task<List<MediaItem>> GetMultiCollectionItems(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task<List<MediaItem>> GetMultiCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<List<MediaItem>> GetSmartCollectionItems(int id, CancellationToken cancellationToken) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetSmartCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -59,19 +57,13 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
     public Task<List<Image>> GetImage(int id) => throw new NotSupportedException();
     public Task<List<RemoteStream>> GetRemoteStream(int id) => throw new NotSupportedException();
 
-    public Task<List<CollectionWithItems>> GetMultiCollectionCollections(int id, CancellationToken cancellationToken) =>
-        throw new NotSupportedException();
-
-    public Task<List<CollectionWithItems>> GetFakeMultiCollectionCollections(
+    public Task<List<CollectionWithItems>> GetFakeCollections(
         int? collectionId,
         int? smartCollectionId,
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task<List<int>> PlayoutIdsUsingCollection(int collectionId) => throw new NotSupportedException();
-
-    public Task<List<int>> PlayoutIdsUsingMultiCollection(int multiCollectionId) =>
-        throw new NotSupportedException();
 
     public Task<List<int>> PlayoutIdsUsingSmartCollection(int smartCollectionId) =>
         throw new NotSupportedException();

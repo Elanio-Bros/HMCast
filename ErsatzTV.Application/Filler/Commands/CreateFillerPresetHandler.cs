@@ -39,7 +39,6 @@ public class CreateFillerPresetHandler(IDbContextFactory<TvContext> dbContextFac
             CollectionType = request.CollectionType,
             CollectionId = request.CollectionId,
             MediaItemId = request.MediaItemId,
-            MultiCollectionId = request.MultiCollectionId,
             SmartCollectionId = request.SmartCollectionId,
             PlaylistId = request.PlaylistId,
             Expression = request.FillerKind is FillerKind.MidRoll ? request.Expression : null,

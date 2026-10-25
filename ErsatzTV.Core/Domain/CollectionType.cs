@@ -6,7 +6,6 @@ public enum CollectionType
     TelevisionShow = 1,
     TelevisionSeason = 2,
     Artist = 3,
-    MultiCollection = 4,
     SmartCollection = 5,
     Playlist = 6,
     SearchQuery = 9,

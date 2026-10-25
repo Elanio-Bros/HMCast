@@ -14,7 +14,6 @@ public record CreateFillerPreset(
     CollectionType CollectionType,
     int? CollectionId,
     int? MediaItemId,
-    int? MultiCollectionId,
     int? SmartCollectionId,
     int? PlaylistId,
     string Expression,

@@ -12,7 +12,6 @@ public record ReplaceProgramScheduleItem(
     PlayoutMode PlayoutMode,
     CollectionType CollectionType,
     int? CollectionId,
-    int? MultiCollectionId,
     int? SmartCollectionId,
     int? MediaItemId,
     int? PlaylistId,

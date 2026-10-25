@@ -29,9 +29,6 @@ internal static class Mapper
                     duration.Collection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(duration.Collection)
                         : null,
-                    duration.MultiCollection != null
-                        ? MediaCollections.Mapper.ProjectToViewModel(duration.MultiCollection)
-                        : null,
                     duration.SmartCollection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(duration.SmartCollection)
                         : null,
@@ -90,9 +87,6 @@ internal static class Mapper
                     flood.Collection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(flood.Collection)
                         : null,
-                    flood.MultiCollection != null
-                        ? MediaCollections.Mapper.ProjectToViewModel(flood.MultiCollection)
-                        : null,
                     flood.SmartCollection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(flood.SmartCollection)
                         : null,
@@ -147,9 +141,6 @@ internal static class Mapper
                     multiple.CollectionType,
                     multiple.Collection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(multiple.Collection)
-                        : null,
-                    multiple.MultiCollection != null
-                        ? MediaCollections.Mapper.ProjectToViewModel(multiple.MultiCollection)
                         : null,
                     multiple.SmartCollection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(multiple.SmartCollection)
@@ -207,9 +198,6 @@ internal static class Mapper
                     one.CollectionType,
                     one.Collection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(one.Collection)
-                        : null,
-                    one.MultiCollection != null
-                        ? MediaCollections.Mapper.ProjectToViewModel(one.MultiCollection)
                         : null,
                     one.SmartCollection != null
                         ? MediaCollections.Mapper.ProjectToViewModel(one.SmartCollection)

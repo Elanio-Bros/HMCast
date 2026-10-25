@@ -6,7 +6,6 @@ public record ReplacePlaylistItem(
     int Index,
     CollectionType CollectionType,
     int? CollectionId,
-    int? MultiCollectionId,
     int? SmartCollectionId,
     int? MediaItemId,
     PlaybackOrder PlaybackOrder,

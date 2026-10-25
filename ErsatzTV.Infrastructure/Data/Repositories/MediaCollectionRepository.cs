@@ -86,13 +86,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
 
                     break;
 
-                case CollectionType.MultiCollection:
-                    foreach (int multiCollectionId in Optional(playlistItem.MultiCollectionId))
-                    {
-                        mediaItems.AddRange(await GetMultiCollectionItems(multiCollectionId, cancellationToken));
-                    }
-
-                    break;
 
                 case CollectionType.SmartCollection:
                     foreach (int smartCollectionId in Optional(playlistItem.SmartCollectionId))
@@ -239,13 +232,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
 
                     break;
 
-                case CollectionType.MultiCollection:
-                    foreach (int multiCollectionId in Optional(playlistItem.MultiCollectionId))
-                    {
-                        mediaItems.AddRange(await GetMultiCollectionItems(multiCollectionId, cancellationToken));
-                    }
-
-                    break;
 
                 case CollectionType.SmartCollection:
                     foreach (int smartCollectionId in Optional(playlistItem.SmartCollectionId))
@@ -365,58 +351,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         return [];
     }
 
-    public async Task<List<MediaItem>> GetMultiCollectionItems(int id, CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var result = new List<MediaItem>();
-
-        Option<MultiCollection> maybeMultiCollection = await dbContext.MultiCollections
-            .AsNoTracking()
-            .Include(mc => mc.Collections)
-            .Include(mc => mc.SmartCollections)
-            .SelectOneAsync(mc => mc.Id, mc => mc.Id == id, cancellationToken);
-
-        foreach (MultiCollection multiCollection in maybeMultiCollection)
-        {
-            foreach (int collectionId in multiCollection.Collections.Map(c => c.Id))
-            {
-                result.AddRange(await GetMovieItems(dbContext, collectionId));
-                result.AddRange(await GetShowItems(dbContext, collectionId));
-                result.AddRange(await GetSeasonItems(dbContext, collectionId));
-                result.AddRange(await GetEpisodeItems(dbContext, collectionId));
-                result.AddRange(await GetArtistItems(dbContext, collectionId));
-                result.AddRange(await GetMusicVideoItems(dbContext, collectionId));
-                result.AddRange(await GetOtherVideoItems(dbContext, collectionId));
-                result.AddRange(await GetSongItems(dbContext, collectionId));
-                result.AddRange(await GetImageItems(dbContext, collectionId));
-                result.AddRange(await GetRemoteStreamItems(dbContext, collectionId));
-            }
-
-            foreach (int smartCollectionId in multiCollection.SmartCollections.Map(c => c.Id))
-            {
-                result.AddRange(await GetSmartCollectionItems(smartCollectionId, cancellationToken));
-            }
-        }
-
-        return result.DistinctBy(x => x.Id).ToList();
-    }
-
-    public async Task<List<MediaItem>> GetMultiCollectionItemsByName(string name, CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<MultiCollection> maybeCollection = await dbContext.MultiCollections
-            .AsNoTracking()
-            .SingleOrDefaultAsync(mc => mc.Name == name, cancellationToken);
-
-        foreach (MultiCollection collection in maybeCollection)
-        {
-            return await GetMultiCollectionItems(collection.Id, cancellationToken);
-        }
-
-        return [];
-    }
 
     public async Task<List<MediaItem>> GetSmartCollectionItems(int id, CancellationToken cancellationToken)
     {
@@ -566,97 +500,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         return result;
     }
 
-    public async Task<List<CollectionWithItems>> GetMultiCollectionCollections(
-        int id,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var result = new List<CollectionWithItems>();
-
-        Option<MultiCollection> maybeMultiCollection = await dbContext.MultiCollections
-            .AsNoTracking()
-            .Include(mc => mc.Collections)
-            .Include(mc => mc.SmartCollections)
-            .Include(mc => mc.MultiCollectionItems)
-            .ThenInclude(mci => mci.Collection)
-            .Include(mc => mc.MultiCollectionSmartItems)
-            .ThenInclude(mci => mci.SmartCollection)
-            .SelectOneAsync(mc => mc.Id, mc => mc.Id == id, cancellationToken);
-
-        foreach (MultiCollection multiCollection in maybeMultiCollection)
-        {
-            foreach (MultiCollectionItem multiCollectionItem in multiCollection.MultiCollectionItems)
-            {
-                List<MediaItem> items = await GetItems(multiCollectionItem.CollectionId);
-
-                if (multiCollectionItem.Collection.UseCustomPlaybackOrder)
-                {
-                    foreach (Collection collection in await GetCollectionWithCollectionItemsUntracked(
-                                 multiCollectionItem.CollectionId))
-                    {
-                        var sortedItems = collection.CollectionItems
-                            .OrderBy(ci => ci.CustomIndex)
-                            .Map(ci => items.First(i => i.Id == ci.MediaItemId))
-                            .ToList();
-
-                        result.Add(
-                            new CollectionWithItems(
-                                multiCollectionItem.CollectionId,
-                                multiCollectionItem.CollectionId,
-                                null,
-                                sortedItems,
-                                multiCollectionItem.ScheduleAsGroup,
-                                multiCollectionItem.PlaybackOrder,
-                                multiCollectionItem.Collection.UseCustomPlaybackOrder));
-                    }
-                }
-                else
-                {
-                    result.Add(
-                        new CollectionWithItems(
-                            multiCollectionItem.CollectionId,
-                            multiCollectionItem.CollectionId,
-                            null,
-                            items,
-                            multiCollectionItem.ScheduleAsGroup,
-                            multiCollectionItem.PlaybackOrder,
-                            multiCollectionItem.Collection.UseCustomPlaybackOrder));
-                }
-            }
-
-            foreach (MultiCollectionSmartItem multiCollectionSmartItem in multiCollection.MultiCollectionSmartItems)
-            {
-                List<MediaItem> items = await GetSmartCollectionItems(
-                    multiCollectionSmartItem.SmartCollectionId,
-                    cancellationToken);
-
-                result.Add(
-                    new CollectionWithItems(
-                        multiCollectionSmartItem.SmartCollectionId,
-                        multiCollectionSmartItem.SmartCollectionId,
-                        null,
-                        items,
-                        multiCollectionSmartItem.ScheduleAsGroup,
-                        multiCollectionSmartItem.PlaybackOrder,
-                        false));
-            }
-        }
-
-        // remove duplicate items from ungrouped collections
-        var toRemoveFrom = result.Filter(c => !c.ScheduleAsGroup).ToList();
-        var scheduleAsGroupItemIds = result.Filter(c => c.ScheduleAsGroup)
-            .SelectMany(c => c.MediaItems.Map(i => i.Id))
-            .Distinct()
-            .ToHashSet();
-
-        foreach (CollectionWithItems collection in toRemoveFrom)
-        {
-            collection.MediaItems.RemoveAll(mi => scheduleAsGroupItemIds.Contains(mi.Id));
-        }
-
-        return result;
-    }
 
     public async Task<List<MediaItem>> GetPlaylistItems(int id, CancellationToken cancellationToken)
     {
@@ -714,13 +557,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
 
                     break;
 
-                case CollectionType.MultiCollection:
-                    foreach (int multiCollectionId in Optional(playlistItem.MultiCollectionId))
-                    {
-                        result.AddRange(await GetMultiCollectionItems(multiCollectionId, cancellationToken));
-                    }
-
-                    break;
 
                 case CollectionType.SmartCollection:
                     foreach (int smartCollectionId in Optional(playlistItem.SmartCollectionId))
@@ -833,7 +669,7 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         return await GetRemoteStreamItems(dbContext, [id]);
     }
 
-    public async Task<List<CollectionWithItems>> GetFakeMultiCollectionCollections(
+    public async Task<List<CollectionWithItems>> GetFakeCollections(
         int? collectionId,
         int? smartCollectionId,
         CancellationToken cancellationToken)
@@ -864,16 +700,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .Map(result => result.ToList());
     }
 
-    public async Task<List<int>> PlayoutIdsUsingMultiCollection(int multiCollectionId)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync();
-        return await dbContext.Connection.QueryAsync<int>(
-                @"SELECT DISTINCT p.PlayoutId
-                    FROM PlayoutProgramScheduleAnchor p
-                    WHERE p.MultiCollectionId = @MultiCollectionId",
-                new { MultiCollectionId = multiCollectionId })
-            .Map(result => result.ToList());
-    }
 
     public async Task<List<int>> PlayoutIdsUsingSmartCollection(int smartCollectionId)
     {
@@ -908,10 +734,6 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             CollectionType.Collection => await dbContext.Collections
                 .AsNoTracking()
                 .SelectOneAsync(c => c.Id, c => c.Id == emptyCollection.CollectionId.Value, cancellationToken)
-                .MapT(c => c.Name),
-            CollectionType.MultiCollection => await dbContext.MultiCollections
-                .AsNoTracking()
-                .SelectOneAsync(c => c.Id, c => c.Id == emptyCollection.MultiCollectionId.Value, cancellationToken)
                 .MapT(c => c.Name),
             CollectionType.SmartCollection => await dbContext.SmartCollections
                 .AsNoTracking()

@@ -104,7 +104,6 @@
                     <MudSelectItem Value="CollectionType.TelevisionShow">Television Show</MudSelectItem>
                     <MudSelectItem Value="CollectionType.TelevisionSeason">Television Season</MudSelectItem>
                     <MudSelectItem Value="CollectionType.Artist">Artist</MudSelectItem>
-                    <MudSelectItem Value="CollectionType.MultiCollection">Multi Collection</MudSelectItem>
                     <MudSelectItem Value="CollectionType.SmartCollection">Smart Collection</MudSelectItem>
                     @if (_model.FillerKind is not FillerKind.Fallback and not FillerKind.Tail)
                     {
@@ -120,20 +119,6 @@
                     </div>
                     <MudSelect T="MediaCollectionViewModel" @bind-value="_model.Collection">
                         @foreach (MediaCollectionViewModel collection in _mediaCollections)
-                        {
-                            <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-            }
-            @if (_model.CollectionType == CollectionType.MultiCollection)
-            {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText>Multi Collection</MudText>
-                    </div>
-                    <MudSelect T="MultiCollectionViewModel" @bind-value="_model.MultiCollection">
-                        @foreach (MultiCollectionViewModel collection in _multiCollections)
                         {
                             <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
                         }
@@ -265,7 +250,6 @@
     private MudForm _form;
 
     private readonly List<MediaCollectionViewModel> _mediaCollections = [];
-    private readonly List<MultiCollectionViewModel> _multiCollections = [];
     private readonly List<SmartCollectionViewModel> _smartCollections = [];
     private readonly List<NamedMediaItemViewModel> _televisionShows = [];
     private readonly List<NamedMediaItemViewModel> _televisionSeasons = [];
@@ -292,10 +276,6 @@
                 await Mediator.Send(new GetAllCollections(), token)
                     .Map(list => list.OrderBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
 
-            _multiCollections.Clear();
-            _multiCollections.AddRange(
-                await Mediator.Send(new GetAllMultiCollections(), token)
-                    .Map(list => list.OrderBy(vm => vm.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
 
             _smartCollections.Clear();
             _smartCollections.AddRange(
@@ -337,9 +317,6 @@
                     _model.CollectionType = fillerPreset.CollectionType;
                     _model.Collection = fillerPreset.CollectionId.HasValue
                         ? _mediaCollections.Find(c => c.Id == fillerPreset.CollectionId.Value)
-                        : null;
-                    _model.MultiCollection = fillerPreset.MultiCollectionId.HasValue
-                        ? _multiCollections.Find(c => c.Id == fillerPreset.MultiCollectionId.Value)
                         : null;
                     _model.SmartCollection = fillerPreset.SmartCollectionId.HasValue
                         ? _smartCollections.Find(c => c.Id == fillerPreset.SmartCollectionId.Value)

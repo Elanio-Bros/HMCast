@@ -65,7 +65,6 @@
                                                     SearchTargetKind.Channel => StringLocalizer["LabelSearchTargetChannel"],
                                                     SearchTargetKind.FFmpegProfile => StringLocalizer["LabelSearchTargetFFmpegProfile"],
                                                     SearchTargetKind.Collection => StringLocalizer["LabelSearchTargetCollection"],
-                                                    SearchTargetKind.MultiCollection => StringLocalizer["LabelSearchTargetMultiCollection"],
                                                     SearchTargetKind.SmartCollection => StringLocalizer["LabelSearchTargetSmartCollection"],
                                                     SearchTargetKind.Schedule => StringLocalizer["LabelSearchTargetSchedule"],
                                                     SearchTargetKind.ScheduleItems => StringLocalizer["LabelSearchTargetScheduleItems"],
@@ -423,7 +422,6 @@
             SearchTargetKind.Channel => $"channels/{searchTarget.Id}",
             SearchTargetKind.FFmpegProfile => $"ffmpeg/{searchTarget.Id}",
             SearchTargetKind.Collection => $"media/collections/{searchTarget.Id}",
-            SearchTargetKind.MultiCollection => $"media/multi-collections/{searchTarget.Id}/edit",
             SearchTargetKind.SmartCollection when searchTarget is SmartCollectionSearchTargetViewModel sc =>
                 sc.Query.GetRelativeSearchQuery(),
             SearchTargetKind.Schedule => $"schedules/{searchTarget.Id}",

@@ -176,12 +176,6 @@ namespace ErsatzTV.Locals.Shared {
                 return ResourceManager.GetString("ButtonListsSmartCollections", resourceCulture);
             }
         }
-        
-        internal static string ButtonListsMultiCollections {
-            get {
-                return ResourceManager.GetString("ButtonListsMultiCollections", resourceCulture);
-            }
-        }
 
         
         internal static string ButtonListsPlaylists {
@@ -308,12 +302,6 @@ namespace ErsatzTV.Locals.Shared {
         internal static string LabelSearchTargetCollection {
             get {
                 return ResourceManager.GetString("LabelSearchTargetCollection", resourceCulture);
-            }
-        }
-        
-        internal static string LabelSearchTargetMultiCollection {
-            get {
-                return ResourceManager.GetString("LabelSearchTargetMultiCollection", resourceCulture);
             }
         }
         

@@ -9,7 +9,6 @@ public interface IProgramScheduleItemRequest
     FixedStartTimeBehavior? FixedStartTimeBehavior { get; }
     CollectionType CollectionType { get; }
     int? CollectionId { get; }
-    int? MultiCollectionId { get; }
     int? SmartCollectionId { get; }
     int? MediaItemId { get; }
     int? PlaylistId { get; }

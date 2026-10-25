@@ -84,9 +84,6 @@
     <data name="ButtonListsSmartCollections" xml:space="preserve">
         <value>Smart Collections</value>
     </data>
-    <data name="ButtonListsMultiCollections" xml:space="preserve">
-        <value>Multi Collections</value>
-    </data>
 
     <data name="ButtonListsPlaylists" xml:space="preserve">
         <value>Playlists</value>
@@ -151,9 +148,6 @@
     </data>
     <data name="LabelSearchTargetCollection" xml:space="preserve">
         <value>Collection</value>
-    </data>
-    <data name="LabelSearchTargetMultiCollection" xml:space="preserve">
-        <value>Multi Collection</value>
     </data>
     <data name="LabelSearchTargetSmartCollection" xml:space="preserve">
         <value>Smart Collection</value>

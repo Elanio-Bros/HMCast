@@ -116,7 +116,6 @@ public class FillerPresetEditViewModel
             {
                 Collection = null;
                 MediaItem = null;
-                MultiCollection = null;
                 SmartCollection = null;
             }
 
@@ -130,7 +129,6 @@ public class FillerPresetEditViewModel
 
     public MediaCollectionViewModel Collection { get; set; }
     public NamedMediaItemViewModel MediaItem { get; set; }
-    public MultiCollectionViewModel MultiCollection { get; set; }
     public SmartCollectionViewModel SmartCollection { get; set; }
     public PlaylistViewModel Playlist { get; set; }
 
@@ -150,7 +148,6 @@ public class FillerPresetEditViewModel
             CollectionType,
             Collection?.Id,
             MediaItem?.MediaItemId,
-            MultiCollection?.Id,
             SmartCollection?.Id,
             Playlist?.Id,
             Expression,
@@ -167,7 +164,6 @@ public class FillerPresetEditViewModel
             CollectionType,
             Collection?.Id,
             MediaItem?.MediaItemId,
-            MultiCollection?.Id,
             SmartCollection?.Id,
             Playlist?.Id,
             Expression,

@@ -13,7 +13,6 @@
           { "$ref": "#/$defs/content/showContent" },
           { "$ref": "#/$defs/content/searchContent" },
           { "$ref": "#/$defs/content/collectionContent" },
-          { "$ref": "#/$defs/content/multiCollectionContent" },
           { "$ref": "#/$defs/content/smartCollectionContent" },
           { "$ref": "#/$defs/content/playlistContent" },
           { "$ref": "#/$defs/content/marathonContent" }
@@ -112,16 +111,6 @@
           "order": { "enum": [ "chronological", "shuffle" ] }
         },
         "required": [ "collection", "key", "order" ],
-        "additionalProperties": false
-      },
-      "multiCollectionContent": {
-        "type": "object",
-        "properties": {
-          "multi_collection": { "type": "string" },
-          "key": { "type": "string" },
-          "order": { "enum": [ "chronological", "shuffle" ] }
-        },
-        "required": [ "multi_collection", "key", "order" ],
         "additionalProperties": false
       },
       "smartCollectionContent": {

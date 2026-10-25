@@ -162,9 +162,8 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
                 CollectionType.TelevisionShow,
                 null,
                 null,
-                null,
                 e.Season?.ShowId ?? 0),
-            _ => new GroupKey(CollectionType.TelevisionShow, null, null, null, 0)
+            _ => new GroupKey(CollectionType.TelevisionShow, null, null, 0)
         };
 
     private static GroupKey MediaItemKeyBySeason(MediaItem mediaItem) =>
@@ -174,9 +173,8 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
                 CollectionType.TelevisionSeason,
                 null,
                 null,
-                null,
                 e.SeasonId),
-            _ => new GroupKey(CollectionType.TelevisionSeason, null, null, null, 0)
+            _ => new GroupKey(CollectionType.TelevisionSeason, null, null, 0)
         };
 
     private static GroupKey MediaItemKeyByArtist(MediaItem mediaItem) =>
@@ -186,9 +184,8 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
                 CollectionType.Artist,
                 null,
                 null,
-                null,
                 mv.ArtistId),
-            _ => new GroupKey(CollectionType.Artist, null, null, null, 0)
+            _ => new GroupKey(CollectionType.Artist, null, null, 0)
         };
 
     private static GroupKey MediaItemKeyByAlbum(MediaItem mediaItem) =>
@@ -198,16 +195,14 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
                 CollectionType.Collection,
                 s.SongMetadata.HeadOrNone().Map(sm => (sm.Album ?? string.Empty).GetStableHashCode()).IfNone(0),
                 null,
-                null,
                 null),
             MusicVideo mv => new GroupKey(
                 CollectionType.Collection,
                 mv.MusicVideoMetadata.HeadOrNone()
                     .Map(mvm => $"{mv.ArtistId}-${mvm.Album}".GetStableHashCode()).IfNone(0),
                 null,
-                null,
                 null),
-            _ => new GroupKey(CollectionType.Collection, 0, null, null, null)
+            _ => new GroupKey(CollectionType.Collection, 0, null, null)
         };
 
     private static GroupKey MediaItemKeyByDirector(MediaItem mediaItem) =>
@@ -217,27 +212,23 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
                 CollectionType.Collection,
                 m.MovieMetadata.HeadOrNone().Map(mm => FirstDirectorHashCode(mm.Directors)).IfNone(0),
                 null,
-                null,
                 null),
             Episode e => new GroupKey(
                 CollectionType.Collection,
                 e.EpisodeMetadata.HeadOrNone().Map(em => FirstDirectorHashCode(em.Directors)).IfNone(0),
-                null,
                 null,
                 null),
             MusicVideo mv => new GroupKey(
                 CollectionType.Collection,
                 mv.MusicVideoMetadata.HeadOrNone().Map(mvm => FirstDirectorHashCode(mvm.Directors)).IfNone(0),
                 null,
-                null,
                 null),
             OtherVideo ov => new GroupKey(
                 CollectionType.Collection,
                 ov.OtherVideoMetadata.HeadOrNone().Map(ovm => FirstDirectorHashCode(ovm.Directors)).IfNone(0),
                 null,
-                null,
                 null),
-            _ => new GroupKey(CollectionType.Collection, 0, null, null, null)
+            _ => new GroupKey(CollectionType.Collection, 0, null, null)
         };
 
     private static int FirstDirectorHashCode(List<Director> directors) =>
@@ -254,7 +245,6 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
 
             CollectionType = group.Key.CollectionType,
             CollectionId = group.Key.CollectionId,
-            MultiCollectionId = group.Key.MultiCollectionId,
             SmartCollectionId = group.Key.SmartCollectionId,
             MediaItemId = group.Key.MediaItemId,
 
@@ -267,7 +257,6 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
     private record GroupKey(
         CollectionType CollectionType,
         int? CollectionId,
-        int? MultiCollectionId,
         int? SmartCollectionId,
         int? MediaItemId);
 }

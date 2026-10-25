@@ -187,86 +187,6 @@
                         </MudTable>
                     </div>
                 </MudTabPanel>
-
-                <!-- TAB 3: MULTI -->
-                <MudTabPanel Text="Multi" Icon="@Icons.Material.Filled.PlaylistAdd">
-                    <div class="pt-4">
-                        <MudText Typo="Typo.body2" Class="text-muted mb-3">
-                            Weighted combinations of multiple collections or shows to blend content into channel schedules.
-                        </MudText>
-                        <MudTable T="MultiCollectionViewModel"
-                                  Hover="true"
-                                  @bind-RowsPerPage="@_multiCollectionsRowsPerPage"
-                                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<MultiCollectionViewModel>>>(ServerReloadMultiCollections))"
-                                  Dense="false"
-                                  Elevation="0"
-                                  Outlined="true"
-                                  RowClass="cursor-pointer"
-                                  OnRowClick="@(args => NavigationManager.NavigateTo($"media/multi-collections/{args.Item.Id}"))"
-                                  @ref="_multiCollectionsTable">
-                            <ColGroup>
-                                <MudHidden Breakpoint="Breakpoint.Xs">
-                                    <col/>
-                                    <col style="width: 150px;"/>
-                                </MudHidden>
-                            </ColGroup>
-                            <ToolBarContent>
-                                <div class="d-flex justify-space-between align-center width-100">
-                                    <MudTextField T="string"
-                                                  ValueChanged="@(s => OnSearchMulti(s))"
-                                                  Placeholder="Search multi collections..."
-                                                  Adornment="Adornment.Start"
-                                                  AdornmentIcon="@Icons.Material.Filled.Search"
-                                                  Clearable="true"
-                                                  Margin="Margin.Dense"
-                                                  Variant="Variant.Outlined"
-                                                  Style="max-width: 400px;">
-                                    </MudTextField>
-                                    <MudButton Variant="Variant.Filled" 
-                                               Color="Color.Primary" 
-                                               StartIcon="@Icons.Material.Filled.PlaylistAdd" 
-                                               OnClick="OpenAddMultiCollectionDialog"
-                                               Class="ml-4">
-                                        New Multi Collection
-                                    </MudButton>
-                                </div>
-                            </ToolBarContent>
-                            <RowTemplate>
-                                <MudTd DataLabel="Name" Class="py-3 px-4">
-                                    <div class="d-flex align-center">
-                                        <MudIcon Icon="@Icons.Material.Filled.Layers" Color="Color.Primary" Class="mr-3" />
-                                        <div>
-                                            <MudText Typo="Typo.subtitle1" Class="font-weight-medium">@context.Name</MudText>
-                                            <MudText Typo="Typo.caption" Class="text-muted">
-                                                @($"{((context.Items?.Count ?? 0) + (context.SmartItems?.Count ?? 0))} collections")
-                                            </MudText>
-                                        </div>
-                                    </div>
-                                </MudTd>
-                                <MudTd Style="text-align: right;" Class="py-3 px-4">
-                                    <div style="align-items: center; display: flex; justify-content: flex-end; gap: 4px;" @onclick:stopPropagation="true">
-                                        <MudTooltip Text="Edit Multi Collection">
-                                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                                           Size="Size.Small"
-                                                           OnClick="@(() => OpenEditMultiCollectionDialog(context))">
-                                            </MudIconButton>
-                                        </MudTooltip>
-                                        <MudTooltip Text="Delete Multi Collection">
-                                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                                           Size="Size.Small"
-                                                           Color="Color.Error"
-                                                           OnClick="@(_ => DeleteMultiCollection(context))">
-                                            </MudIconButton>
-                                        </MudTooltip>
-                                    </div>
-                                </MudTd>
-                            </RowTemplate>
-                            <PagerContent>
-                                <MudTablePager/>
-                            </PagerContent>
-                        </MudTable>
-                    </div>
-                </MudTabPanel>
             </MudTabs>
         </MudContainer>
     </div>
@@ -286,11 +206,6 @@
     private int _smartCollectionsRowsPerPage = 10;
     private string _searchSmartString;
 
-    // Multi Collections
-    private MudTable<MultiCollectionViewModel> _multiCollectionsTable;
-    private int _multiCollectionsRowsPerPage = 10;
-    private string _searchMultiString;
-
     public void Dispose()
     {
         _cts?.Cancel();
@@ -306,11 +221,10 @@
         {
             if (string.Equals(typeVal, "manual", StringComparison.OrdinalIgnoreCase)) _activeTab = 0;
             else if (string.Equals(typeVal, "smart", StringComparison.OrdinalIgnoreCase)) _activeTab = 1;
-            else if (string.Equals(typeVal, "multi", StringComparison.OrdinalIgnoreCase)) _activeTab = 2;
         }
         else if (query.TryGetValue("tab", out var tabVal) && int.TryParse(tabVal, out int tabIndex))
         {
-            if (tabIndex >= 0 && tabIndex <= 2)
+            if (tabIndex >= 0 && tabIndex <= 1)
             {
                 _activeTab = tabIndex;
             }
@@ -330,9 +244,6 @@
                 .Map(maybeRows => maybeRows.Match(ce => int.TryParse(ce.Value, out int rows) ? rows : 10, () => 10));
 
             _smartCollectionsRowsPerPage = await Mediator.Send(new GetConfigElementByKey(ConfigElementKey.SmartCollectionsPageSize), token)
-                .Map(maybeRows => maybeRows.Match(ce => int.TryParse(ce.Value, out int rows) ? rows : 10, () => 10));
-
-            _multiCollectionsRowsPerPage = await Mediator.Send(new GetConfigElementByKey(ConfigElementKey.MultiCollectionsPageSize), token)
                 .Map(maybeRows => maybeRows.Match(ce => int.TryParse(ce.Value, out int rows) ? rows : 10, () => 10));
         }
         catch (OperationCanceledException)
@@ -470,64 +381,5 @@
         }
     }
 
-    // ================= MULTI COLLECTIONS =================
-    private async Task<TableData<MultiCollectionViewModel>> ServerReloadMultiCollections(TableState state, CancellationToken cancellationToken)
-    {
-        await Mediator.Send(new SaveConfigElementByKey(ConfigElementKey.MultiCollectionsPageSize, state.PageSize.ToString()), cancellationToken);
-
-        PagedMultiCollectionsViewModel data = await Mediator.Send(new GetPagedMultiCollections(_searchMultiString, state.Page, state.PageSize), cancellationToken);
-        return new TableData<MultiCollectionViewModel> { TotalItems = data.TotalCount, Items = data.Page };
-    }
-
-    private void OnSearchMulti(string query)
-    {
-        _searchMultiString = query;
-        _multiCollectionsTable?.ReloadServerData();
-    }
-
-    private async Task OpenAddMultiCollectionDialog()
-    {
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
-        IDialogReference dialog = await Dialog.ShowAsync<MultiCollectionDialog>("New Multi Collection", options);
-        DialogResult result = await dialog.Result;
-        if (result is { Canceled: false })
-        {
-            if (_multiCollectionsTable != null)
-            {
-                await _multiCollectionsTable.ReloadServerData();
-            }
-        }
-    }
-
-    private async Task OpenEditMultiCollectionDialog(MultiCollectionViewModel collection)
-    {
-        var parameters = new DialogParameters { { "Id", collection.Id } };
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
-        var dialog = await Dialog.ShowAsync<MultiCollectionDialog>("Edit Multi Collection", parameters, options);
-        var result = await dialog.Result;
-        if (result is { Canceled: false })
-        {
-            if (_multiCollectionsTable != null)
-            {
-                await _multiCollectionsTable.ReloadServerData();
-            }
-        }
-    }
-
-    private async Task DeleteMultiCollection(MultiCollectionViewModel collection)
-    {
-        var parameters = new DialogParameters { { "EntityType", "multi collection" }, { "EntityName", collection.Name } };
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
-
-        IDialogReference dialog = await Dialog.ShowAsync<DeleteDialog>("Delete Multi Collection", parameters, options);
-        DialogResult result = await dialog.Result;
-        if (result is { Canceled: false })
-        {
-            await Mediator.Send(new DeleteMultiCollection(collection.Id), _cts.Token);
-            if (_multiCollectionsTable != null)
-            {
-                await _multiCollectionsTable.ReloadServerData();
-            }
-        }
     }
 }

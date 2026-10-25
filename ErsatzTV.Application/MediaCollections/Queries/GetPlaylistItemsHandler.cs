@@ -15,7 +15,6 @@ public class GetPlaylistItemsHandler(IDbContextFactory<TvContext> dbContextFacto
             .AsNoTracking()
             .Filter(i => i.PlaylistId == request.PlaylistId)
             .Include(i => i.Collection)
-            .Include(i => i.MultiCollection)
             .Include(i => i.SmartCollection)
             .Include(i => i.MediaItem)
             .ThenInclude(i => (i as Season).SeasonMetadata)

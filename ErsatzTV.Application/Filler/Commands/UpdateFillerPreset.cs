@@ -15,7 +15,6 @@ public record UpdateFillerPreset(
     CollectionType CollectionType,
     int? CollectionId,
     int? MediaItemId,
-    int? MultiCollectionId,
     int? SmartCollectionId,
     int? PlaylistId,
     string Expression,

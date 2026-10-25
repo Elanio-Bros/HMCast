@@ -25,25 +25,17 @@ public class PlaylistItemEditViewModel : INotifyPropertyChanged
                 _collectionType = value;
 
                 Collection = null;
-                MultiCollection = null;
                 MediaItem = null;
                 SmartCollection = null;
 
                 OnPropertyChanged(nameof(Collection));
-                OnPropertyChanged(nameof(MultiCollection));
                 OnPropertyChanged(nameof(MediaItem));
                 OnPropertyChanged(nameof(SmartCollection));
-            }
-
-            if (_collectionType == CollectionType.MultiCollection)
-            {
-                PlaybackOrder = PlaybackOrder.Shuffle;
             }
         }
     }
 
     public MediaCollectionViewModel Collection { get; set; }
-    public MultiCollectionViewModel MultiCollection { get; set; }
     public SmartCollectionViewModel SmartCollection { get; set; }
     public NamedMediaItemViewModel MediaItem { get; set; }
 
@@ -53,7 +45,6 @@ public class PlaylistItemEditViewModel : INotifyPropertyChanged
         CollectionType.TelevisionShow => "Show",
         CollectionType.TelevisionSeason => "Season",
         CollectionType.Artist => "Artist",
-        CollectionType.MultiCollection => "Multi-Collection",
         CollectionType.SmartCollection => "Smart Collection",
         CollectionType.Movie => "Movie",
         CollectionType.Episode => "Episode",
@@ -70,7 +61,6 @@ public class PlaylistItemEditViewModel : INotifyPropertyChanged
         CollectionType.TelevisionShow => MediaItem?.Name,
         CollectionType.TelevisionSeason => MediaItem?.Name,
         CollectionType.Artist => MediaItem?.Name,
-        CollectionType.MultiCollection => MultiCollection?.Name,
         CollectionType.SmartCollection => SmartCollection?.Name,
         CollectionType.Movie => MediaItem?.Name,
         CollectionType.Episode => MediaItem?.Name,

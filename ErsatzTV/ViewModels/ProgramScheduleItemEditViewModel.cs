@@ -43,7 +43,7 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     public bool CanFillWithGroups =>
         PlayoutMode is PlayoutMode.Multiple or PlayoutMode.Duration
         && PlaybackOrder is not PlaybackOrder.ShuffleInOrder
-        && CollectionType is CollectionType.Collection or CollectionType.MultiCollection
+        && CollectionType is CollectionType.Collection
             or CollectionType.SmartCollection;
 
     public PlayoutMode PlayoutMode { get; set; }
@@ -58,7 +58,6 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
                 _collectionType = value;
 
                 Collection = null;
-                MultiCollection = null;
                 MediaItem = null;
                 SmartCollection = null;
                 SearchTitle = null;
@@ -76,24 +75,16 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
                 }
 
                 OnPropertyChanged(nameof(Collection));
-                OnPropertyChanged(nameof(MultiCollection));
                 OnPropertyChanged(nameof(MediaItem));
                 OnPropertyChanged(nameof(SmartCollection));
                 OnPropertyChanged(nameof(SearchTitle));
                 OnPropertyChanged(nameof(SearchQuery));
-                OnPropertyChanged(nameof(MultiCollection));
                 OnPropertyChanged(nameof(PlaybackOrder));
-            }
-
-            if (_collectionType == CollectionType.MultiCollection)
-            {
-                PlaybackOrder = PlaybackOrder.Shuffle;
             }
         }
     }
 
     public MediaCollectionViewModel Collection { get; set; }
-    public MultiCollectionViewModel MultiCollection { get; set; }
     public SmartCollectionViewModel SmartCollection { get; set; }
     public NamedMediaItemViewModel MediaItem { get; set; }
     public PlaylistViewModel Playlist { get; set; }
@@ -116,7 +107,6 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
         CollectionType.TelevisionShow => MediaItem?.Name,
         CollectionType.TelevisionSeason => MediaItem?.Name,
         CollectionType.Artist => MediaItem?.Name,
-        CollectionType.MultiCollection => MultiCollection?.Name,
         CollectionType.SmartCollection => SmartCollection?.Name,
         CollectionType.Playlist => Playlist?.Name,
         CollectionType.SearchQuery => string.IsNullOrWhiteSpace(SearchTitle) ? SearchQuery : SearchTitle,

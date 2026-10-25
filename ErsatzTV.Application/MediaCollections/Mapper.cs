@@ -15,12 +15,6 @@ internal static class Mapper
             MediaItemState.Normal,
             collection.CollectionItems?.Count ?? collection.MediaItems?.Count ?? 0);
 
-    internal static MultiCollectionViewModel ProjectToViewModel(MultiCollection multiCollection) =>
-        new(
-            multiCollection.Id,
-            multiCollection.Name,
-            Optional(multiCollection.MultiCollectionItems).Flatten().Map(ProjectToViewModel).ToList(),
-            Optional(multiCollection.MultiCollectionSmartItems).Flatten().Map(ProjectToViewModel).ToList());
 
     internal static SmartCollectionViewModel ProjectToViewModel(SmartCollection collection) =>
         new(collection.Id, collection.Name, collection.Query);
@@ -39,20 +33,6 @@ internal static class Mapper
             traktList.AutoRefresh,
             traktList.GeneratePlaylist);
 
-    private static MultiCollectionItemViewModel ProjectToViewModel(MultiCollectionItem multiCollectionItem) =>
-        new(
-            multiCollectionItem.MultiCollectionId,
-            ProjectToViewModel(multiCollectionItem.Collection),
-            multiCollectionItem.ScheduleAsGroup,
-            multiCollectionItem.PlaybackOrder);
-
-    private static MultiCollectionSmartItemViewModel ProjectToViewModel(
-        MultiCollectionSmartItem multiCollectionSmartItem) =>
-        new(
-            multiCollectionSmartItem.MultiCollectionId,
-            ProjectToViewModel(multiCollectionSmartItem.SmartCollection),
-            multiCollectionSmartItem.ScheduleAsGroup,
-            multiCollectionSmartItem.PlaybackOrder);
 
     internal static PlaylistViewModel ProjectToViewModel(Playlist playlist) =>
         new(playlist.Id, playlist.Name, playlist.IsSystem);
@@ -63,9 +43,6 @@ internal static class Mapper
             playlistItem.Index,
             playlistItem.CollectionType,
             playlistItem.Collection is not null ? ProjectToViewModel(playlistItem.Collection) : null,
-            playlistItem.MultiCollection is not null
-                ? ProjectToViewModel(playlistItem.MultiCollection)
-                : null,
             playlistItem.SmartCollection is not null
                 ? ProjectToViewModel(playlistItem.SmartCollection)
                 : null,

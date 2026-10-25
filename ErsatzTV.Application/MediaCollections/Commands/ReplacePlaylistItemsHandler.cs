@@ -42,7 +42,6 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
             Index = index,
             CollectionType = item.CollectionType,
             CollectionId = item.CollectionId,
-            MultiCollectionId = item.MultiCollectionId,
             SmartCollectionId = item.SmartCollectionId,
             MediaItemId = item.MediaItemId,
             PlaybackOrder = item.PlaybackOrder,
@@ -103,13 +102,6 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
                 if (item.MediaItemId is null)
                 {
                     return BaseError.New("[MediaItem] is required for collection type 'Artist'");
-                }
-
-                break;
-            case CollectionType.MultiCollection:
-                if (item.MultiCollectionId is null)
-                {
-                    return BaseError.New("[MultiCollection] is required for collection type 'MultiCollection'");
                 }
 
                 break;

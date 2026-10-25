@@ -140,7 +140,6 @@ public class PreviewPlaylistPlayoutHandler(
             CollectionType = item.CollectionType,
             CollectionId = item.CollectionId,
             MediaItemId = item.MediaItemId,
-            MultiCollectionId = item.MultiCollectionId,
             SmartCollectionId = item.SmartCollectionId,
             PlaybackOrder = item.PlaybackOrder,
             PlayAll = item.PlayAll

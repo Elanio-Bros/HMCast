@@ -35,11 +35,6 @@ public interface ISchedulingEngine
         PlaybackOrder itemPlaybackOrder,
         bool playAllItems);
 
-    Task AddMultiCollection(
-        string key,
-        string multiCollectionName,
-        PlaybackOrder playbackOrder,
-        CancellationToken cancellationToken);
 
     Task AddPlaylist(string key, string playlist, string playlistGroup, CancellationToken cancellationToken);
     Task CreatePlaylist(string key, Dictionary<string, int> playlistItems, CancellationToken cancellationToken);

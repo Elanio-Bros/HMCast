@@ -1,4 +1,4 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.ViewModels;
 using FluentValidation;
@@ -32,9 +32,6 @@ public class FillerPresetEditViewModelValidator : AbstractValidator<FillerPreset
         When(
             fp => fp.CollectionType == CollectionType.Collection,
             () => RuleFor(fp => fp.Collection).NotNull());
-        When(
-            fp => fp.CollectionType == CollectionType.MultiCollection,
-            () => RuleFor(fp => fp.MultiCollection).NotNull());
         When(
             fp => fp.CollectionType == CollectionType.SmartCollection,
             () => RuleFor(fp => fp.SmartCollection).NotNull());

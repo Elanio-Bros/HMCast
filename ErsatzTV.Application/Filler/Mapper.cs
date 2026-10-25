@@ -16,7 +16,6 @@ internal static class Mapper
             fillerPreset.CollectionType,
             fillerPreset.CollectionId,
             fillerPreset.MediaItemId,
-            fillerPreset.MultiCollectionId,
             fillerPreset.SmartCollectionId,
             fillerPreset.Playlist is not null
                 ? MediaCollections.Mapper.ProjectToViewModel(fillerPreset.Playlist)

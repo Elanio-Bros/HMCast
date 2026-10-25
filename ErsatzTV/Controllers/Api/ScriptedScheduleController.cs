@@ -85,31 +85,6 @@ public class ScriptedScheduleController(IScriptedPlayoutBuilderService scriptedP
         return Ok();
     }
 
-    [HttpPost("add_multi_collection", Name = "AddMultiCollection")]
-    [Tags("Scripted Content")]
-    [EndpointSummary("Add a multi-collection")]
-    public async Task<IActionResult> AddMultiCollection(
-        [FromRoute]
-        Guid buildId,
-        [FromBody]
-        ContentMultiCollection request,
-        CancellationToken cancellationToken)
-    {
-        ISchedulingEngine engine = scriptedPlayoutBuilderService.GetEngine(buildId);
-        if (engine == null)
-        {
-            return NotFound($"Active build engine not found for build {buildId}.");
-        }
-
-        if (!Enum.TryParse(request.Order, ignoreCase: true, out PlaybackOrder playbackOrder))
-        {
-            return BadRequest("Invalid playback order.");
-        }
-
-        await engine.AddMultiCollection(request.Key, request.MultiCollection, playbackOrder, cancellationToken);
-        return Ok();
-    }
-
     [HttpPost("add_playlist", Name = "AddPlaylist")]
     [Tags("Scripted Content")]
     [EndpointSummary("Add a playlist")]

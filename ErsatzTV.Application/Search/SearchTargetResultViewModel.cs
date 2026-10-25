@@ -10,7 +10,6 @@ public enum SearchTargetKind
     Channel = 1,
     FFmpegProfile = 2,
     Collection = 4,
-    MultiCollection = 5,
     SmartCollection = 6,
     Schedule = 7,
     ScheduleItems = 8
