@@ -128,41 +128,76 @@ public static class DbInitializer
         if (fhdProfile == null)
         {
             fhdProfile = FFmpegProfile.New("1080p FHD", res1080);
-            fhdProfile.VideoBitrate = 4500;
-            fhdProfile.VideoBufferSize = 9000;
+            fhdProfile.VideoBitrate = 6000;
+            fhdProfile.VideoBufferSize = 12000;
             fhdProfile.AudioBitrate = 192;
             fhdProfile.AudioBufferSize = 384;
             await context.FFmpegProfiles.AddAsync(fhdProfile, cancellationToken);
         }
-
-        if (!context.FFmpegProfiles.Any(p => p.Name == "720p HD"))
+        else
         {
-            var profile720 = FFmpegProfile.New("720p HD", res720);
-            profile720.VideoBitrate = 2500;
-            profile720.VideoBufferSize = 5000;
-            profile720.AudioBitrate = 192;
-            profile720.AudioBufferSize = 384;
-            await context.FFmpegProfiles.AddAsync(profile720, cancellationToken);
+            fhdProfile.VideoBitrate = 6000;
+            fhdProfile.VideoBufferSize = 12000;
+            fhdProfile.AudioBitrate = 192;
+            fhdProfile.AudioBufferSize = 384;
         }
 
-        if (!context.FFmpegProfiles.Any(p => p.Name == "480p SD"))
+        var profile720 = context.FFmpegProfiles.FirstOrDefault(p => p.Name == "720p HD");
+        if (profile720 == null)
         {
-            var profile480 = FFmpegProfile.New("480p SD", res480);
-            profile480.VideoBitrate = 1200;
-            profile480.VideoBufferSize = 2400;
+            profile720 = FFmpegProfile.New("720p HD", res720);
+            profile720.VideoBitrate = 3500;
+            profile720.VideoBufferSize = 7000;
+            profile720.AudioBitrate = 160;
+            profile720.AudioBufferSize = 320;
+            await context.FFmpegProfiles.AddAsync(profile720, cancellationToken);
+        }
+        else
+        {
+            profile720.VideoBitrate = 3500;
+            profile720.VideoBufferSize = 7000;
+            profile720.AudioBitrate = 160;
+            profile720.AudioBufferSize = 320;
+        }
+
+        var profile480 = context.FFmpegProfiles.FirstOrDefault(p => p.Name == "480p SD");
+        if (profile480 == null)
+        {
+            profile480 = FFmpegProfile.New("480p SD", res480);
+            profile480.VideoBitrate = 1500;
+            profile480.VideoBufferSize = 3000;
             profile480.AudioBitrate = 128;
             profile480.AudioBufferSize = 256;
             await context.FFmpegProfiles.AddAsync(profile480, cancellationToken);
         }
-
-        if (!context.FFmpegProfiles.Any(p => p.Name == "Rádio Web"))
+        else
         {
-            var radioProfile = FFmpegProfile.New("Rádio Web", res360);
-            radioProfile.VideoBitrate = 64;
-            radioProfile.VideoBufferSize = 128;
+            profile480.VideoBitrate = 1500;
+            profile480.VideoBufferSize = 3000;
+            profile480.AudioBitrate = 128;
+            profile480.AudioBufferSize = 256;
+        }
+
+        var radioProfile = context.FFmpegProfiles.FirstOrDefault(p => p.Name == "Rádio Web");
+        if (radioProfile == null)
+        {
+            radioProfile = FFmpegProfile.New("Rádio Web", res360);
+            radioProfile.VideoFormat = FFmpegProfileVideoFormat.None;
+            radioProfile.VideoBitrate = 0;
+            radioProfile.VideoBufferSize = 0;
+            radioProfile.NormalizeVideo = false;
             radioProfile.AudioBitrate = 192;
             radioProfile.AudioBufferSize = 384;
             await context.FFmpegProfiles.AddAsync(radioProfile, cancellationToken);
+        }
+        else
+        {
+            radioProfile.VideoFormat = FFmpegProfileVideoFormat.None;
+            radioProfile.VideoBitrate = 0;
+            radioProfile.VideoBufferSize = 0;
+            radioProfile.NormalizeVideo = false;
+            radioProfile.AudioBitrate = 192;
+            radioProfile.AudioBufferSize = 384;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -188,6 +223,7 @@ public static class DbInitializer
                 FFmpegProfile = fhdProfile,
                 StreamingEngine = StreamingEngine.Next,
                 StreamingMode = StreamingMode.TransportStreamHybrid,
+                Mode = ChannelMode.Television,
                 IsEnabled = true,
                 ShowInEpg = true
             };
