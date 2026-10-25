@@ -34,7 +34,7 @@ public class RefreshPlayoutTests : PlayoutBuilderTestBase
 
         var items = new List<ProgramScheduleItem>
         {
-            new ProgramScheduleItemFlood
+            new ProgramScheduleItem
             {
                 Id = 1,
                 Index = 1,

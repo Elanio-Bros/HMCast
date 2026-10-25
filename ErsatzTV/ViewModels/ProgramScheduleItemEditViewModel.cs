@@ -11,14 +11,10 @@ namespace ErsatzTV.ViewModels;
 public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
 {
     private CollectionType _collectionType;
-    private int? _discardToFillAttempts;
     private FixedStartTimeBehavior? _fixedStartTimeBehavior;
-    private string _multipleCount;
     private PlaybackOrder _playbackOrder;
-    private TimeSpan? _playoutDuration;
-    private int _playoutDurationHours;
-    private int _playoutDurationMinutes;
     private TimeSpan? _startTime;
+    private TimeSpan? _targetDuration;
 
     public int Id { get; set; }
     public int Index { get; set; }
@@ -39,8 +35,7 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     public FillWithGroupMode FillWithGroupMode { get; set; }
 
     public bool CanFillWithGroups =>
-        PlayoutMode is PlayoutMode.Multiple or PlayoutMode.Duration
-        && PlaybackOrder is not PlaybackOrder.ShuffleInOrder
+        PlaybackOrder is not PlaybackOrder.ShuffleInOrder
         && CollectionType is CollectionType.Collection
             or CollectionType.SmartCollection;
 
@@ -60,12 +55,6 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
                 SmartCollection = null;
                 SearchTitle = null;
                 SearchQuery = null;
-
-                if (_collectionType != CollectionType.Playlist &&
-                    MultipleMode is MultipleMode.PlaylistItemSize)
-                {
-                    MultipleMode = MultipleMode.Count;
-                }
 
                 if (_collectionType is CollectionType.Playlist)
                 {
@@ -117,21 +106,14 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
 
             _playbackOrder = value;
 
-            if (_playbackOrder is not PlaybackOrder.Chronological && MultipleMode is MultipleMode.MultiEpisodeGroupSize)
-            {
-                MultipleMode = MultipleMode.Count;
-            }
-
             if (_playbackOrder is not PlaybackOrder.Marathon)
             {
                 MarathonGroupBy = MarathonGroupBy.None;
                 MarathonShuffleItems = false;
-                MarathonBatchSize = null;
             }
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanFillWithGroups));
-            OnPropertyChanged(nameof(MultipleMode));
         }
     }
 
@@ -141,53 +123,11 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
 
     public bool MarathonShuffleItems { get; set; }
 
-    public int? MarathonBatchSize { get; set; }
+    public int? Count { get; set; }
 
-    public MultipleMode MultipleMode { get; set; }
+    public bool IsRerun { get; set; }
 
-    public string MultipleCount
-    {
-        get => PlayoutMode == PlayoutMode.Multiple ? _multipleCount : null;
-        set => _multipleCount = value;
-    }
-
-    public TimeSpan? PlayoutDuration
-    {
-        get => PlayoutMode == PlayoutMode.Duration ? _playoutDuration : null;
-        set
-        {
-            _playoutDuration = value;
-            CheckPlayoutDuration();
-        }
-    }
-
-    public int PlayoutDurationHours
-    {
-        get => _playoutDurationHours;
-        set
-        {
-            _playoutDuration = TimeSpan.FromHours(value) + TimeSpan.FromMinutes(_playoutDuration?.Minutes ?? 0);
-            CheckPlayoutDuration();
-        }
-    }
-
-    public int PlayoutDurationMinutes
-    {
-        get => _playoutDurationMinutes;
-        set
-        {
-            _playoutDuration = TimeSpan.FromHours(_playoutDuration?.Hours ?? 0) + TimeSpan.FromMinutes(value);
-            CheckPlayoutDuration();
-        }
-    }
-
-    public TailMode TailMode { get; set; }
-
-    public int? DiscardToFillAttempts
-    {
-        get => PlayoutMode == PlayoutMode.Duration ? _discardToFillAttempts ?? 0 : null;
-        set => _discardToFillAttempts = value;
-    }
+    public int? RerunWindowDays { get; set; }
 
     public string CustomTitle { get; set; }
 
@@ -195,12 +135,13 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     public FixedStartTimeBehavior DurationBehavior { get; set; } = ErsatzTV.Core.Scheduling.FixedStartTimeBehavior.WaitUntilNext;
     public bool RespectMediaSkipChapters { get; set; } = true;
     public ScheduleItemDurationMode DurationMode { get; set; } = ScheduleItemDurationMode.ContentDriven;
-    private TimeSpan? _targetDuration;
+
     public TimeSpan? TargetDuration
     {
         get => DurationMode == ScheduleItemDurationMode.FixedTimeBlock ? _targetDuration : null;
         set => _targetDuration = value;
     }
+
     public int TargetDurationHours
     {
         get => _targetDuration?.Hours ?? 0;
@@ -211,6 +152,7 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(TargetDurationHours));
         }
     }
+
     public int TargetDurationMinutes
     {
         get => _targetDuration?.Minutes ?? 0;
@@ -221,6 +163,7 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(TargetDurationMinutes));
         }
     }
+
     public bool FillCommercialGapsWithFillers { get; set; } = true;
 
     public event PropertyChangedEventHandler PropertyChanged;
@@ -230,26 +173,4 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
         [CallerMemberName]
         string propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-
-    private void CheckPlayoutDuration()
-    {
-        _playoutDuration ??= TimeSpan.Zero;
-
-        if (_playoutDuration > TimeSpan.FromHours(24))
-        {
-            _playoutDuration = TimeSpan.FromHours(24);
-        }
-
-        if (_playoutDuration < TimeSpan.FromMinutes(1))
-        {
-            _playoutDuration = TimeSpan.FromMinutes(1);
-        }
-
-        _playoutDurationHours = (int)_playoutDuration.Value.TotalHours;
-        _playoutDurationMinutes = _playoutDuration.Value.Minutes;
-
-        OnPropertyChanged(nameof(PlayoutDuration));
-        OnPropertyChanged(nameof(PlayoutDurationHours));
-        OnPropertyChanged(nameof(PlayoutDurationMinutes));
-    }
 }

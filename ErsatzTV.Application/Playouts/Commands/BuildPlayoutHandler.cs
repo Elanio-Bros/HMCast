@@ -307,22 +307,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         TvContext dbContext,
         BuildPlayout request,
         CancellationToken cancellationToken) =>
-        PlayoutMustExist(dbContext, request, cancellationToken).BindT(DiscardAttemptsMustBeValid);
-
-    private static Validation<BaseError, Playout> DiscardAttemptsMustBeValid(Playout playout)
-    {
-        foreach (ProgramScheduleItemDuration item in
-                 playout.ProgramSchedule?.Items.OfType<ProgramScheduleItemDuration>() ?? [])
-        {
-            item.DiscardToFillAttempts = item.PlaybackOrder switch
-            {
-                PlaybackOrder.Random or PlaybackOrder.Shuffle => item.DiscardToFillAttempts,
-                _ => 0
-            };
-        }
-
-        return playout;
-    }
+        PlayoutMustExist(dbContext, request, cancellationToken);
 
     private static async Task<Validation<BaseError, Playout>> PlayoutMustExist(
         TvContext dbContext,

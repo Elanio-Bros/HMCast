@@ -53,9 +53,9 @@ public class GetProgramScheduleItemsHandler(IDbContextFactory<TvContext> dbConte
             if (programSchedule.ShuffleScheduleItems)
             {
                 item = item with { StartType = StartType.Dynamic };
-                if (item.PlayoutMode == PlayoutMode.Flood)
+                if (item.Count is null)
                 {
-                    item = item with { PlayoutMode = PlayoutMode.One };
+                    item = item with { Count = 1 };
                 }
             }
 

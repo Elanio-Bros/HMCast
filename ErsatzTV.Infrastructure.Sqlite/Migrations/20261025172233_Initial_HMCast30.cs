@@ -55,21 +55,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "GraphicsElement",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    Path = table.Column<string>(type: "TEXT", nullable: true),
-                    Name = table.Column<string>(type: "TEXT", nullable: true),
-                    Kind = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_GraphicsElement", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "JellyfinCollection",
                 columns: table => new
                 {
@@ -210,7 +195,7 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Name = table.Column<string>(type: "TEXT", nullable: true),
+                    Name = table.Column<string>(type: "TEXT", nullable: true, collation: "NOCASE"),
                     Description = table.Column<string>(type: "TEXT", nullable: true),
                     Provider = table.Column<int>(type: "INTEGER", nullable: false),
                     ExternalId = table.Column<string>(type: "TEXT", nullable: true),
@@ -218,6 +203,7 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     AutoSync = table.Column<bool>(type: "INTEGER", nullable: false),
                     SyncFrequencyHours = table.Column<int>(type: "INTEGER", nullable: false),
                     LastSync = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    LastSyncResult = table.Column<string>(type: "TEXT", nullable: true),
                     ItemCount = table.Column<int>(type: "INTEGER", nullable: false),
                     CollectionId = table.Column<int>(type: "INTEGER", nullable: true)
                 },
@@ -337,35 +323,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         principalTable: "MediaSource",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "TraktList",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    TraktId = table.Column<int>(type: "INTEGER", nullable: false),
-                    User = table.Column<string>(type: "TEXT", nullable: true),
-                    List = table.Column<string>(type: "TEXT", nullable: true),
-                    Name = table.Column<string>(type: "TEXT", nullable: true, collation: "NOCASE"),
-                    Description = table.Column<string>(type: "TEXT", nullable: true),
-                    ItemCount = table.Column<int>(type: "INTEGER", nullable: false),
-                    AutoRefresh = table.Column<bool>(type: "INTEGER", nullable: false),
-                    GeneratePlaylist = table.Column<bool>(type: "INTEGER", nullable: false),
-                    PlaylistId = table.Column<int>(type: "INTEGER", nullable: true),
-                    LastUpdate = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    LastMatch = table.Column<DateTime>(type: "TEXT", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_TraktList", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_TraktList_Playlist_PlaylistId",
-                        column: x => x.PlaylistId,
-                        principalTable: "Playlist",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -1188,7 +1145,9 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     FixedStartTimeBehavior = table.Column<int>(type: "INTEGER", nullable: true),
                     DurationMode = table.Column<int>(type: "INTEGER", nullable: false),
                     TargetDuration = table.Column<TimeSpan>(type: "TEXT", nullable: true),
-                    ItemCount = table.Column<int>(type: "INTEGER", nullable: true),
+                    Count = table.Column<int>(type: "INTEGER", nullable: true),
+                    IsRerun = table.Column<bool>(type: "INTEGER", nullable: false),
+                    RerunWindowDays = table.Column<int>(type: "INTEGER", nullable: true),
                     RespectMediaSkipChapters = table.Column<bool>(type: "INTEGER", nullable: false),
                     FillCommercialGapsWithFillers = table.Column<bool>(type: "INTEGER", nullable: false),
                     ScreenLayoutId = table.Column<int>(type: "INTEGER", nullable: true),
@@ -1207,7 +1166,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     MarathonGroupBy = table.Column<int>(type: "INTEGER", nullable: false),
                     MarathonShuffleGroups = table.Column<bool>(type: "INTEGER", nullable: false),
                     MarathonShuffleItems = table.Column<bool>(type: "INTEGER", nullable: false),
-                    MarathonBatchSize = table.Column<int>(type: "INTEGER", nullable: true),
                     PreferredAudioLanguageCode = table.Column<string>(type: "TEXT", nullable: true),
                     PreferredAudioTitle = table.Column<string>(type: "TEXT", nullable: true),
                     PreferredSubtitleLanguageCode = table.Column<string>(type: "TEXT", nullable: true),
@@ -1310,39 +1268,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         name: "FK_Song_MediaItem_Id",
                         column: x => x.Id,
                         principalTable: "MediaItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "TraktListItem",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    TraktListId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Kind = table.Column<int>(type: "INTEGER", nullable: false),
-                    TraktId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Rank = table.Column<int>(type: "INTEGER", nullable: false),
-                    Title = table.Column<string>(type: "TEXT", nullable: true),
-                    Year = table.Column<int>(type: "INTEGER", nullable: true),
-                    Season = table.Column<int>(type: "INTEGER", nullable: true),
-                    Episode = table.Column<int>(type: "INTEGER", nullable: true),
-                    MediaItemId = table.Column<int>(type: "INTEGER", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_TraktListItem", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_TraktListItem_MediaItem_MediaItemId",
-                        column: x => x.MediaItemId,
-                        principalTable: "MediaItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
-                        name: "FK_TraktListItem_TraktList_TraktListId",
-                        column: x => x.TraktListId,
-                        principalTable: "TraktList",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -1882,45 +1807,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProgramScheduleDurationItem",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    PlayoutDuration = table.Column<TimeSpan>(type: "TEXT", nullable: false),
-                    TailMode = table.Column<int>(type: "INTEGER", nullable: false),
-                    DiscardToFillAttempts = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProgramScheduleDurationItem", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleDurationItem_ProgramScheduleItem_Id",
-                        column: x => x.Id,
-                        principalTable: "ProgramScheduleItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProgramScheduleFloodItem",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProgramScheduleFloodItem", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleFloodItem_ProgramScheduleItem_Id",
-                        column: x => x.Id,
-                        principalTable: "ProgramScheduleItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ProgramScheduleItemCommercial",
                 columns: table => new
                 {
@@ -1942,67 +1828,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     table.ForeignKey(
                         name: "FK_ProgramScheduleItemCommercial_ProgramScheduleItem_ProgramScheduleItemId",
                         column: x => x.ProgramScheduleItemId,
-                        principalTable: "ProgramScheduleItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProgramScheduleItemGraphicsElement",
-                columns: table => new
-                {
-                    ProgramScheduleItemId = table.Column<int>(type: "INTEGER", nullable: false),
-                    GraphicsElementId = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProgramScheduleItemGraphicsElement", x => new { x.ProgramScheduleItemId, x.GraphicsElementId });
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleItemGraphicsElement_GraphicsElement_GraphicsElementId",
-                        column: x => x.GraphicsElementId,
-                        principalTable: "GraphicsElement",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleItemGraphicsElement_ProgramScheduleItem_ProgramScheduleItemId",
-                        column: x => x.ProgramScheduleItemId,
-                        principalTable: "ProgramScheduleItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProgramScheduleMultipleItem",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    MultipleMode = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProgramScheduleMultipleItem", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleMultipleItem_ProgramScheduleItem_Id",
-                        column: x => x.Id,
-                        principalTable: "ProgramScheduleItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProgramScheduleOneItem",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProgramScheduleOneItem", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProgramScheduleOneItem_ProgramScheduleItem_Id",
-                        column: x => x.Id,
                         principalTable: "ProgramScheduleItem",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -2187,26 +2012,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "TraktListItemGuid",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    Guid = table.Column<string>(type: "TEXT", nullable: true),
-                    TraktListItemId = table.Column<int>(type: "INTEGER", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_TraktListItemGuid", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_TraktListItemGuid_TraktListItem_TraktListItemId",
-                        column: x => x.TraktListItemId,
-                        principalTable: "TraktListItem",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ScheduleItemsEnumeratorState",
                 columns: table => new
                 {
@@ -2223,31 +2028,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         column: x => x.PlayoutAnchorPlayoutId,
                         principalTable: "PlayoutAnchor",
                         principalColumn: "PlayoutId",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PlayoutItemGraphicsElement",
-                columns: table => new
-                {
-                    PlayoutItemId = table.Column<int>(type: "INTEGER", nullable: false),
-                    GraphicsElementId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Variables = table.Column<string>(type: "TEXT", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PlayoutItemGraphicsElement", x => new { x.PlayoutItemId, x.GraphicsElementId });
-                    table.ForeignKey(
-                        name: "FK_PlayoutItemGraphicsElement_GraphicsElement_GraphicsElementId",
-                        column: x => x.GraphicsElementId,
-                        principalTable: "GraphicsElement",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_PlayoutItemGraphicsElement_PlayoutItem_PlayoutItemId",
-                        column: x => x.PlayoutItemId,
-                        principalTable: "PlayoutItem",
-                        principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
@@ -4085,11 +3865,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 columns: new[] { "Start", "Finish" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_PlayoutItemGraphicsElement_GraphicsElementId",
-                table: "PlayoutItemGraphicsElement",
-                column: "GraphicsElementId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_PlayoutProgramScheduleAnchor_CollectionId",
                 table: "PlayoutProgramScheduleAnchor",
                 column: "CollectionId");
@@ -4189,11 +3964,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "IX_ProgramScheduleItemCommercial_ProgramScheduleItemId",
                 table: "ProgramScheduleItemCommercial",
                 column: "ProgramScheduleItemId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ProgramScheduleItemGraphicsElement_GraphicsElementId",
-                table: "ProgramScheduleItemGraphicsElement",
-                column: "GraphicsElementId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RemoteStreamMetadata_RemoteStreamId",
@@ -4407,31 +4177,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 column: "SongMetadataId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_TraktList_Name",
-                table: "TraktList",
-                column: "Name");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TraktList_PlaylistId",
-                table: "TraktList",
-                column: "PlaylistId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TraktListItem_MediaItemId",
-                table: "TraktListItem",
-                column: "MediaItemId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TraktListItem_TraktListId",
-                table: "TraktListItem",
-                column: "TraktListId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_TraktListItemGuid_TraktListItemId",
-                table: "TraktListItemGuid",
-                column: "TraktListItemId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Writer_EpisodeMetadataId",
                 table: "Writer",
                 column: "EpisodeMetadataId");
@@ -4571,7 +4316,7 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "PlayoutHistory");
 
             migrationBuilder.DropTable(
-                name: "PlayoutItemGraphicsElement");
+                name: "PlayoutItem");
 
             migrationBuilder.DropTable(
                 name: "PlexCollection");
@@ -4607,22 +4352,7 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "ProgramScheduleAlternate");
 
             migrationBuilder.DropTable(
-                name: "ProgramScheduleDurationItem");
-
-            migrationBuilder.DropTable(
-                name: "ProgramScheduleFloodItem");
-
-            migrationBuilder.DropTable(
                 name: "ProgramScheduleItemCommercial");
-
-            migrationBuilder.DropTable(
-                name: "ProgramScheduleItemGraphicsElement");
-
-            migrationBuilder.DropTable(
-                name: "ProgramScheduleMultipleItem");
-
-            migrationBuilder.DropTable(
-                name: "ProgramScheduleOneItem");
 
             migrationBuilder.DropTable(
                 name: "ScheduleItemsEnumeratorState");
@@ -4641,9 +4371,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
 
             migrationBuilder.DropTable(
                 name: "Tag");
-
-            migrationBuilder.DropTable(
-                name: "TraktListItemGuid");
 
             migrationBuilder.DropTable(
                 name: "Writer");
@@ -4673,9 +4400,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "PlaylistItem");
 
             migrationBuilder.DropTable(
-                name: "PlayoutItem");
-
-            migrationBuilder.DropTable(
                 name: "MediaFile");
 
             migrationBuilder.DropTable(
@@ -4685,16 +4409,10 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "CommercialPreset");
 
             migrationBuilder.DropTable(
-                name: "GraphicsElement");
-
-            migrationBuilder.DropTable(
                 name: "PlayoutAnchor");
 
             migrationBuilder.DropTable(
                 name: "ScreenLayoutElement");
-
-            migrationBuilder.DropTable(
-                name: "TraktListItem");
 
             migrationBuilder.DropTable(
                 name: "ArtistMetadata");
@@ -4739,10 +4457,10 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                 name: "Playout");
 
             migrationBuilder.DropTable(
-                name: "TraktList");
+                name: "Collection");
 
             migrationBuilder.DropTable(
-                name: "Collection");
+                name: "Playlist");
 
             migrationBuilder.DropTable(
                 name: "SmartCollection");
@@ -4773,9 +4491,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
 
             migrationBuilder.DropTable(
                 name: "ProgramSchedule");
-
-            migrationBuilder.DropTable(
-                name: "Playlist");
 
             migrationBuilder.DropTable(
                 name: "Season");

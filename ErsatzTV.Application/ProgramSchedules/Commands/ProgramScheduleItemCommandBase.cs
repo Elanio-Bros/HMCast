@@ -20,51 +20,8 @@ public abstract class ProgramScheduleItemCommandBase
 
     protected static Validation<BaseError, ProgramSchedule> PlayoutModeMustBeValid(
         IProgramScheduleItemRequest item,
-        ProgramSchedule programSchedule)
-    {
-        switch (item.PlayoutMode)
-        {
-            case PlayoutMode.Flood:
-            case PlayoutMode.One:
-                break;
-            case PlayoutMode.Multiple:
-                if (item.MultipleMode is MultipleMode.PlaylistItemSize &&
-                    item.CollectionType is not CollectionType.Playlist)
-                {
-                    return BaseError.New(
-                        "[MultipleMode] cannot be [PlaylistItemSize] when collection is not a playlist");
-                }
-
-                if (item.MultipleMode is MultipleMode.Count && string.IsNullOrWhiteSpace(item.MultipleCount))
-                {
-                    return BaseError.New(
-                        "[MultipleCount] must be valid for playout mode 'multiple / count'");
-                }
-
-                break;
-            case PlayoutMode.Duration:
-                if (item.PlayoutDuration is null)
-                {
-                    return BaseError.New("[PlayoutDuration] is required for playout mode 'duration'");
-                }
-
-                if (item.PlayoutDuration <= TimeSpan.Zero || item.PlayoutDuration > TimeSpan.FromHours(24))
-                {
-                    return BaseError.New("[PlayoutDuration] must be between 1 minute and 24 hours");
-                }
-
-                if (item.DiscardToFillAttempts is null)
-                {
-                    return BaseError.New("[DiscardToFillAttempts] is required for playout mode 'duration'");
-                }
-
-                break;
-            default:
-                return BaseError.New("[PlayoutMode] is invalid");
-        }
-
-        return programSchedule;
-    }
+        ProgramSchedule programSchedule) =>
+        programSchedule;
 
     protected static Validation<BaseError, ProgramSchedule> CollectionTypeMustBeValid(
         IProgramScheduleItemRequest item,
@@ -133,138 +90,49 @@ public abstract class ProgramScheduleItemCommandBase
         int index,
         IProgramScheduleItemRequest item)
     {
-        ProgramScheduleItem result = item.PlayoutMode switch
+        int? count = item.Count;
+        if (!count.HasValue && int.TryParse(item.MultipleCount, out int parsedCount))
         {
-            PlayoutMode.Flood => new ProgramScheduleItemFlood
-            {
-                ProgramScheduleId = programSchedule.Id,
-                Index = index,
-                StartTime = FixStartTime(item.StartTime),
-                FixedStartTimeBehavior = item.FixedStartTimeBehavior,
-                CollectionType = item.CollectionType,
-                CollectionId = item.CollectionId,
-                SmartCollectionId = item.SmartCollectionId,
-                MediaItemId = item.MediaItemId,
-                PlaylistId = item.PlaylistId,
-                SearchTitle = item.SearchTitle,
-                SearchQuery = item.SearchQuery,
-                PlaybackOrder = item.PlaybackOrder,
-                MarathonGroupBy = item.MarathonGroupBy,
-                MarathonShuffleGroups = item.MarathonShuffleGroups,
-                MarathonShuffleItems = item.MarathonShuffleItems,
-                MarathonBatchSize = item.MarathonBatchSize,
-                FillWithGroupMode = FillWithGroupMode.None,
-                CustomTitle = item.CustomTitle,
-                GuideMode = item.GuideMode,
-                PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
-                PreferredAudioTitle = item.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
-                SubtitleMode = item.SubtitleMode
-            },
-            PlayoutMode.One => new ProgramScheduleItemOne
-            {
-                ProgramScheduleId = programSchedule.Id,
-                Index = index,
-                StartTime = FixStartTime(item.StartTime),
-                FixedStartTimeBehavior = item.FixedStartTimeBehavior,
-                CollectionType = item.CollectionType,
-                CollectionId = item.CollectionId,
-                SmartCollectionId = item.SmartCollectionId,
-                MediaItemId = item.MediaItemId,
-                PlaylistId = item.PlaylistId,
-                SearchTitle = item.SearchTitle,
-                SearchQuery = item.SearchQuery,
-                PlaybackOrder = item.PlaybackOrder,
-                MarathonGroupBy = item.MarathonGroupBy,
-                MarathonShuffleGroups = item.MarathonShuffleGroups,
-                MarathonShuffleItems = item.MarathonShuffleItems,
-                MarathonBatchSize = item.MarathonBatchSize,
-                FillWithGroupMode = FillWithGroupMode.None,
-                CustomTitle = item.CustomTitle,
-                GuideMode = item.GuideMode,
-                PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
-                PreferredAudioTitle = item.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
-                SubtitleMode = item.SubtitleMode
-            },
-            PlayoutMode.Multiple => new ProgramScheduleItemMultiple
-            {
-                ProgramScheduleId = programSchedule.Id,
-                Index = index,
-                StartTime = FixStartTime(item.StartTime),
-                FixedStartTimeBehavior = item.FixedStartTimeBehavior,
-                CollectionType = item.CollectionType,
-                CollectionId = item.CollectionId,
-                SmartCollectionId = item.SmartCollectionId,
-                MediaItemId = item.MediaItemId,
-                PlaylistId = item.PlaylistId,
-                SearchTitle = item.SearchTitle,
-                SearchQuery = item.SearchQuery,
-                PlaybackOrder = item.PlaybackOrder,
-                MarathonGroupBy = item.MarathonGroupBy,
-                MarathonShuffleGroups = item.MarathonShuffleGroups,
-                MarathonShuffleItems = item.MarathonShuffleItems,
-                MarathonBatchSize = item.MarathonBatchSize,
-                FillWithGroupMode = item.FillWithGroupMode,
-                MultipleMode = item.MultipleMode,
-                Count = item.MultipleMode is MultipleMode.Count ? item.MultipleCount ?? "0" : "0",
-                CustomTitle = item.CustomTitle,
-                GuideMode = item.GuideMode,
-                PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
-                PreferredAudioTitle = item.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
-                SubtitleMode = item.SubtitleMode
-            },
-            PlayoutMode.Duration => new ProgramScheduleItemDuration
-            {
-                ProgramScheduleId = programSchedule.Id,
-                Index = index,
-                StartTime = FixStartTime(item.StartTime),
-                FixedStartTimeBehavior = item.FixedStartTimeBehavior,
-                CollectionType = item.CollectionType,
-                CollectionId = item.CollectionId,
-                SmartCollectionId = item.SmartCollectionId,
-                MediaItemId = item.MediaItemId,
-                PlaylistId = item.PlaylistId,
-                SearchTitle = item.SearchTitle,
-                SearchQuery = item.SearchQuery,
-                PlaybackOrder = item.PlaybackOrder,
-                MarathonGroupBy = item.MarathonGroupBy,
-                MarathonShuffleGroups = item.MarathonShuffleGroups,
-                MarathonShuffleItems = item.MarathonShuffleItems,
-                MarathonBatchSize = item.MarathonBatchSize,
-                FillWithGroupMode = item.FillWithGroupMode,
-                PlayoutDuration = item.PlayoutDuration.GetValueOrDefault(),
-                TailMode = item.TailMode,
-                DiscardToFillAttempts = FixDiscardToFillAttempts(
-                    item.PlaybackOrder,
-                    item.DiscardToFillAttempts.GetValueOrDefault()),
-                CustomTitle = item.CustomTitle,
-                GuideMode = item.GuideMode,
-                PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
-                PreferredAudioTitle = item.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
-                SubtitleMode = item.SubtitleMode
-            },
-            _ => throw new NotSupportedException($"Unsupported playout mode {item.PlayoutMode}")
+            count = parsedCount;
+        }
+
+        return new ProgramScheduleItem
+        {
+            ProgramScheduleId = programSchedule.Id,
+            Index = index,
+            StartType = item.StartType,
+            StartTime = FixStartTime(item.StartTime),
+            FixedStartTimeBehavior = item.FixedStartTimeBehavior,
+            Count = count,
+            DurationMode = item.DurationMode,
+            TargetDuration = item.TargetDuration,
+            IsRerun = item.IsRerun,
+            RerunWindowDays = item.RerunWindowDays,
+            CollectionType = item.CollectionType,
+            CollectionId = item.CollectionId,
+            SmartCollectionId = item.SmartCollectionId,
+            MediaItemId = item.MediaItemId,
+            PlaylistId = item.PlaylistId,
+            SearchTitle = item.SearchTitle,
+            SearchQuery = item.SearchQuery,
+            PlaybackOrder = item.PlaybackOrder,
+            MarathonGroupBy = item.MarathonGroupBy,
+            MarathonShuffleGroups = item.MarathonShuffleGroups,
+            MarathonShuffleItems = item.MarathonShuffleItems,
+            FillWithGroupMode = item.FillWithGroupMode,
+            CustomTitle = item.CustomTitle,
+            GuideMode = item.GuideMode,
+            PreferredAudioLanguageCode = item.PreferredAudioLanguageCode,
+            PreferredAudioTitle = item.PreferredAudioTitle,
+            PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
+            SubtitleMode = item.SubtitleMode,
+            RespectMediaSkipChapters = item.RespectMediaSkipChapters,
+            FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers
         };
-
-        result.DurationMode = item.DurationMode;
-        result.TargetDuration = item.TargetDuration;
-        result.RespectMediaSkipChapters = item.RespectMediaSkipChapters;
-        result.FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers;
-
-        return result;
     }
 
     private static TimeSpan? FixStartTime(TimeSpan? startTime) =>
         startTime.HasValue && startTime.Value >= TimeSpan.FromDays(1)
             ? startTime.Value.Subtract(TimeSpan.FromDays(1))
             : startTime;
-
-    private static int FixDiscardToFillAttempts(PlaybackOrder playbackOrder, int value) => playbackOrder switch
-    {
-        PlaybackOrder.Random or PlaybackOrder.Shuffle => value,
-        _ => 0
-    };
 }

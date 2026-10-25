@@ -29,7 +29,7 @@ public class MultiDayBuildTests : PlayoutBuilderTestBase
         // 6 hour movies 3 at a time, so an 18 hour block regularly crosses midnight
         (PlayoutBuilder builder, Playout playout, PlayoutReferenceData referenceData) = MultipleTestData(
             TimeSpan.FromHours(6),
-            multipleCount: "3");
+            multipleCount: 3);
 
         DateTimeOffset start = LocalTime(20);
         var missing = new List<string>();
@@ -74,7 +74,7 @@ public class MultiDayBuildTests : PlayoutBuilderTestBase
         // large enough that the index can't wrap, so it measures progress directly
         (PlayoutBuilder builder, Playout playout, PlayoutReferenceData referenceData) = MultipleTestData(
             TimeSpan.FromHours(6),
-            multipleCount: "3",
+            multipleCount: 3,
             itemCount: 300);
 
         DateTimeOffset start = LocalTime(20);
@@ -116,7 +116,7 @@ public class MultiDayBuildTests : PlayoutBuilderTestBase
         // shaped like the playouts that were missing checkpoints in a real user database
         (PlayoutBuilder builder, Playout playout, PlayoutReferenceData referenceData) = MultipleTestData(
             TimeSpan.FromMinutes(100),
-            multipleCount: "5",
+            multipleCount: 5,
             itemCount: 300,
             daysToBuild: WeekOfDaysToBuild,
             shuffleScheduleItems: true,
@@ -168,7 +168,7 @@ public class MultiDayBuildTests : PlayoutBuilderTestBase
 
     private (PlayoutBuilder, Playout, PlayoutReferenceData) MultipleTestData(
         TimeSpan itemDuration,
-        string multipleCount,
+        int multipleCount,
         int itemCount = 5,
         int daysToBuild = DaysToBuild,
         bool shuffleScheduleItems = false,
@@ -210,7 +210,7 @@ public class MultiDayBuildTests : PlayoutBuilderTestBase
             Logger);
 
         var items = Enumerable.Range(1, scheduleItemCount)
-            .Map(i => (ProgramScheduleItem)new ProgramScheduleItemMultiple
+            .Map(i => new ProgramScheduleItem
             {
                 Id = i,
                 Index = i,

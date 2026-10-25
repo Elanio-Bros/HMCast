@@ -42,10 +42,10 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
         DateTimeOffset startTime = state.CurrentTime.ToLocalTime();
 
         bool isIncomplete = !isPeek &&
-                            (scheduleItem is ProgramScheduleItemMultiple && state.MultipleRemaining.IsSome ||
-                             scheduleItem is ProgramScheduleItemDuration && state.DurationFinish.IsSome ||
-                             scheduleItem is ProgramScheduleItemFlood && state.InFlood ||
-                             scheduleItem is ProgramScheduleItemDuration && state.InDurationFiller);
+                            (state.MultipleRemaining.IsSome ||
+                             state.DurationFinish.IsSome ||
+                             state.InFlood ||
+                             state.InDurationFiller);
 
         if (scheduleItem.StartType == StartType.Fixed && !isIncomplete)
         {

@@ -6,8 +6,9 @@ namespace ErsatzTV.Core.Tests.Scheduling;
 
 public abstract class SchedulerTestBase
 {
-    protected virtual ProgramScheduleItem NextScheduleItem => new ProgramScheduleItemOne
+    protected virtual ProgramScheduleItem NextScheduleItem => new ProgramScheduleItem
     {
+        Count = 1,
         StartTime = null
     };
 

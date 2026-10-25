@@ -113,7 +113,7 @@ public abstract class PlayoutBuilderTestBase
         };
 
     private static ProgramScheduleItem Flood(Collection mediaCollection, PlaybackOrder playbackOrder) =>
-        new ProgramScheduleItemFlood
+        new ProgramScheduleItem
         {
             Id = 1,
             Index = 1,
@@ -127,7 +127,7 @@ public abstract class PlayoutBuilderTestBase
     private static ProgramScheduleItem Flood(
         SmartCollection smartCollection,
         PlaybackOrder playbackOrder) =>
-        new ProgramScheduleItemFlood
+        new ProgramScheduleItem
         {
             Id = 1,
             Index = 1,

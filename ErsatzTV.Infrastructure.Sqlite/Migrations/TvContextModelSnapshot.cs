@@ -680,8 +680,12 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<DateTimeOffset?>("LastSync")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
+                    b.Property<string>("LastSyncResult")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<int>("Provider")
                         .HasColumnType("INTEGER");
@@ -880,26 +884,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.HasIndex("SongMetadataId");
 
                     b.ToTable("Genre");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.GraphicsElement", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Path")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("GraphicsElement", (string)null);
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.ImageFolderDuration", b =>
@@ -2016,24 +2000,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.ToTable("PlayoutItem", (string)null);
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.PlayoutItemGraphicsElement", b =>
-                {
-                    b.Property<int>("PlayoutItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("GraphicsElementId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Variables")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("PlayoutItemId", "GraphicsElementId");
-
-                    b.HasIndex("GraphicsElementId");
-
-                    b.ToTable("PlayoutItemGraphicsElement");
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.PlayoutProgramScheduleAnchor", b =>
                 {
                     b.Property<int>("Id")
@@ -2270,6 +2236,9 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<int>("CollectionType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Count")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CustomTitle")
                         .HasColumnType("TEXT");
 
@@ -2294,10 +2263,7 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<int>("Index")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("ItemCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("MarathonBatchSize")
+                    b.Property<bool>("IsRerun")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("MarathonGroupBy")
@@ -2328,6 +2294,9 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ProgramScheduleId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("RerunWindowDays")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("RespectMediaSkipChapters")
@@ -2372,8 +2341,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.HasIndex("SmartCollectionId");
 
                     b.ToTable("ProgramScheduleItem", (string)null);
-
-                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemCommercial", b =>
@@ -2398,21 +2365,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.HasIndex("ProgramScheduleItemId");
 
                     b.ToTable("ProgramScheduleItemCommercial", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemGraphicsElement", b =>
-                {
-                    b.Property<int>("ProgramScheduleItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("GraphicsElementId")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("ProgramScheduleItemId", "GraphicsElementId");
-
-                    b.HasIndex("GraphicsElementId");
-
-                    b.ToTable("ProgramScheduleItemGraphicsElement");
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.RemoteStreamMetadata", b =>
@@ -3082,116 +3034,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.ToTable("Tag");
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktList", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("AutoRefresh")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("GeneratePlaylist")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("ItemCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime?>("LastMatch")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("LastUpdate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("List")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("TEXT")
-                        .UseCollation("NOCASE");
-
-                    b.Property<int?>("PlaylistId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("TraktId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("User")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name");
-
-                    b.HasIndex("PlaylistId");
-
-                    b.ToTable("TraktList", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktListItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("Episode")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("MediaItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Rank")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("Season")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Title")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("TraktId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("TraktListId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("Year")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MediaItemId");
-
-                    b.HasIndex("TraktListId");
-
-                    b.ToTable("TraktListItem", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktListItemGuid", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Guid")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("TraktListItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TraktListItemId");
-
-                    b.ToTable("TraktListItemGuid", (string)null);
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.Writer", b =>
                 {
                     b.Property<int>("Id")
@@ -3499,46 +3341,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.ToTable("PlexMediaSource", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemDuration", b =>
-                {
-                    b.HasBaseType("ErsatzTV.Core.Domain.ProgramScheduleItem");
-
-                    b.Property<int>("DiscardToFillAttempts")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<TimeSpan>("PlayoutDuration")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("TailMode")
-                        .HasColumnType("INTEGER");
-
-                    b.ToTable("ProgramScheduleDurationItem", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemFlood", b =>
-                {
-                    b.HasBaseType("ErsatzTV.Core.Domain.ProgramScheduleItem");
-
-                    b.ToTable("ProgramScheduleFloodItem", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemMultiple", b =>
-                {
-                    b.HasBaseType("ErsatzTV.Core.Domain.ProgramScheduleItem");
-
-                    b.Property<int>("MultipleMode")
-                        .HasColumnType("INTEGER");
-
-                    b.ToTable("ProgramScheduleMultipleItem", (string)null);
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemOne", b =>
-                {
-                    b.HasBaseType("ErsatzTV.Core.Domain.ProgramScheduleItem");
-
-                    b.ToTable("ProgramScheduleOneItem", (string)null);
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.EmbyEpisode", b =>
@@ -4562,25 +4364,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Navigation("Playout");
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.PlayoutItemGraphicsElement", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.GraphicsElement", "GraphicsElement")
-                        .WithMany("PlayoutItemGraphicsElements")
-                        .HasForeignKey("GraphicsElementId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("ErsatzTV.Core.Domain.PlayoutItem", "PlayoutItem")
-                        .WithMany("PlayoutItemGraphicsElements")
-                        .HasForeignKey("PlayoutItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("GraphicsElement");
-
-                    b.Navigation("PlayoutItem");
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.PlayoutProgramScheduleAnchor", b =>
                 {
                     b.HasOne("ErsatzTV.Core.Domain.Collection", "Collection")
@@ -4788,25 +4571,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .IsRequired();
 
                     b.Navigation("CommercialPreset");
-
-                    b.Navigation("ProgramScheduleItem");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemGraphicsElement", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.GraphicsElement", "GraphicsElement")
-                        .WithMany("ProgramScheduleItemGraphicsElements")
-                        .HasForeignKey("GraphicsElementId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("ErsatzTV.Core.Domain.ProgramScheduleItem", "ProgramScheduleItem")
-                        .WithMany("ProgramScheduleItemGraphicsElements")
-                        .HasForeignKey("ProgramScheduleItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("GraphicsElement");
 
                     b.Navigation("ProgramScheduleItem");
                 });
@@ -5070,45 +4834,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktList", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.Playlist", "Playlist")
-                        .WithMany()
-                        .HasForeignKey("PlaylistId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Playlist");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktListItem", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.MediaItem", "MediaItem")
-                        .WithMany("TraktListItems")
-                        .HasForeignKey("MediaItemId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("ErsatzTV.Core.Domain.TraktList", "TraktList")
-                        .WithMany("Items")
-                        .HasForeignKey("TraktListId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("MediaItem");
-
-                    b.Navigation("TraktList");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktListItemGuid", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.TraktListItem", "TraktListItem")
-                        .WithMany("Guids")
-                        .HasForeignKey("TraktListItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("TraktListItem");
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.Writer", b =>
                 {
                     b.HasOne("ErsatzTV.Core.Domain.EpisodeMetadata", null)
@@ -5338,42 +5063,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemDuration", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.ProgramScheduleItem", null)
-                        .WithOne()
-                        .HasForeignKey("ErsatzTV.Core.Domain.ProgramScheduleItemDuration", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemFlood", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.ProgramScheduleItem", null)
-                        .WithOne()
-                        .HasForeignKey("ErsatzTV.Core.Domain.ProgramScheduleItemFlood", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemMultiple", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.ProgramScheduleItem", null)
-                        .WithOne()
-                        .HasForeignKey("ErsatzTV.Core.Domain.ProgramScheduleItemMultiple", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItemOne", b =>
-                {
-                    b.HasOne("ErsatzTV.Core.Domain.ProgramScheduleItem", null)
-                        .WithOne()
-                        .HasForeignKey("ErsatzTV.Core.Domain.ProgramScheduleItemOne", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.EmbyEpisode", b =>
                 {
                     b.HasOne("ErsatzTV.Core.Domain.Episode", null)
@@ -5547,13 +5236,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Navigation("Writers");
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.GraphicsElement", b =>
-                {
-                    b.Navigation("PlayoutItemGraphicsElements");
-
-                    b.Navigation("ProgramScheduleItemGraphicsElements");
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.ImageMetadata", b =>
                 {
                     b.Navigation("Actors");
@@ -5597,8 +5279,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Navigation("CollectionItems");
 
                     b.Navigation("MediaSkips");
-
-                    b.Navigation("TraktListItems");
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.MediaSource", b =>
@@ -5707,11 +5387,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Navigation("ProgramScheduleAnchors");
                 });
 
-            modelBuilder.Entity("ErsatzTV.Core.Domain.PlayoutItem", b =>
-                {
-                    b.Navigation("PlayoutItemGraphicsElements");
-                });
-
             modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramSchedule", b =>
                 {
                     b.Navigation("Items");
@@ -5724,8 +5399,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
             modelBuilder.Entity("ErsatzTV.Core.Domain.ProgramScheduleItem", b =>
                 {
                     b.Navigation("Commercials");
-
-                    b.Navigation("ProgramScheduleItemGraphicsElements");
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.RemoteStreamMetadata", b =>
@@ -5806,16 +5479,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Navigation("Subtitles");
 
                     b.Navigation("Tags");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktList", b =>
-                {
-                    b.Navigation("Items");
-                });
-
-            modelBuilder.Entity("ErsatzTV.Core.Domain.TraktListItem", b =>
-                {
-                    b.Navigation("Guids");
                 });
 
             modelBuilder.Entity("ErsatzTV.Core.Domain.EmbyLibrary", b =>

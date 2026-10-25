@@ -544,7 +544,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                         scheduleItem.MarathonGroupBy,
                         scheduleItem.MarathonShuffleGroups,
                         scheduleItem.MarathonShuffleItems,
-                        scheduleItem.MarathonBatchSize,
                         activeSchedule.RandomStartPoint,
                         random,
                         cancellationToken);
@@ -565,7 +564,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                         MarathonGroupBy.None,
                         marathonShuffleGroups: false,
                         marathonShuffleItems: false,
-                        marathonBatchSize: null,
                         activeSchedule.RandomStartPoint,
                         random,
                         cancellationToken);
@@ -643,7 +641,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                     scheduleItem.MarathonGroupBy,
                     scheduleItem.MarathonShuffleGroups,
                     scheduleItem.MarathonShuffleItems,
-                    scheduleItem.MarathonBatchSize,
                     activeSchedule.RandomStartPoint,
                     random,
                     cancellationToken);
@@ -726,10 +723,7 @@ public class PlayoutBuilder : IPlayoutBuilder
             startAnchor.NextGuideGroup,
             currentTime);
 
-        var schedulerOne = new PlayoutModeSchedulerOne(_logger);
-        var schedulerMultiple = new PlayoutModeSchedulerMultiple(collectionItemCount.ToMap(), _logger);
-        var schedulerDuration = new PlayoutModeSchedulerDuration(_logger);
-        var schedulerFlood = new PlayoutModeSchedulerFlood(_logger);
+        var scheduler = new ProgramScheduleItemScheduler(_logger);
 
         var timeCount = new Dictionary<DateTimeOffset, int>();
 
@@ -767,42 +761,14 @@ public class PlayoutBuilder : IPlayoutBuilder
 
             ProgramScheduleItem nextScheduleItem = playoutBuilderState.ScheduleItemsEnumerator.Peek(1);
 
-            PlayoutSchedulerResult schedulerResult = scheduleItem switch
-            {
-                ProgramScheduleItemMultiple multiple => schedulerMultiple.Schedule(
-                    playoutBuilderState,
-                    collectionEnumerators,
-                    multiple,
-                    nextScheduleItem,
-                    playoutFinish,
-                    random,
-                    cancellationToken),
-                ProgramScheduleItemDuration duration => schedulerDuration.Schedule(
-                    playoutBuilderState,
-                    collectionEnumerators,
-                    duration,
-                    nextScheduleItem,
-                    playoutFinish,
-                    random,
-                    cancellationToken),
-                ProgramScheduleItemFlood flood => schedulerFlood.Schedule(
-                    playoutBuilderState,
-                    collectionEnumerators,
-                    flood,
-                    nextScheduleItem,
-                    playoutFinish,
-                    random,
-                    cancellationToken),
-                ProgramScheduleItemOne one => schedulerOne.Schedule(
-                    playoutBuilderState,
-                    collectionEnumerators,
-                    one,
-                    nextScheduleItem,
-                    playoutFinish,
-                    random,
-                    cancellationToken),
-                _ => throw new NotSupportedException(nameof(scheduleItem))
-            };
+            PlayoutSchedulerResult schedulerResult = scheduler.Schedule(
+                playoutBuilderState,
+                collectionEnumerators,
+                scheduleItem,
+                nextScheduleItem,
+                playoutFinish,
+                random,
+                cancellationToken);
 
             (PlayoutBuilderState nextState, List<PlayoutItem> playoutItems, PlayoutBuildWarnings warnings) =
                 schedulerResult;
@@ -1215,7 +1181,6 @@ public class PlayoutBuilder : IPlayoutBuilder
         MarathonGroupBy marathonGroupBy,
         bool marathonShuffleGroups,
         bool marathonShuffleItems,
-        int? marathonBatchSize,
         bool randomStartPoint,
         Random random,
         CancellationToken cancellationToken)
@@ -1390,7 +1355,6 @@ public class PlayoutBuilder : IPlayoutBuilder
                     marathonGroupBy,
                     marathonShuffleGroups,
                     marathonShuffleItems,
-                    marathonBatchSize is > 0 ? marathonBatchSize.Value : Option<int>.None,
                     state,
                     cancellationToken);
 

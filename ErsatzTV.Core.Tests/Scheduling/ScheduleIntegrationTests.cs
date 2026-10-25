@@ -297,12 +297,12 @@ public class ScheduleIntegrationTests
 
         var scheduleItems = new List<ProgramScheduleItem>
         {
-            new ProgramScheduleItemDuration
+            new ProgramScheduleItem
             {
                 Collection = collection,
                 CollectionId = collection.Id,
-                PlayoutDuration = TimeSpan.FromHours(1),
-                TailMode = TailMode.None, // immediately continue
+                DurationMode = ScheduleItemDurationMode.FixedTimeBlock,
+                TargetDuration = TimeSpan.FromHours(1),
                 PlaybackOrder = PlaybackOrder.Shuffle
             }
         };

@@ -14,7 +14,6 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
         MarathonGroupBy marathonGroupBy,
         bool marathonShuffleGroups,
         bool marathonShuffleItems,
-        Option<int> marathonBatchSize,
         CollectionEnumeratorState state,
         CancellationToken cancellationToken)
     {
@@ -56,7 +55,7 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
             IGrouping<GroupKey, MediaItem> group = groups[index];
             PlaylistItem playlistItem = GroupToPlaylistItem(
                 index,
-                marathonBatchSize.IsNone,
+                playAllItems: true,
                 itemPlaybackOrder,
                 group);
             itemMap.Add(playlistItem, group.ToList());
@@ -67,7 +66,7 @@ public class MarathonHelper(IMediaCollectionRepository mediaCollectionRepository
             itemMap,
             state,
             marathonShuffleGroups,
-            marathonBatchSize,
+            Option<int>.None,
             randomStartPoint: false,
             cancellationToken);
     }

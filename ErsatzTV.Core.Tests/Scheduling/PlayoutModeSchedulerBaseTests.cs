@@ -41,8 +41,9 @@ public class PlayoutModeSchedulerBaseTests : SchedulerTestBase
                 0,
                 DateTime.Today.AddHours(6).ToUniversalTime());
 
-            var scheduleItem = new ProgramScheduleItemOne
+            var scheduleItem = new ProgramScheduleItem
             {
+                Count = 1,
                 StartTime = TimeSpan.FromHours(6)
             };
 

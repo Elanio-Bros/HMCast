@@ -121,7 +121,7 @@ public class PreviewPlaylistPlayoutHandler(
             error => error);
     }
 
-    private static ProgramScheduleItemFlood MapToScheduleItem(PreviewPlaylistPlayout request) =>
+    private static ProgramScheduleItem MapToScheduleItem(PreviewPlaylistPlayout request) =>
         new()
         {
             CollectionType = CollectionType.Playlist,

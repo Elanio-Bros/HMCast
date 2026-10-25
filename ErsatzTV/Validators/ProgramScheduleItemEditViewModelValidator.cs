@@ -1,4 +1,5 @@
-﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Scheduling;
 using ErsatzTV.ViewModels;
 using FluentValidation;
 
@@ -11,20 +12,9 @@ public class ProgramScheduleItemEditViewModelValidator : AbstractValidator<Progr
         When(
             i => i.StartType == StartType.Fixed,
             () => RuleFor(i => i.StartTime).NotNull());
+
         When(
-            i => i.PlayoutMode == PlayoutMode.Multiple,
-            () =>
-            {
-                When(
-                    i => i.MultipleMode is MultipleMode.Count,
-                    () => RuleFor(i => i.MultipleCount).NotEmpty());
-            });
-        When(
-            i => i.PlayoutMode == PlayoutMode.Duration,
-            () =>
-            {
-                RuleFor(i => i.PlayoutDuration).NotNull();
-                RuleFor(i => i.DiscardToFillAttempts).NotNull().GreaterThanOrEqualTo(0);
-            });
+            i => i.DurationMode == ScheduleItemDurationMode.FixedTimeBlock,
+            () => RuleFor(i => i.TargetDuration).NotNull());
     }
 }

@@ -5,6 +5,7 @@ namespace ErsatzTV.Application.ProgramSchedules;
 
 public interface IProgramScheduleItemRequest
 {
+    StartType StartType { get; }
     TimeSpan? StartTime { get; }
     FixedStartTimeBehavior? FixedStartTimeBehavior { get; }
     CollectionType CollectionType { get; }
@@ -19,13 +20,11 @@ public interface IProgramScheduleItemRequest
     MarathonGroupBy MarathonGroupBy { get; }
     bool MarathonShuffleGroups { get; }
     bool MarathonShuffleItems { get; }
-    int? MarathonBatchSize { get; }
     FillWithGroupMode FillWithGroupMode { get; }
-    MultipleMode MultipleMode { get; }
     string MultipleCount { get; }
-    TimeSpan? PlayoutDuration { get; }
-    TailMode TailMode { get; }
-    int? DiscardToFillAttempts { get; }
+    int? Count { get; }
+    bool IsRerun { get; }
+    int? RerunWindowDays { get; }
     string CustomTitle { get; }
     GuideMode GuideMode { get; }
     string PreferredAudioLanguageCode { get; }

@@ -21,15 +21,12 @@ public class ProgramScheduleItem
     public ScheduleItemDurationMode DurationMode { get; set; }
     public TimeSpan? TargetDuration { get; set; }
 
-    // Quantidade de Itens (Unificado: substitui a divisão One vs Multiple)
-    public int? ItemCount { get; set; }
+    // Quantidade de Itens (Unificado: substitui a divisão One vs Multiple; vazio = toda a fonte)
+    public int? Count { get; set; }
 
-    [NotMapped]
-    public int? Count
-    {
-        get => ItemCount;
-        set => ItemCount = value;
-    }
+    // Reprise Nativa
+    public bool IsRerun { get; set; }
+    public int? RerunWindowDays { get; set; }
 
     // Integração Nativa de Cutouts (MediaSkip)
     public bool RespectMediaSkipChapters { get; set; } = true;
@@ -65,7 +62,6 @@ public class ProgramScheduleItem
     public MarathonGroupBy MarathonGroupBy { get; set; }
     public bool MarathonShuffleGroups { get; set; }
     public bool MarathonShuffleItems { get; set; }
-    public int? MarathonBatchSize { get; set; }
     public string PreferredAudioLanguageCode { get; set; }
     public string PreferredAudioTitle { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }

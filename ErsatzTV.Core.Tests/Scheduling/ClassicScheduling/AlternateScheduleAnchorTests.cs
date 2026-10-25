@@ -138,7 +138,7 @@ public class AlternateScheduleAnchorTests : PlayoutBuilderTestBase
             KeepMultiPartEpisodesTogether = true,
             Items =
             [
-                new ProgramScheduleItemFlood
+                new ProgramScheduleItem
                 {
                     Id = 1,
                     Index = 1,
@@ -157,7 +157,7 @@ public class AlternateScheduleAnchorTests : PlayoutBuilderTestBase
             KeepMultiPartEpisodesTogether = true,
             Items =
             [
-                new ProgramScheduleItemFlood
+                new ProgramScheduleItem
                 {
                     Id = 2,
                     Index = 1,

@@ -112,7 +112,7 @@ public class PlaylistAnchorRefreshTests : PlayoutBuilderTestBase
             Id = 1,
             Items =
             [
-                new ProgramScheduleItemFlood
+                new ProgramScheduleItem
                 {
                     Id = 1,
                     Index = 1,

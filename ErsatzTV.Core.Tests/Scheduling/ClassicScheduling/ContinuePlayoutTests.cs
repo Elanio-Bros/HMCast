@@ -535,7 +535,7 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
 
         var items = new List<ProgramScheduleItem>
         {
-            new ProgramScheduleItemFlood
+            new ProgramScheduleItem
             {
                 Id = 1,
                 Index = 1,
@@ -544,10 +544,11 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
                 StartTime = TimeSpan.FromHours(7),
                 PlaybackOrder = PlaybackOrder.Chronological
             },
-            new ProgramScheduleItemOne
+            new ProgramScheduleItem
             {
                 Id = 2,
                 Index = 2,
+                Count = 1,
                 Collection = fixedCollection,
                 CollectionId = fixedCollection.Id,
                 StartTime = TimeSpan.FromHours(12),
@@ -661,24 +662,24 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
 
         var items = new List<ProgramScheduleItem>
         {
-            new ProgramScheduleItemMultiple
+            new ProgramScheduleItem
             {
                 Id = 1,
                 Index = 1,
                 Collection = collectionOne,
                 CollectionId = collectionOne.Id,
                 StartTime = null,
-                Count = "3",
+                Count = 3,
                 PlaybackOrder = PlaybackOrder.Chronological
             },
-            new ProgramScheduleItemMultiple
+            new ProgramScheduleItem
             {
                 Id = 2,
                 Index = 2,
                 Collection = collectionTwo,
                 CollectionId = collectionTwo.Id,
                 StartTime = null,
-                Count = "3",
+                Count = 3,
                 PlaybackOrder = PlaybackOrder.Chronological
             }
         };
@@ -781,26 +782,26 @@ public class ContinuePlayoutTests : PlayoutBuilderTestBase
 
         var items = new List<ProgramScheduleItem>
         {
-            new ProgramScheduleItemDuration
+            new ProgramScheduleItem
             {
                 Id = 1,
                 Index = 1,
                 Collection = collectionOne,
                 CollectionId = collectionOne.Id,
                 StartTime = null,
-                PlayoutDuration = TimeSpan.FromHours(3),
-                TailMode = TailMode.None,
+                DurationMode = ScheduleItemDurationMode.FixedTimeBlock,
+                TargetDuration = TimeSpan.FromHours(3),
                 PlaybackOrder = PlaybackOrder.Chronological
             },
-            new ProgramScheduleItemDuration
+            new ProgramScheduleItem
             {
                 Id = 2,
                 Index = 2,
                 Collection = collectionTwo,
                 CollectionId = collectionTwo.Id,
                 StartTime = null,
-                PlayoutDuration = TimeSpan.FromHours(3),
-                TailMode = TailMode.None,
+                DurationMode = ScheduleItemDurationMode.FixedTimeBlock,
+                TargetDuration = TimeSpan.FromHours(3),
                 PlaybackOrder = PlaybackOrder.Chronological
             }
         };

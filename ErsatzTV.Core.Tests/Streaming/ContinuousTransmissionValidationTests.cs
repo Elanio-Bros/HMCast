@@ -61,8 +61,9 @@ public class ContinuousTransmissionValidationTests
     public void MediaSkip_Chapters_Should_Be_Preserved_In_Schedule_Configuration()
     {
         // Garante a blindagem dos Cutouts no modelo unificado de transmissão
-        var item = new ProgramScheduleItemOne
+        var item = new ProgramScheduleItem
         {
+            Count = 1,
             RespectMediaSkipChapters = true,
             FillCommercialGapsWithFillers = true,
             FixedStartTimeBehavior = FixedStartTimeBehavior.WaitUntilNext

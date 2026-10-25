@@ -129,7 +129,6 @@ public class MarathonEnumeratorTests
             MarathonGroupBy.Show,
             marathonShuffleGroups: false,
             marathonShuffleItems: false,
-            marathonBatchSize: Option<int>.None,
             state ?? new CollectionEnumeratorState { Seed = Seed, Index = 0 },
             _cancellationToken);
 

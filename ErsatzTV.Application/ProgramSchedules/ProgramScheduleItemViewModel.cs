@@ -5,7 +5,7 @@ using ErsatzTV.Core.Scheduling;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public abstract record ProgramScheduleItemViewModel(
+public record ProgramScheduleItemViewModel(
     int Id,
     int Index,
     StartType StartType,
@@ -23,19 +23,22 @@ public abstract record ProgramScheduleItemViewModel(
     MarathonGroupBy MarathonGroupBy,
     bool MarathonShuffleGroups,
     bool MarathonShuffleItems,
-    int? MarathonBatchSize,
     FillWithGroupMode FillWithGroupMode,
     string CustomTitle,
     GuideMode GuideMode,
     string PreferredAudioLanguageCode,
     string PreferredAudioTitle,
     string PreferredSubtitleLanguageCode,
-    ChannelSubtitleMode? SubtitleMode)
+    ChannelSubtitleMode? SubtitleMode,
+    int? Count = null,
+    bool IsRerun = false,
+    int? RerunWindowDays = null)
 {
     public ScheduleItemDurationMode DurationMode { get; init; } = ScheduleItemDurationMode.ContentDriven;
     public TimeSpan? TargetDuration { get; init; }
     public bool RespectMediaSkipChapters { get; init; } = true;
     public bool FillCommercialGapsWithFillers { get; init; } = true;
+    public int? ScreenLayoutId { get; init; }
 
     public string Name => CollectionType switch
     {
