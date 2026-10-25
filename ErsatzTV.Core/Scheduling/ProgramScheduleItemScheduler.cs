@@ -58,6 +58,16 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             cancellationToken);
     }
 
+    private static TimeSpan GetItemDuration(ProgramScheduleItem scheduleItem, MediaItem mediaItem)
+    {
+        if (scheduleItem.RespectMediaSkipChapters)
+        {
+            return mediaItem.GetEffectiveDuration(out _);
+        }
+
+        return mediaItem.GetDurationForPlayout();
+    }
+
     private PlayoutSchedulerResult ScheduleFixedTimeBlock(
         PlayoutBuilderState playoutBuilderState,
         Dictionary<CollectionKey, IMediaCollectionEnumerator> collectionEnumerators,
@@ -94,7 +104,7 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 break;
             }
 
-            TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
+            TimeSpan itemDuration = GetItemDuration(scheduleItem, mediaItem);
 
             if (nextState.DurationFinish.IsNone)
             {
@@ -218,7 +228,7 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             }
         }
 
-        if (nextState.DurationFinish.IsSome && nextState.CurrentTime == nextState.DurationFinish)
+        if (nextState.DurationFinish.IsSome && nextState.CurrentTime >= nextState.DurationFinish.ValueUnsafe())
         {
             nextState = nextState with
             {
@@ -227,6 +237,13 @@ public class ProgramScheduleItemScheduler(ILogger logger)
 
             nextState.ScheduleItemsEnumerator.MoveNext();
         }
+
+        // Calculate net content duration and remaining gap (folga)
+        TimeSpan netDuration = TimeSpan.FromTicks(playoutItems
+            .Where(p => p.FillerKind == FillerKind.None)
+            .Sum(p => (p.Finish - p.Start).Ticks));
+
+        TimeSpan folga = playoutDuration > netDuration ? playoutDuration - netDuration : TimeSpan.Zero;
 
         if (playoutItems.Select(pi => pi.GuideGroup).Distinct().Count() != 1)
         {
@@ -243,6 +260,11 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             playoutItemsToClear.Remove(lastItem);
         }
 
+        if (lastItem != null && durationUntil.IsSome)
+        {
+            lastItem.GuideFinish = durationUntil.ValueUnsafe().UtcDateTime;
+        }
+
         foreach (PlayoutItem item in playoutItemsToClear)
         {
             item.GuideFinish = null;
@@ -250,7 +272,7 @@ public class ProgramScheduleItemScheduler(ILogger logger)
 
         nextState = nextState with { NextGuideGroup = nextState.IncrementGuideGroup };
 
-        return new PlayoutSchedulerResult(nextState, playoutItems, warnings);
+        return new PlayoutSchedulerResult(nextState, playoutItems, warnings, folga);
     }
 
     private PlayoutSchedulerResult ScheduleCount(
@@ -281,20 +303,66 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             MultipleRemaining = playoutBuilderState.MultipleRemaining.IfNone(scheduleItem.Count.GetValueOrDefault(1))
         };
 
+        // Determine if next schedule item is Fixed and demands CutOffCurrent
+        Option<DateTimeOffset> nextFixedCutOffStart = None;
+        if (nextScheduleItem != null &&
+            nextScheduleItem.Id != scheduleItem.Id &&
+            nextScheduleItem.StartType == StartType.Fixed &&
+            nextScheduleItem.StartTime.HasValue)
+        {
+            FixedStartTimeBehavior behavior = nextScheduleItem.FixedStartTimeBehavior ??
+                nextScheduleItem.ProgramSchedule?.FixedStartTimeBehavior ??
+                FixedStartTimeBehavior.WaitUntilNext;
+
+            if (behavior == FixedStartTimeBehavior.CutOffCurrent)
+            {
+                DateTimeOffset nextStart = GetStartTimeAfter(
+                    nextState,
+                    nextScheduleItem,
+                    Option<ILogger>.None,
+                    isPeek: true);
+
+                nextFixedCutOffStart = Some(nextStart);
+            }
+        }
+
         while (contentEnumerator.Current.IsSome && nextState.MultipleRemaining > 0 &&
                nextState.CurrentTime < hardStop)
         {
             MediaItem mediaItem = contentEnumerator.Current.ValueUnsafe();
 
             DateTimeOffset itemStartTime = GetStartTimeAfter(nextState, scheduleItem, Option<ILogger>.Some(Logger));
-            TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
+            TimeSpan itemDuration = GetItemDuration(scheduleItem, mediaItem);
+
+            DateTimeOffset itemEndTime = itemStartTime + itemDuration;
+
+            bool isCutOff = false;
+            foreach (DateTimeOffset cutOffTime in nextFixedCutOffStart)
+            {
+                if (itemStartTime < cutOffTime && itemEndTime > cutOffTime)
+                {
+                    itemDuration = cutOffTime - itemStartTime;
+                    itemEndTime = cutOffTime;
+                    isCutOff = true;
+                }
+                else if (itemStartTime >= cutOffTime)
+                {
+                    isCutOff = true;
+                    break;
+                }
+            }
+
+            if (isCutOff && itemDuration <= TimeSpan.Zero)
+            {
+                break;
+            }
 
             var playoutItem = new PlayoutItem
             {
                 PlayoutId = playoutBuilderState.PlayoutId,
                 MediaItemId = mediaItem.Id,
                 Start = itemStartTime.UtcDateTime,
-                Finish = itemStartTime.UtcDateTime + itemDuration,
+                Finish = itemEndTime.UtcDateTime,
                 InPoint = TimeSpan.Zero,
                 OutPoint = itemDuration,
                 GuideGroup = nextState.NextGuideGroup,
@@ -314,7 +382,7 @@ public class ProgramScheduleItemScheduler(ILogger logger)
 
             nextState = nextState with
             {
-                CurrentTime = playoutItems.Max(pi => pi.FinishOffset),
+                CurrentTime = itemEndTime,
                 MultipleRemaining = nextState.MultipleRemaining.Map(i => i - 1),
                 NextGuideGroup = string.IsNullOrWhiteSpace(scheduleItem.CustomTitle)
                     ? nextState.IncrementGuideGroup
@@ -322,9 +390,15 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             };
 
             contentEnumerator.MoveNext(playoutItem.StartOffset);
+
+            if (isCutOff)
+            {
+                nextState = nextState with { MultipleRemaining = None };
+                break;
+            }
         }
 
-        if (nextState.MultipleRemaining.IfNone(-1) == 0)
+        if (nextState.MultipleRemaining.IfNone(-1) == 0 || nextState.MultipleRemaining.IsNone)
         {
             nextState = nextState with
             {
@@ -375,10 +449,10 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 break;
             }
 
-            TimeSpan itemDuration = mediaItem.GetDurationForPlayout();
+            TimeSpan itemDuration = GetItemDuration(scheduleItem, mediaItem);
 
             DateTimeOffset peekScheduleItemStart =
-                scheduleItem.Id != peekScheduleItem.Id && peekScheduleItem.StartType == StartType.Fixed
+                peekScheduleItem != null && scheduleItem.Id != peekScheduleItem.Id && peekScheduleItem.StartType == StartType.Fixed
                     ? GetStartTimeAfter(nextState with { InFlood = true }, peekScheduleItem, Option<ILogger>.None, true)
                     : DateTimeOffset.MaxValue;
 
@@ -389,26 +463,30 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                     : hardStop - itemStartTime;
             }
 
-            var playoutItem = new PlayoutItem
+            DateTimeOffset itemEndTime = itemStartTime + itemDuration;
+
+            FixedStartTimeBehavior peekBehavior = peekScheduleItem?.FixedStartTimeBehavior ??
+                peekScheduleItem?.ProgramSchedule?.FixedStartTimeBehavior ??
+                FixedStartTimeBehavior.WaitUntilNext;
+
+            bool isCutOff = false;
+            if (peekScheduleItem != null &&
+                peekScheduleItem.StartType == StartType.Fixed &&
+                scheduleItem.Id != peekScheduleItem.Id &&
+                itemStartTime < peekScheduleItemStart &&
+                itemEndTime > peekScheduleItemStart &&
+                peekBehavior == FixedStartTimeBehavior.CutOffCurrent)
             {
-                PlayoutId = playoutBuilderState.PlayoutId,
-                MediaItemId = mediaItem.Id,
-                Start = itemStartTime.UtcDateTime,
-                Finish = itemStartTime.UtcDateTime + itemDuration,
-                InPoint = TimeSpan.Zero,
-                OutPoint = itemDuration,
-                GuideGroup = nextState.NextGuideGroup,
-                FillerKind = scheduleItem.GuideMode == GuideMode.Filler ||
-                             contentEnumerator.CurrentIncludeInProgramGuide == false
-                    ? FillerKind.GuideMode
-                    : FillerKind.None,
-                CustomTitle = scheduleItem.CustomTitle,
-                PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
-                PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
-                SubtitleMode = scheduleItem.SubtitleMode,
-                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
-            };
+                itemDuration = peekScheduleItemStart - itemStartTime;
+                itemEndTime = peekScheduleItemStart;
+                isCutOff = true;
+                willFinishInTime = true;
+            }
+            else
+            {
+                willFinishInTime = peekScheduleItemStart < itemStartTime ||
+                                   peekScheduleItemStart >= itemEndTime;
+            }
 
             var enumeratorStates = new Dictionary<CollectionKey, CollectionEnumeratorState>();
             foreach ((CollectionKey key, IMediaCollectionEnumerator enumerator) in collectionEnumerators)
@@ -416,13 +494,29 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 enumeratorStates.Add(key, enumerator.State.Clone());
             }
 
-            DateTimeOffset itemEndTime = itemStartTime + itemDuration;
-
-            willFinishInTime = peekScheduleItemStart < itemStartTime ||
-                               peekScheduleItemStart >= itemEndTime;
-
             if (willFinishInTime)
             {
+                var playoutItem = new PlayoutItem
+                {
+                    PlayoutId = playoutBuilderState.PlayoutId,
+                    MediaItemId = mediaItem.Id,
+                    Start = itemStartTime.UtcDateTime,
+                    Finish = itemEndTime.UtcDateTime,
+                    InPoint = TimeSpan.Zero,
+                    OutPoint = itemDuration,
+                    GuideGroup = nextState.NextGuideGroup,
+                    FillerKind = scheduleItem.GuideMode == GuideMode.Filler ||
+                                 contentEnumerator.CurrentIncludeInProgramGuide == false
+                        ? FillerKind.GuideMode
+                        : FillerKind.None,
+                    CustomTitle = scheduleItem.CustomTitle,
+                    PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
+                    PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
+                    PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
+                    SubtitleMode = scheduleItem.SubtitleMode,
+                    SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
+                };
+
                 playoutItems.Add(playoutItem);
 
                 nextState = nextState with
@@ -435,6 +529,11 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 };
 
                 contentEnumerator.MoveNext(itemStartTime);
+
+                if (isCutOff)
+                {
+                    break;
+                }
             }
             else
             {

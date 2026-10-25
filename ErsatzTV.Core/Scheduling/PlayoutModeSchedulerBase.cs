@@ -77,6 +77,28 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
             switch (fixedStartTimeBehavior)
             {
                 case FixedStartTimeBehavior.WaitUntilNext:
+                    if (isPeek && state.InFlood && startTime > result)
+                    {
+                        startTime = tomorrowResult;
+                    }
+                    else if (startTime <= result)
+                    {
+                        startTime = result;
+                    }
+                    // else startTime > result: previous item overflowed, WaitUntilNext waits for it to finish (startTime remains state.CurrentTime)
+                    break;
+
+                case FixedStartTimeBehavior.CutOffCurrent:
+                    if (isPeek && state.InFlood && startTime > result)
+                    {
+                        startTime = tomorrowResult;
+                    }
+                    else
+                    {
+                        startTime = result;
+                    }
+                    break;
+
                 case FixedStartTimeBehavior.Flexible:
                     if (isPeek && state.InFlood && startTime > result)
                     {
@@ -92,7 +114,7 @@ public abstract class PlayoutModeSchedulerBase<T>(ILogger logger) : IPlayoutMode
                     }
 
                     break;
-                case FixedStartTimeBehavior.CutOffCurrent:
+
                 case FixedStartTimeBehavior.Strict:
                 default:
                     startTime = startTime.TimeOfDay > itemStartTime ? result.AddDays(1) : result;
