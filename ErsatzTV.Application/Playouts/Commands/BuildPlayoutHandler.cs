@@ -379,6 +379,14 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .ThenInclude(psi => psi.Collection)
             .Include(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
+            .Include(ps => ps.Items)
+            .ThenInclude(psi => psi.Commercials)
+            .ThenInclude(c => c.CommercialPreset)
+            .ThenInclude(cp => cp.Collection)
+            .Include(ps => ps.Items)
+            .ThenInclude(psi => psi.Commercials)
+            .ThenInclude(c => c.CommercialPreset)
+            .ThenInclude(cp => cp.MediaItem)
             .FirstOrDefaultAsync();
 
         List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
@@ -390,6 +398,16 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .Include(a => a.ProgramSchedule)
             .ThenInclude(ps => ps.Items)
             .ThenInclude(psi => psi.MediaItem)
+            .Include(a => a.ProgramSchedule)
+            .ThenInclude(ps => ps.Items)
+            .ThenInclude(psi => psi.Commercials)
+            .ThenInclude(c => c.CommercialPreset)
+            .ThenInclude(cp => cp.Collection)
+            .Include(a => a.ProgramSchedule)
+            .ThenInclude(ps => ps.Items)
+            .ThenInclude(psi => psi.Commercials)
+            .ThenInclude(c => c.CommercialPreset)
+            .ThenInclude(cp => cp.MediaItem)
             .ToListAsync();
 
         List<PlayoutHistory> playoutHistory = await dbContext.PlayoutHistory

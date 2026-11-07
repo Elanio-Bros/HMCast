@@ -723,7 +723,7 @@ public class PlayoutBuilder : IPlayoutBuilder
             startAnchor.NextGuideGroup,
             currentTime);
 
-        var scheduler = new ProgramScheduleItemScheduler(_logger);
+        var scheduler = new ProgramScheduleItemScheduler(_logger, _mediaCollectionRepository);
 
         var timeCount = new Dictionary<DateTimeOffset, int>();
 

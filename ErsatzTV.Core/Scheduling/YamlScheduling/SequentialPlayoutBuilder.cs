@@ -713,7 +713,7 @@ public class SequentialPlayoutBuilder(
         }
 
         var orderedPlaylistItems = itemMap.Keys.OrderBy(k => k.Index).ToList();
-        var mediaQueue = new List<MediaItem>();
+        var queue = new List<CommercialQueueItem>();
 
         foreach (PlaylistItem playlistItem in orderedPlaylistItems)
         {
@@ -736,54 +736,26 @@ public class SequentialPlayoutBuilder(
             // Suporte a Comerciais Inline do HMCast 3.0 (PlaylistItemCommercial)
             if (playlistItem.Commercials != null && playlistItem.Commercials.Count > 0)
             {
-                var preroll = new List<MediaItem>();
-                var postroll = new List<MediaItem>();
-                var midroll = new List<MediaItem>();
+                List<CommercialQueueItem> queueItems = CommercialPlayoutBuilder.BuildPlaylistQueueItems(
+                    playlistItem,
+                    sortedItems,
+                    mediaCollectionRepository,
+                    new Random(playout.Seed));
 
-                foreach (PlaylistItemCommercial comm in playlistItem.Commercials)
-                {
-                    List<MediaItem> resolved = await ResolveCommercialMediaItems(comm.CommercialPreset, cancellationToken);
-                    switch (comm.Placement)
-                    {
-                        case CommercialBreakPlacement.BeforeItem:
-                            preroll.AddRange(resolved);
-                            break;
-                        case CommercialBreakPlacement.AfterItem:
-                            postroll.AddRange(resolved);
-                            break;
-                        case CommercialBreakPlacement.MidrollChapters:
-                            midroll.AddRange(resolved);
-                            break;
-                    }
-                }
-
-                mediaQueue.AddRange(preroll);
-
-                if (midroll.Count > 0 && sortedItems.Count > 1)
-                {
-                    int half = sortedItems.Count / 2;
-                    mediaQueue.AddRange(sortedItems.Take(half));
-                    mediaQueue.AddRange(midroll);
-                    mediaQueue.AddRange(sortedItems.Skip(half));
-                }
-                else
-                {
-                    mediaQueue.AddRange(sortedItems);
-                    if (midroll.Count > 0)
-                    {
-                        mediaQueue.AddRange(midroll);
-                    }
-                }
-
-                mediaQueue.AddRange(postroll);
+                queue.AddRange(queueItems);
             }
             else
             {
-                mediaQueue.AddRange(sortedItems);
+                foreach (MediaItem item in sortedItems)
+                {
+                    TimeSpan duration = CommercialPlayoutBuilder.GetMediaDuration(item);
+                    if (duration <= TimeSpan.Zero) duration = TimeSpan.FromMinutes(30);
+                    queue.Add(new CommercialQueueItem(item, FillerKind.None, TimeSpan.Zero, duration));
+                }
             }
         }
 
-        if (mediaQueue.Count == 0)
+        if (queue.Count == 0)
         {
             logger.LogWarning("Playlist {PlaylistId} resolved 0 media items; aborting.", playlistId);
             return PlayoutBuildResult.Empty;
@@ -798,8 +770,8 @@ public class SequentialPlayoutBuilder(
 
         while (current < targetEnd && !cancellationToken.IsCancellationRequested)
         {
-            MediaItem mediaItem = mediaQueue[queueIndex % mediaQueue.Count];
-            TimeSpan duration = GetMediaDuration(mediaItem);
+            CommercialQueueItem queueItem = queue[queueIndex % queue.Count];
+            TimeSpan duration = queueItem.Duration;
             if (duration <= TimeSpan.Zero)
             {
                 duration = TimeSpan.FromMinutes(30);
@@ -810,17 +782,19 @@ public class SequentialPlayoutBuilder(
             var playoutItem = new PlayoutItem
             {
                 PlayoutId = playout.Id,
-                MediaItemId = mediaItem.Id,
+                MediaItemId = queueItem.MediaItem.Id,
                 Start = current.UtcDateTime,
                 Finish = itemFinish.UtcDateTime,
-                FillerKind = FillerKind.None
+                InPoint = queueItem.InPoint,
+                OutPoint = queueItem.InPoint + duration,
+                FillerKind = queueItem.FillerKind
             };
 
             itemsToAdd.Add(playoutItem);
             current = itemFinish;
             queueIndex++;
 
-            if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && queueIndex >= mediaQueue.Count)
+            if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && queueIndex >= queue.Count)
             {
                 break;
             }
@@ -842,61 +816,11 @@ public class SequentialPlayoutBuilder(
         return result;
     }
 
-    private async Task<List<MediaItem>> ResolveCommercialMediaItems(
+    private Task<List<MediaItem>> ResolveCommercialMediaItems(
         CommercialPreset preset,
-        CancellationToken cancellationToken)
-    {
-        if (preset == null)
-        {
-            return [];
-        }
+        CancellationToken cancellationToken) =>
+        CommercialPlayoutBuilder.ResolveCommercialMediaItems(preset, mediaCollectionRepository, cancellationToken);
 
-        if (preset.MediaItem != null)
-        {
-            return [preset.MediaItem];
-        }
-
-        if (preset.MediaItemId.HasValue)
-        {
-            int mid = preset.MediaItemId.Value;
-            List<Movie> movies = await mediaCollectionRepository.GetMovie(mid);
-            if (movies.Count > 0) return movies.Cast<MediaItem>().ToList();
-            List<Episode> episodes = await mediaCollectionRepository.GetEpisode(mid);
-            if (episodes.Count > 0) return episodes.Cast<MediaItem>().ToList();
-            List<OtherVideo> other = await mediaCollectionRepository.GetOtherVideo(mid);
-            if (other.Count > 0) return other.Cast<MediaItem>().ToList();
-            List<MusicVideo> musicVideos = await mediaCollectionRepository.GetMusicVideo(mid);
-            if (musicVideos.Count > 0) return musicVideos.Cast<MediaItem>().ToList();
-            List<Song> songs = await mediaCollectionRepository.GetSong(mid);
-            if (songs.Count > 0) return songs.Cast<MediaItem>().ToList();
-        }
-
-        if (preset.CollectionId.HasValue)
-        {
-            List<MediaItem> collectionItems = await mediaCollectionRepository.GetItems(preset.CollectionId.Value);
-            if (collectionItems.Count > 0)
-            {
-                return preset.PlaybackOrder switch
-                {
-                    PlaybackOrder.Shuffle or PlaybackOrder.Random => collectionItems.OrderBy(_ => Guid.NewGuid()).ToList(),
-                    _ => collectionItems
-                };
-            }
-        }
-
-        return [];
-    }
-
-    private static TimeSpan GetMediaDuration(MediaItem mediaItem)
-    {
-        return mediaItem switch
-        {
-            Movie m => m.MediaVersions?.FirstOrDefault()?.Duration ?? TimeSpan.Zero,
-            Episode e => e.MediaVersions?.FirstOrDefault()?.Duration ?? TimeSpan.Zero,
-            MusicVideo mv => mv.MediaVersions?.FirstOrDefault()?.Duration ?? TimeSpan.Zero,
-            OtherVideo ov => ov.MediaVersions?.FirstOrDefault()?.Duration ?? TimeSpan.Zero,
-            Song s => s.MediaVersions?.FirstOrDefault()?.Duration ?? TimeSpan.Zero,
-            _ => TimeSpan.Zero
-        };
-    }
+    private static TimeSpan GetMediaDuration(MediaItem mediaItem) =>
+        CommercialPlayoutBuilder.GetMediaDuration(mediaItem);
 }

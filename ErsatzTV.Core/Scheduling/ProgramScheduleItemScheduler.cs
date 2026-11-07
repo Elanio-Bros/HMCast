@@ -1,13 +1,14 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Extensions;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using LanguageExt.UnsafeValueAccess;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Core.Scheduling;
 
-public class ProgramScheduleItemScheduler(ILogger logger)
+public class ProgramScheduleItemScheduler(ILogger logger, IMediaCollectionRepository mediaCollectionRepository = null)
     : PlayoutModeSchedulerBase<ProgramScheduleItem>(logger)
 {
     protected override string SchedulingContextName => "ProgramScheduleItem";
@@ -153,28 +154,19 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 continue;
             }
 
-            var playoutItem = new PlayoutItem
-            {
-                PlayoutId = playoutBuilderState.PlayoutId,
-                MediaItemId = mediaItem.Id,
-                Start = itemStartTime.UtcDateTime,
-                Finish = itemStartTime.UtcDateTime + itemDuration,
-                InPoint = TimeSpan.Zero,
-                OutPoint = itemDuration,
-                GuideGroup = nextState.NextGuideGroup,
-                FillerKind = scheduleItem.GuideMode == GuideMode.Filler ||
-                             contentEnumerator.CurrentIncludeInProgramGuide == false
-                    ? FillerKind.GuideMode
-                    : FillerKind.None,
-                CustomTitle = scheduleItem.CustomTitle,
-                PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
-                PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
-                SubtitleMode = scheduleItem.SubtitleMode,
-                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
-            };
+            var builtItems = CommercialPlayoutBuilder.BuildItemWithCommercials(
+                scheduleItem.Commercials,
+                mediaItem,
+                itemStartTime,
+                itemDuration,
+                playoutBuilderState.PlayoutId,
+                nextState.NextGuideGroup,
+                scheduleItem.CustomTitle,
+                GetSchedulingContext(scheduleItem, contentEnumerator),
+                mediaCollectionRepository,
+                random);
 
-            durationUntil.Do(du => playoutItem.GuideFinish = du.UtcDateTime);
+            durationUntil.Do(du => builtItems.ForEach(bi => bi.GuideFinish = du.UtcDateTime));
 
             DateTimeOffset durationFinish = nextState.DurationFinish.IfNone(SystemTime.MaxValueUtc);
 
@@ -184,13 +176,13 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 enumeratorStates.Add(key, enumerator.State.Clone());
             }
 
-            DateTimeOffset itemEndTime = itemStartTime + itemDuration;
+            DateTimeOffset itemEndTime = builtItems.Last().FinishOffset;
 
             willFinishInTime = itemStartTime > durationFinish ||
                                itemEndTime <= durationFinish;
             if (willFinishInTime)
             {
-                playoutItems.Add(playoutItem);
+                playoutItems.AddRange(builtItems);
 
                 nextState = nextState with
                 {
@@ -239,11 +231,71 @@ public class ProgramScheduleItemScheduler(ILogger logger)
         }
 
         // Calculate net content duration and remaining gap (folga)
-        TimeSpan netDuration = TimeSpan.FromTicks(playoutItems
-            .Where(p => p.FillerKind == FillerKind.None)
+        TimeSpan totalScheduled = TimeSpan.FromTicks(playoutItems
             .Sum(p => (p.Finish - p.Start).Ticks));
 
-        TimeSpan folga = playoutDuration > netDuration ? playoutDuration - netDuration : TimeSpan.Zero;
+        TimeSpan folga = playoutDuration > totalScheduled ? playoutDuration - totalScheduled : TimeSpan.Zero;
+
+        // T2.8: Preencher a folga restante com Filler se configurado
+        var fillerCommercials = scheduleItem.Commercials?
+            .Where(c => CommercialPlayoutBuilder.GetEffectivePlacement(c.Placement, c.CommercialPreset?.Kind) == CommercialBreakPlacement.GapFiller)
+            .ToList() ?? [];
+
+        if (fillerCommercials.Count > 0 && folga > TimeSpan.Zero)
+        {
+            DateTimeOffset fillerStart = nextState.CurrentTime;
+
+            foreach (ProgramScheduleItemCommercial comm in fillerCommercials)
+            {
+                if (folga <= TimeSpan.Zero) break;
+
+                List<MediaItem> fillerItems = CommercialPlayoutBuilder.ResolveCommercialMediaItemsSync(
+                    comm.CommercialPreset,
+                    mediaCollectionRepository,
+                    random);
+
+                if (fillerItems.Count == 0) continue;
+
+                int fillerIdx = 0;
+                while (folga > TimeSpan.Zero && fillerIdx < 100)
+                {
+                    MediaItem fItem = fillerItems[fillerIdx % fillerItems.Count];
+                    TimeSpan fDur = CommercialPlayoutBuilder.GetMediaDuration(fItem);
+                    if (fDur <= TimeSpan.Zero) fDur = TimeSpan.FromMinutes(1);
+
+                    if (comm.CommercialPreset?.StrictDuration == true && fDur > folga)
+                    {
+                        break;
+                    }
+
+                    TimeSpan toFill = fDur > folga ? folga : fDur;
+
+                    var fillerPlayoutItem = new PlayoutItem
+                    {
+                        PlayoutId = playoutBuilderState.PlayoutId,
+                        MediaItemId = fItem.Id,
+                        Start = fillerStart.UtcDateTime,
+                        Finish = (fillerStart + toFill).UtcDateTime,
+                        InPoint = TimeSpan.Zero,
+                        OutPoint = toFill,
+                        GuideGroup = nextState.NextGuideGroup,
+                        FillerKind = FillerKind.Tail,
+                        CustomTitle = scheduleItem.CustomTitle,
+                        SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
+                    };
+
+                    durationUntil.Do(du => fillerPlayoutItem.GuideFinish = du.UtcDateTime);
+
+                    playoutItems.Add(fillerPlayoutItem);
+                    fillerStart += toFill;
+                    folga -= toFill;
+                    fillerIdx++;
+                }
+            }
+
+            if (folga < TimeSpan.Zero) folga = TimeSpan.Zero;
+            nextState = nextState with { CurrentTime = fillerStart };
+        }
 
         if (playoutItems.Select(pi => pi.GuideGroup).Distinct().Count() != 1)
         {
@@ -254,7 +306,7 @@ public class ProgramScheduleItemScheduler(ILogger logger)
             .Filter(pi => pi.FillerKind == FillerKind.None)
             .ToList();
 
-        PlayoutItem lastItem = playoutItemsToClear.MaxBy(pi => pi.FinishOffset);
+        PlayoutItem lastItem = playoutItems.MaxBy(pi => pi.FinishOffset);
         if (nextState.DurationFinish.IsNone)
         {
             playoutItemsToClear.Remove(lastItem);
@@ -267,7 +319,10 @@ public class ProgramScheduleItemScheduler(ILogger logger)
 
         foreach (PlayoutItem item in playoutItemsToClear)
         {
-            item.GuideFinish = null;
+            if (item != lastItem)
+            {
+                item.GuideFinish = null;
+            }
         }
 
         nextState = nextState with { NextGuideGroup = nextState.IncrementGuideGroup };
@@ -357,39 +412,31 @@ public class ProgramScheduleItemScheduler(ILogger logger)
                 break;
             }
 
-            var playoutItem = new PlayoutItem
-            {
-                PlayoutId = playoutBuilderState.PlayoutId,
-                MediaItemId = mediaItem.Id,
-                Start = itemStartTime.UtcDateTime,
-                Finish = itemEndTime.UtcDateTime,
-                InPoint = TimeSpan.Zero,
-                OutPoint = itemDuration,
-                GuideGroup = nextState.NextGuideGroup,
-                FillerKind = scheduleItem.GuideMode == GuideMode.Filler ||
-                             contentEnumerator.CurrentIncludeInProgramGuide == false
-                    ? FillerKind.GuideMode
-                    : FillerKind.None,
-                CustomTitle = scheduleItem.CustomTitle,
-                PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
-                PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
-                PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
-                SubtitleMode = scheduleItem.SubtitleMode,
-                SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
-            };
+            var builtItems = CommercialPlayoutBuilder.BuildItemWithCommercials(
+                scheduleItem.Commercials,
+                mediaItem,
+                itemStartTime,
+                itemDuration,
+                playoutBuilderState.PlayoutId,
+                nextState.NextGuideGroup,
+                scheduleItem.CustomTitle,
+                GetSchedulingContext(scheduleItem, contentEnumerator),
+                mediaCollectionRepository,
+                random);
 
-            playoutItems.Add(playoutItem);
+            playoutItems.AddRange(builtItems);
+            DateTimeOffset blockEnd = builtItems.Last().FinishOffset;
 
             nextState = nextState with
             {
-                CurrentTime = itemEndTime,
+                CurrentTime = blockEnd,
                 MultipleRemaining = nextState.MultipleRemaining.Map(i => i - 1),
                 NextGuideGroup = string.IsNullOrWhiteSpace(scheduleItem.CustomTitle)
                     ? nextState.IncrementGuideGroup
                     : nextState.NextGuideGroup
             };
 
-            contentEnumerator.MoveNext(playoutItem.StartOffset);
+            contentEnumerator.MoveNext(builtItems[0].StartOffset);
 
             if (isCutOff)
             {
@@ -496,32 +543,24 @@ public class ProgramScheduleItemScheduler(ILogger logger)
 
             if (willFinishInTime)
             {
-                var playoutItem = new PlayoutItem
-                {
-                    PlayoutId = playoutBuilderState.PlayoutId,
-                    MediaItemId = mediaItem.Id,
-                    Start = itemStartTime.UtcDateTime,
-                    Finish = itemEndTime.UtcDateTime,
-                    InPoint = TimeSpan.Zero,
-                    OutPoint = itemDuration,
-                    GuideGroup = nextState.NextGuideGroup,
-                    FillerKind = scheduleItem.GuideMode == GuideMode.Filler ||
-                                 contentEnumerator.CurrentIncludeInProgramGuide == false
-                        ? FillerKind.GuideMode
-                        : FillerKind.None,
-                    CustomTitle = scheduleItem.CustomTitle,
-                    PreferredAudioLanguageCode = scheduleItem.PreferredAudioLanguageCode,
-                    PreferredAudioTitle = scheduleItem.PreferredAudioTitle,
-                    PreferredSubtitleLanguageCode = scheduleItem.PreferredSubtitleLanguageCode,
-                    SubtitleMode = scheduleItem.SubtitleMode,
-                    SchedulingContext = GetSchedulingContext(scheduleItem, contentEnumerator)
-                };
+                var builtItems = CommercialPlayoutBuilder.BuildItemWithCommercials(
+                    scheduleItem.Commercials,
+                    mediaItem,
+                    itemStartTime,
+                    itemDuration,
+                    playoutBuilderState.PlayoutId,
+                    nextState.NextGuideGroup,
+                    scheduleItem.CustomTitle,
+                    GetSchedulingContext(scheduleItem, contentEnumerator),
+                    mediaCollectionRepository,
+                    random);
 
-                playoutItems.Add(playoutItem);
+                playoutItems.AddRange(builtItems);
+                DateTimeOffset blockEnd = builtItems.Last().FinishOffset;
 
                 nextState = nextState with
                 {
-                    CurrentTime = itemEndTime,
+                    CurrentTime = blockEnd,
                     InFlood = true,
                     NextGuideGroup = string.IsNullOrWhiteSpace(scheduleItem.CustomTitle)
                         ? nextState.IncrementGuideGroup

@@ -37,6 +37,11 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .Include(p => p.Items)
                 .ThenInclude(i => i.Commercials)
                     .ThenInclude(c => c.CommercialPreset)
+                        .ThenInclude(cp => cp.Collection)
+            .Include(p => p.Items)
+                .ThenInclude(i => i.Commercials)
+                    .ThenInclude(c => c.CommercialPreset)
+                        .ThenInclude(cp => cp.MediaItem)
             .SelectOneAsync(p => p.Id, p => p.Id == playlistId, cancellationToken);
 
         foreach (PlaylistItem playlistItem in maybePlaylist.SelectMany(p => p.Items))
