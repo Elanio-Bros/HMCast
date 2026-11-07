@@ -1,0 +1,170 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Tab_General" xml:space="preserve">
+        <value>Geral</value>
+    </data>
+    <data name="Tab_TransmissionFFmpeg" xml:space="preserve">
+        <value>Transmissão &amp; FFmpeg</value>
+    </data>
+    <data name="Tab_Contingency" xml:space="preserve">
+        <value>Contingência</value>
+    </data>
+    <data name="Tab_VisualLogo" xml:space="preserve">
+        <value>Visual &amp; Logo</value>
+    </data>
+    <data name="Label_ChannelNumber" xml:space="preserve">
+        <value>Número do Canal</value>
+    </data>
+    <data name="Label_ChannelName" xml:space="preserve">
+        <value>Nome do Canal</value>
+    </data>
+    <data name="Mode_Television" xml:space="preserve">
+        <value>Televisão (Vídeo + Áudio)</value>
+    </data>
+    <data name="Mode_Radio" xml:space="preserve">
+        <value>Web Rádio (Áudio Puro + Slate 1fps)</value>
+    </data>
+    <data name="Label_Group" xml:space="preserve">
+        <value>Grupo / Pacote</value>
+    </data>
+    <data name="Label_Categories" xml:space="preserve">
+        <value>Categorias (separadas por vírgula)</value>
+    </data>
+    <data name="Label_ChannelEnabled" xml:space="preserve">
+        <value>Canal Habilitado / No Ar</value>
+    </data>
+    <data name="Label_ShowInEpg" xml:space="preserve">
+        <value>Exibir no Guia Eletrônico (EPG)</value>
+    </data>
+    <data name="Label_StreamingEngine" xml:space="preserve">
+        <value>Streaming Engine</value>
+    </data>
+    <data name="StreamingEngine_Legacy" xml:space="preserve">
+        <value>Legacy</value>
+    </data>
+    <data name="StreamingEngine_Next" xml:space="preserve">
+        <value>Next</value>
+    </data>
+    <data name="Label_StreamingMode" xml:space="preserve">
+        <value>Modo de Streaming</value>
+    </data>
+    <data name="StreamingMode_TransportStreamHybrid" xml:space="preserve">
+        <value>MPEG-TS Híbrido</value>
+    </data>
+    <data name="StreamingMode_HttpLiveStreamingSegmenter" xml:space="preserve">
+        <value>HLS Segmenter</value>
+    </data>
+    <data name="StreamingMode_HttpLiveStreamingDirect" xml:space="preserve">
+        <value>HLS Direct</value>
+    </data>
+    <data name="Label_FFmpegProfile" xml:space="preserve">
+        <value>Perfil FFmpeg</value>
+    </data>
+    <data name="Label_IdleBehavior" xml:space="preserve">
+        <value>Comportamento Ocioso (Idle)</value>
+    </data>
+    <data name="IdleBehavior_StopOnDisconnect" xml:space="preserve">
+        <value>Parar na desconexão</value>
+    </data>
+    <data name="IdleBehavior_KeepRunning" xml:space="preserve">
+        <value>Manter em execução contínua</value>
+    </data>
+    <data name="IdleBehavior_PreCache" xml:space="preserve">
+        <value>PreCache (Zero-Delay)</value>
+    </data>
+    <data name="Label_PreferredAudioLanguage" xml:space="preserve">
+        <value>Idioma de Áudio Preferido</value>
+    </data>
+    <data name="Option_Default" xml:space="preserve">
+        <value>(Padrão)</value>
+    </data>
+    <data name="Label_SubtitleMode" xml:space="preserve">
+        <value>Modo de Legendas</value>
+    </data>
+    <data name="SubtitleMode_None" xml:space="preserve">
+        <value>Desativado (None)</value>
+    </data>
+    <data name="SubtitleMode_Forced" xml:space="preserve">
+        <value>Apenas Forçadas</value>
+    </data>
+    <data name="SubtitleMode_Default" xml:space="preserve">
+        <value>Padrão da Mídia</value>
+    </data>
+    <data name="SubtitleMode_Any" xml:space="preserve">
+        <value>Qualquer Disponível</value>
+    </data>
+    <data name="Label_FallbackSlateMode" xml:space="preserve">
+        <value>Modo de Contingência (Fallback Slate)</value>
+    </data>
+    <data name="FallbackMode_Disabled" xml:space="preserve">
+        <value>Desativado</value>
+    </data>
+    <data name="FallbackMode_SingleMedia" xml:space="preserve">
+        <value>Cartão / Mídia Única</value>
+    </data>
+    <data name="FallbackMode_Collection" xml:space="preserve">
+        <value>Coleção de Mídias</value>
+    </data>
+    <data name="FallbackMode_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Label_FallbackCollection" xml:space="preserve">
+        <value>Coleção de Contingência</value>
+    </data>
+    <data name="Select_Collection" xml:space="preserve">
+        <value>(Selecione uma coleção)</value>
+    </data>
+    <data name="Label_FallbackPlaylist" xml:space="preserve">
+        <value>Playlist de Contingência</value>
+    </data>
+    <data name="Select_Playlist" xml:space="preserve">
+        <value>(Selecione uma playlist)</value>
+    </data>
+    <data name="Label_FallbackIsLoop" xml:space="preserve">
+        <value>Executar Mídias de Contingência em Loop Contínuo</value>
+    </data>
+    <data name="Button_UploadLogo" xml:space="preserve">
+        <value>Upload de Logo</value>
+    </data>
+    <data name="Label_ExternalLogoUrl" xml:space="preserve">
+        <value>Ou URL Externa do Logotipo</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Button_SaveChanges" xml:space="preserve">
+        <value>Salvar Alterações</value>
+    </data>
+    <data name="Button_CreateChannel" xml:space="preserve">
+        <value>Criar Canal</value>
+    </data>
+    <data name="Message_ChannelNotFound" xml:space="preserve">
+        <value>Canal não encontrado</value>
+    </data>
+    <data name="Message_ErrorSavingLogo" xml:space="preserve">
+        <value>Erro ao salvar logo: {0}</value>
+    </data>
+    <data name="Message_ErrorUploadingLogo" xml:space="preserve">
+        <value>Erro ao enviar logo: {0}</value>
+    </data>
+    <data name="Message_ChannelUpdated" xml:space="preserve">
+        <value>Canal atualizado com sucesso!</value>
+    </data>
+    <data name="Message_ChannelCreated" xml:space="preserve">
+        <value>Canal criado com sucesso!</value>
+    </data>
+    <data name="Default_NewChannelName" xml:space="preserve">
+        <value>Novo Canal</value>
+    </data>
+</root>
