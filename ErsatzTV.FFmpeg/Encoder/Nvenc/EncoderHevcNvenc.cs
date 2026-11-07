@@ -42,7 +42,7 @@ public class EncoderHevcNvenc : EncoderBase
                 if (!string.IsNullOrWhiteSpace(videoPreset))
                 {
                     result.Add("-preset:v");
-                    result.Add(videoPreset);
+                    result.Add(NvencPreset.MapPreset(videoPreset));
                 }
             }
 

@@ -18,7 +18,7 @@ public class EncoderHevcQsv(Option<string> maybeVideoPreset) : EncoderBase
                 if (!string.IsNullOrWhiteSpace(videoPreset))
                 {
                     result.Add("-preset:v");
-                    result.Add(videoPreset);
+                    result.Add(QsvPreset.MapPreset(videoPreset));
                 }
             }
 

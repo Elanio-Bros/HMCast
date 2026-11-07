@@ -31,5 +31,6 @@ public class FFmpegPlaybackSettings
     public NormalizeLoudnessMode NormalizeLoudnessMode { get; set; }
     public Option<double> TargetLoudness { get; set; }
     public Option<FrameRate> FrameRate { get; set; }
+    public Option<int> GopSize { get; set; }
     public bool NormalizeColors { get; set; }
 }

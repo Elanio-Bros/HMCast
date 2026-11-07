@@ -24,7 +24,7 @@ public class EncoderH264Qsv(Option<string> maybeVideoProfile, Option<string> may
                 if (!string.IsNullOrWhiteSpace(videoPreset))
                 {
                     result.Add("-preset:v");
-                    result.Add(videoPreset);
+                    result.Add(QsvPreset.MapPreset(videoPreset));
                 }
             }
 

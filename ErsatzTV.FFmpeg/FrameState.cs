@@ -21,7 +21,8 @@ public record FrameState(
     Option<int> VideoTrackTimeScale,
     bool ColorsAreBt709,
     bool Deinterlaced,
-    FrameDataLocation FrameDataLocation = FrameDataLocation.Unknown)
+    FrameDataLocation FrameDataLocation = FrameDataLocation.Unknown,
+    Option<int> GopSize = default)
 {
     public string FFmpegAspectRatio => PaddedSize.Width == 640 ? "4/3" : "16/9";
     public int BitDepth => PixelFormat.Map(pf => pf.BitDepth).IfNone(8);

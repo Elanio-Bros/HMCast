@@ -24,7 +24,7 @@ public class EncoderH264Nvenc(Option<string> maybeVideoProfile, Option<string> m
                 if (!string.IsNullOrWhiteSpace(videoPreset))
                 {
                     result.Add("-preset:v");
-                    result.Add(videoPreset);
+                    result.Add(NvencPreset.MapPreset(videoPreset));
                 }
             }
 

@@ -646,6 +646,7 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         SetRealtimeInput(videoInputFile, desiredState);
         SetInfiniteLoop(videoInputFile, videoStream, ffmpegState, desiredState);
         SetFrameRateOutput(desiredState, pipelineSteps);
+        SetGopOutput(ffmpegState, desiredState, pipelineSteps);
         SetVideoTrackTimescaleOutput(desiredState, pipelineSteps);
 
         if (ffmpegState.OutputFormat is not OutputFormatKind.Nut)
@@ -811,6 +812,25 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         foreach (FrameRate desiredFrameRate in desiredState.FrameRate)
         {
             pipelineSteps.Add(new FrameRateOutputOption(desiredFrameRate));
+        }
+    }
+
+    private static void SetGopOutput(
+        FFmpegState ffmpegState,
+        FrameState desiredState,
+        List<IPipelineStep> pipelineSteps)
+    {
+        if (desiredState.VideoFormat == VideoFormat.Copy)
+        {
+            return;
+        }
+
+        if (ffmpegState.OutputFormat is not OutputFormatKind.Hls and not OutputFormatKind.HlsMp4)
+        {
+            foreach (int gopSize in desiredState.GopSize)
+            {
+                pipelineSteps.Add(new GopOutputOption(gopSize));
+            }
         }
     }
 

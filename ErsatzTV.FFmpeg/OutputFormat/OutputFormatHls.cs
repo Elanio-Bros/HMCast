@@ -54,9 +54,10 @@ public class OutputFormatHls : IPipelineStep
         {
             FrameRate frameRate = _desiredState.FrameRate.IfNone(_mediaFrameRate.IfNone(FrameRate.DefaultFrameRate));
 
-            int gop = _oneSecondGop
-                ? (int)Math.Round(frameRate.ParsedFrameRate)
-                : (int)Math.Round(frameRate.ParsedFrameRate * KeyframeIntervalSeconds);
+            int gop = _desiredState.GopSize.IfNone(
+                _oneSecondGop
+                    ? (int)Math.Round(frameRate.ParsedFrameRate)
+                    : (int)Math.Round(frameRate.ParsedFrameRate * KeyframeIntervalSeconds));
 
             List<string> result = [];
 

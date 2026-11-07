@@ -562,7 +562,8 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             playbackSettings.VideoBufferSize,
             playbackSettings.VideoTrackTimeScale,
             playbackSettings.NormalizeColors,
-            playbackSettings.Deinterlace);
+            playbackSettings.Deinterlace,
+            GopSize: playbackSettings.GopSize);
 
         // only use graphics engine when we have elements, and are normalizing video
         if (videoFormat != VideoFormat.Copy && graphicsElements.Count > 0)
@@ -784,7 +785,8 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             playbackSettings.VideoBufferSize,
             playbackSettings.VideoTrackTimeScale,
             playbackSettings.NormalizeColors,
-            playbackSettings.Deinterlace);
+            playbackSettings.Deinterlace,
+            GopSize: playbackSettings.GopSize);
 
         string videoPath = _localFileSystem.GetCustomOrDefaultFile(
             FileSystemLayout.ResourcesCacheFolder,
@@ -928,7 +930,8 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             playbackSettings.VideoBufferSize,
             playbackSettings.VideoTrackTimeScale,
             playbackSettings.NormalizeColors,
-            playbackSettings.Deinterlace);
+            playbackSettings.Deinterlace,
+            GopSize: playbackSettings.GopSize);
 
         var frameRate = await playbackSettings.FrameRate.IfNoneAsync(new FrameRate("24"));
 

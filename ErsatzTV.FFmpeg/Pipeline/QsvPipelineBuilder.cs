@@ -209,12 +209,6 @@ public class QsvPipelineBuilder : SoftwarePipelineBuilder
             desiredState.FrameRate.IfNone(videoStream.FrameRate.IfNone(FrameRate.DefaultFrameRate));
         videoInputFile.FilterSteps.Add(new ResetPtsFilter(frameRate));
 
-        // since fps will set frame rate, remove the output option
-        foreach (var fr in pipelineSteps.OfType<FrameRateOutputOption>().HeadOrNone())
-        {
-            pipelineSteps.Remove(fr);
-        }
-
         currentState = SetSubtitle(
             videoInputFile,
             subtitleInputFile,

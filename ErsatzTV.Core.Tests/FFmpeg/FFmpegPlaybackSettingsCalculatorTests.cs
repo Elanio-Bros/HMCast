@@ -1000,6 +1000,106 @@ public class FFmpegPlaybackSettingsCalculatorTests
 
             actual.NormalizeLoudnessMode.ShouldBe(NormalizeLoudnessMode.LoudNorm);
         }
+
+        [Test]
+        public void Should_Set_FrameRate_From_Profile_When_Specified()
+        {
+            FFmpegProfile ffmpegProfile = TestProfile() with { FrameRate = "29.97" };
+
+            FFmpegPlaybackSettings actual = FFmpegPlaybackSettingsCalculator.CalculateSettings(
+                StreamingMode.TransportStream,
+                ffmpegProfile,
+                TestVersion,
+                new MediaStream(),
+                DateTimeOffset.Now,
+                DateTimeOffset.Now,
+                TimeSpan.Zero,
+                false,
+                StreamInputKind.Vod,
+                None);
+
+            actual.FrameRate.Map(fr => fr.RFrameRate).ShouldBe(Some("29.97"));
+        }
+
+        [Test]
+        public void Should_Fallback_To_NormalizeFramerate_When_Profile_FrameRate_Empty()
+        {
+            FFmpegProfile ffmpegProfile = TestProfile() with { FrameRate = "", NormalizeFramerate = true };
+
+            FFmpegPlaybackSettings actual = FFmpegPlaybackSettingsCalculator.CalculateSettings(
+                StreamingMode.TransportStream,
+                ffmpegProfile,
+                TestVersion,
+                new MediaStream(),
+                DateTimeOffset.Now,
+                DateTimeOffset.Now,
+                TimeSpan.Zero,
+                false,
+                StreamInputKind.Vod,
+                Some(new FrameRate("24")));
+
+            actual.FrameRate.Map(fr => fr.RFrameRate).ShouldBe(Some("24"));
+        }
+
+        [Test]
+        public void Should_Not_Set_FrameRate_When_Profile_Empty_And_NormalizeFramerate_False()
+        {
+            FFmpegProfile ffmpegProfile = TestProfile() with { FrameRate = null, NormalizeFramerate = false };
+
+            FFmpegPlaybackSettings actual = FFmpegPlaybackSettingsCalculator.CalculateSettings(
+                StreamingMode.TransportStream,
+                ffmpegProfile,
+                TestVersion,
+                new MediaStream(),
+                DateTimeOffset.Now,
+                DateTimeOffset.Now,
+                TimeSpan.Zero,
+                false,
+                StreamInputKind.Vod,
+                Some(new FrameRate("24")));
+
+            actual.FrameRate.IsNone.ShouldBeTrue();
+        }
+
+        [Test]
+        public void Should_Set_GopSize_From_Profile_When_Specified()
+        {
+            FFmpegProfile ffmpegProfile = TestProfile() with { GopSize = 60 };
+
+            FFmpegPlaybackSettings actual = FFmpegPlaybackSettingsCalculator.CalculateSettings(
+                StreamingMode.TransportStream,
+                ffmpegProfile,
+                TestVersion,
+                new MediaStream(),
+                DateTimeOffset.Now,
+                DateTimeOffset.Now,
+                TimeSpan.Zero,
+                false,
+                StreamInputKind.Vod,
+                None);
+
+            actual.GopSize.ShouldBe(Some(60));
+        }
+
+        [Test]
+        public void Should_Not_Set_GopSize_When_Profile_GopSize_Null()
+        {
+            FFmpegProfile ffmpegProfile = TestProfile() with { GopSize = null };
+
+            FFmpegPlaybackSettings actual = FFmpegPlaybackSettingsCalculator.CalculateSettings(
+                StreamingMode.TransportStream,
+                ffmpegProfile,
+                TestVersion,
+                new MediaStream(),
+                DateTimeOffset.Now,
+                DateTimeOffset.Now,
+                TimeSpan.Zero,
+                false,
+                StreamInputKind.Vod,
+                None);
+
+            actual.GopSize.IsNone.ShouldBeTrue();
+        }
     }
 
     [TestFixture]

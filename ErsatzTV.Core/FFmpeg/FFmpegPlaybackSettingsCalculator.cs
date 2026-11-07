@@ -113,9 +113,18 @@ public static class FFmpegPlaybackSettingsCalculator
                     result.PadToDesiredResolution = true;
                 }
 
-                if (ffmpegProfile.NormalizeFramerate)
+                if (!string.IsNullOrWhiteSpace(ffmpegProfile.FrameRate))
+                {
+                    result.FrameRate = new FrameRate(ffmpegProfile.FrameRate);
+                }
+                else if (ffmpegProfile.NormalizeFramerate)
                 {
                     result.FrameRate = targetFramerate;
+                }
+
+                if (ffmpegProfile.GopSize.HasValue)
+                {
+                    result.GopSize = ffmpegProfile.GopSize.Value;
                 }
 
                 if (ffmpegProfile.NormalizeColors)
@@ -203,7 +212,10 @@ public static class FFmpegPlaybackSettingsCalculator
                 _ => true
             },
             VideoTrackTimeScale = 90000,
-            FrameRate = FrameRate.DefaultFrameRate
+            FrameRate = !string.IsNullOrWhiteSpace(ffmpegProfile.FrameRate)
+                ? new FrameRate(ffmpegProfile.FrameRate)
+                : FrameRate.DefaultFrameRate,
+            GopSize = ffmpegProfile.GopSize.HasValue ? ffmpegProfile.GopSize.Value : Option<int>.None
         };
 
     private static bool NeedToScale(FFmpegProfile ffmpegProfile, MediaVersion version, string sampleAspectRatio) =>
