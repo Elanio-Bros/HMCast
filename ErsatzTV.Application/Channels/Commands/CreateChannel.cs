@@ -38,4 +38,5 @@ public record CreateChannel(
     int? FallbackMediaItemId = null,
     int? FallbackCollectionId = null,
     int? FallbackPlaylistId = null,
-    bool FallbackIsLoop = true) : IRequest<Either<BaseError, CreateChannelResult>>;
+    bool FallbackIsLoop = true,
+    int? ScreenLayoutId = null) : IRequest<Either<BaseError, CreateChannelResult>>;

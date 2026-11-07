@@ -70,6 +70,7 @@ public class ChannelEditViewModel
     public int? FallbackCollectionId { get; set; }
     public int? FallbackPlaylistId { get; set; }
     public bool FallbackIsLoop { get; set; } = true;
+    public int? ScreenLayoutId { get; set; }
 
     public UpdateChannel ToUpdate() =>
         new(
@@ -109,7 +110,8 @@ public class ChannelEditViewModel
             FallbackMediaItemId,
             FallbackCollectionId,
             FallbackPlaylistId,
-            FallbackIsLoop);
+            FallbackIsLoop,
+            ScreenLayoutId);
 
     public CreateChannel ToCreate() =>
         new(
@@ -148,5 +150,6 @@ public class ChannelEditViewModel
             FallbackMediaItemId,
             FallbackCollectionId,
             FallbackPlaylistId,
-            FallbackIsLoop);
+            FallbackIsLoop,
+            ScreenLayoutId);
 }

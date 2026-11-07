@@ -40,7 +40,8 @@ public record ChannelViewModel(
     int? FallbackMediaItemId = null,
     int? FallbackCollectionId = null,
     int? FallbackPlaylistId = null,
-    bool FallbackIsLoop = true)
+    bool FallbackIsLoop = true,
+    int? ScreenLayoutId = null)
 {
     public string WebEncodedName => WebUtility.UrlEncode(Name);
 }

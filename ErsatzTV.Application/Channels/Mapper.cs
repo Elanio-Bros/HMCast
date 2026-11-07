@@ -43,7 +43,8 @@ internal static class Mapper
             channel.FallbackSlate?.MediaItemId,
             channel.FallbackSlate?.CollectionId,
             channel.FallbackSlate?.PlaylistId,
-            channel.FallbackSlate?.IsLoop ?? true);
+            channel.FallbackSlate?.IsLoop ?? true,
+            channel.ScreenLayoutId);
 
     internal static ChannelResponseModel ProjectToResponseModel(Channel channel) =>
         new(

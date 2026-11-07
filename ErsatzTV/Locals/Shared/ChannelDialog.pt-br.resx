@@ -173,4 +173,34 @@
     <data name="Default_NewChannelName" xml:space="preserve">
         <value>Novo Canal</value>
     </data>
+    <data name="Label_ChannelMode" xml:space="preserve">
+        <value>Modo do Canal</value>
+    </data>
+    <data name="Label_ScreenLayout" xml:space="preserve">
+        <value>Layout de Tela</value>
+    </data>
+    <data name="Option_None" xml:space="preserve">
+        <value>(nenhum)</value>
+    </data>
+    <data name="Label_MusicVideoCreditsMode" xml:space="preserve">
+        <value>Créditos de Videoclipe</value>
+    </data>
+    <data name="MusicVideoCreditsMode_None" xml:space="preserve">
+        <value>Nenhum</value>
+    </data>
+    <data name="MusicVideoCreditsMode_GenerateSubtitles" xml:space="preserve">
+        <value>Gerar Legendas</value>
+    </data>
+    <data name="Label_MusicVideoCreditsTemplate" xml:space="preserve">
+        <value>Modelo de Créditos</value>
+    </data>
+    <data name="Label_SongVideoMode" xml:space="preserve">
+        <value>Modo de Vídeo Musical</value>
+    </data>
+    <data name="SongVideoMode_Default" xml:space="preserve">
+        <value>Padrão</value>
+    </data>
+    <data name="SongVideoMode_WithProgress" xml:space="preserve">
+        <value>Com Barra de Progresso</value>
+    </data>
 </root>

@@ -6,6 +6,7 @@
 @using ErsatzTV.Application.Images
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.MediaItems
+@using ErsatzTV.Application.ScreenLayouts.Queries
 @using ErsatzTV.Application.Templates
 @using ErsatzTV.Validators
 @using FluentValidation.Results
@@ -27,9 +28,27 @@
         else
         {
             <MudForm Model="@_model" @ref="@_form" Validation="@(_validator.ValidateValue)" ValidationDelay="0">
+                <div class="d-flex align-center justify-space-between mb-4 pb-2 border-b">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Label_ChannelMode"]</MudText>
+                    <MudRadioGroup T="ChannelMode" Value="_model.Mode" ValueChanged="OnChannelModeChanged" Class="d-flex gap-4">
+                        <MudRadio Value="ChannelMode.Television" Color="Color.Primary" Dense="true">
+                            <div class="d-flex align-center gap-1">
+                                <MudIcon Icon="@Icons.Material.Filled.Tv" Size="Size.Small"/>
+                                <span>@Loc["Mode_Television"]</span>
+                            </div>
+                        </MudRadio>
+                        <MudRadio Value="ChannelMode.Radio" Color="Color.Secondary" Dense="true">
+                            <div class="d-flex align-center gap-1">
+                                <MudIcon Icon="@Icons.Material.Filled.Radio" Size="Size.Small"/>
+                                <span>@Loc["Mode_Radio"]</span>
+                            </div>
+                        </MudRadio>
+                    </MudRadioGroup>
+                </div>
+
                 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="mud-tabs-rounded">
                     <!-- ABA 1: GERAL -->
-                    <MudTabPanel Text="@Loc["Tab_General"]" Icon="@Icons.Material.Filled.Tv">
+                    <MudTabPanel Text="@Loc["Tab_General"]" Icon="@Icons.Material.Filled.Info">
                         <div class="pt-4">
                             <MudGrid Spacing="2">
                                 <MudItem xs="12" sm="4">
@@ -37,22 +56,6 @@
                                 </MudItem>
                                 <MudItem xs="12" sm="8">
                                     <MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Label="@Loc["Label_ChannelName"]" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" />
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudRadioGroup T="ChannelMode" @bind-Value="_model.Mode">
-                                        <MudRadio Value="ChannelMode.Television" Color="Color.Primary">
-                                            <div class="d-flex align-center gap-1">
-                                                <MudIcon Icon="@Icons.Material.Filled.Tv" Size="Size.Small"/>
-                                                <span>@Loc["Mode_Television"]</span>
-                                            </div>
-                                        </MudRadio>
-                                        <MudRadio Value="ChannelMode.Radio" Color="Color.Secondary">
-                                            <div class="d-flex align-center gap-1">
-                                                <MudIcon Icon="@Icons.Material.Filled.Radio" Size="Size.Small"/>
-                                                <span>@Loc["Mode_Radio"]</span>
-                                            </div>
-                                        </MudRadio>
-                                    </MudRadioGroup>
                                 </MudItem>
                                 <MudItem xs="12" sm="6">
                                     <MudTextField @bind-Value="_model.Group" For="@(() => _model.Group)" Label="@Loc["Label_Group"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
@@ -119,6 +122,36 @@
                                             <MudSelectItem Value="@(ChannelSubtitleMode.Forced)">@Loc["SubtitleMode_Forced"]</MudSelectItem>
                                             <MudSelectItem Value="@(ChannelSubtitleMode.Default)">@Loc["SubtitleMode_Default"]</MudSelectItem>
                                             <MudSelectItem Value="@(ChannelSubtitleMode.Any)">@Loc["SubtitleMode_Any"]</MudSelectItem>
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect T="int?" @bind-Value="_model.ScreenLayoutId" For="@(() => _model.ScreenLayoutId)" Label="@Loc["Label_ScreenLayout"]" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
+                                            <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Option_None"]</MudSelectItem>
+                                            @foreach (ScreenLayoutViewModel screenLayout in _screenLayouts)
+                                            {
+                                                <MudSelectItem T="int?" Value="@screenLayout.Id">@screenLayout.Name</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect @bind-Value="_model.MusicVideoCreditsMode" For="@(() => _model.MusicVideoCreditsMode)" Label="@Loc["Label_MusicVideoCreditsMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
+                                            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.None)">@Loc["MusicVideoCreditsMode_None"]</MudSelectItem>
+                                            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.GenerateSubtitles)">@Loc["MusicVideoCreditsMode_GenerateSubtitles"]</MudSelectItem>
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect @bind-Value="_model.MusicVideoCreditsTemplate" For="@(() => _model.MusicVideoCreditsTemplate)" Label="@Loc["Label_MusicVideoCreditsTemplate"]" Margin="Margin.Dense" Variant="Variant.Outlined" Disabled="@(_model.MusicVideoCreditsMode != ChannelMusicVideoCreditsMode.GenerateSubtitles)">
+                                            <MudSelectItem T="string" Value="@((string)null)">@Loc["Option_None"]</MudSelectItem>
+                                            @foreach (string template in _musicVideoCreditsTemplates)
+                                            {
+                                                <MudSelectItem T="string" Value="@template">@template</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect @bind-Value="_model.SongVideoMode" For="@(() => _model.SongVideoMode)" Label="@Loc["Label_SongVideoMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
+                                            <MudSelectItem Value="@(ChannelSongVideoMode.Default)">@Loc["SongVideoMode_Default"]</MudSelectItem>
+                                            <MudSelectItem Value="@(ChannelSongVideoMode.WithProgress)">@Loc["SongVideoMode_WithProgress"]</MudSelectItem>
                                         </MudSelect>
                                     </MudItem>
                                 }
@@ -235,6 +268,8 @@
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<PlaylistViewModel> _playlists = [];
     private List<NamedMediaItemViewModel> _fallbackMediaItems = [];
+    private List<ScreenLayoutViewModel> _screenLayouts = [];
+    private List<string> _musicVideoCreditsTemplates = [];
 
     private bool _isLoading = true;
     private bool _isSaving;
@@ -244,13 +279,40 @@
     {
         if (_model.Mode == ChannelMode.Radio)
         {
-            var audioProfiles = _ffmpegProfiles.Where(p => !p.NormalizeVideo || p.Name.Contains("Audio", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Radio", StringComparison.OrdinalIgnoreCase)).ToList();
+            var audioProfiles = _ffmpegProfiles
+                .Where(p => !p.NormalizeVideo ||
+                            p.Name.Contains("Rádio", StringComparison.OrdinalIgnoreCase) ||
+                            p.Name.Contains("Radio", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
             if (audioProfiles.Count > 0)
             {
                 return audioProfiles;
             }
         }
+
         return _ffmpegProfiles;
+    }
+
+    private void OnChannelModeChanged(ChannelMode mode)
+    {
+        _model.Mode = mode;
+        if (mode == ChannelMode.Radio)
+        {
+            var filteredProfiles = GetFilteredFFmpegProfiles().ToList();
+            if (!filteredProfiles.Any(p => p.Id == _model.FFmpegProfileId))
+            {
+                var radioProfile = filteredProfiles.FirstOrDefault(p =>
+                    p.Name.Contains("Rádio", StringComparison.OrdinalIgnoreCase) ||
+                    p.Name.Contains("Radio", StringComparison.OrdinalIgnoreCase))
+                    ?? filteredProfiles.FirstOrDefault();
+
+                if (radioProfile != null)
+                {
+                    _model.FFmpegProfileId = radioProfile.Id;
+                }
+            }
+        }
     }
 
     public void Dispose()
@@ -276,6 +338,8 @@
             _mediaCollections = await Mediator.Send(new GetAllCollections(), token);
             _playlists = await Mediator.Send(new GetAllPlaylists(), token);
             _fallbackMediaItems = await Mediator.Send(new GetFallbackMediaItems(), token);
+            _screenLayouts = await Mediator.Send(new GetAllScreenLayouts(), token);
+            _musicVideoCreditsTemplates = await Mediator.Send(new GetMusicVideoCreditTemplates(), token);
 
             if (IsEdit)
             {
@@ -321,12 +385,30 @@
                         _model.IsEnabled = channelViewModel.IsEnabled;
                         _model.ShowInEpg = channelViewModel.ShowInEpg;
                         _model.Mode = channelViewModel.Mode;
+                        _model.ScreenLayoutId = channelViewModel.ScreenLayoutId;
                         _model.PreCache = channelViewModel.PreCache;
                         _model.FallbackSlateMode = channelViewModel.FallbackSlateMode;
                         _model.FallbackMediaItemId = channelViewModel.FallbackMediaItemId;
                         _model.FallbackCollectionId = channelViewModel.FallbackCollectionId;
                         _model.FallbackPlaylistId = channelViewModel.FallbackPlaylistId;
                         _model.FallbackIsLoop = channelViewModel.FallbackIsLoop;
+
+                        if (_model.Mode == ChannelMode.Radio)
+                        {
+                            var filtered = GetFilteredFFmpegProfiles().ToList();
+                            if (!filtered.Any(p => p.Id == _model.FFmpegProfileId))
+                            {
+                                var radioProfile = filtered.FirstOrDefault(p =>
+                                    p.Name.Contains("Rádio", StringComparison.OrdinalIgnoreCase) ||
+                                    p.Name.Contains("Radio", StringComparison.OrdinalIgnoreCase))
+                                    ?? filtered.FirstOrDefault();
+
+                                if (radioProfile != null)
+                                {
+                                    _model.FFmpegProfileId = radioProfile.Id;
+                                }
+                            }
+                        }
                     },
                     () =>
                     {
@@ -343,6 +425,7 @@
                 _model.Number = (maxNumber + 1).ToString();
                 _model.Name = Loc["Default_NewChannelName"];
                 _model.Group = "HMCast";
+                _model.Mode = ChannelMode.Television;
                 _model.FFmpegProfileId = ffmpegSettings.DefaultFFmpegProfileId;
                 _model.StreamingEngine = StreamingEngine.Next;
                 _model.NextEngineTextSubtitleMode = NextEngineTextSubtitleMode.Burn;
