@@ -12,6 +12,7 @@ public class ConfigElementKey
     public static ConfigElementKey MinimumLogLevelSearching => new("log.minimum_level.searching");
     public static ConfigElementKey MinimumLogLevelStreaming => new("log.minimum_level.streaming");
     public static ConfigElementKey MinimumLogLevelHttp => new("log.minimum_level.http");
+    public static ConfigElementKey BrowserPath => new("browser.executable_path");
     public static ConfigElementKey FFmpegPath => new("ffmpeg.ffmpeg_path");
     public static ConfigElementKey FFprobePath => new("ffmpeg.ffprobe_path");
     public static ConfigElementKey FFmpegMacOSBundledAdopted => new("ffmpeg.macos_bundled_adopted");

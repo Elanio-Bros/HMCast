@@ -12,11 +12,20 @@ namespace ErsatzTV.Core.Streaming;
 
 public class ScreenLayoutEngine : IScreenLayoutEngine
 {
+    private readonly ICustomPageRenderer _customPageRenderer;
     private readonly ILogger<ScreenLayoutEngine> _logger;
 
-    public ScreenLayoutEngine(ILogger<ScreenLayoutEngine> logger)
+    public ScreenLayoutEngine(
+        ICustomPageRenderer customPageRenderer,
+        ILogger<ScreenLayoutEngine> logger)
     {
+        _customPageRenderer = customPageRenderer;
         _logger = logger;
+    }
+
+    public ScreenLayoutEngine(ILogger<ScreenLayoutEngine> logger)
+        : this(null, logger)
+    {
     }
 
     public Option<ScreenLayout> ResolveActiveLayout(ProgramScheduleItem scheduleItem, Playout playout, Channel channel)
@@ -197,7 +206,74 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
                     break;
 
                 case ScreenLayoutElementType.CustomPage:
-                    _logger.LogDebug("CustomPage layout element {Name} aguarda T2.6", element.Name);
+                    if (_customPageRenderer == null)
+                    {
+                        _logger.LogWarning("ICustomPageRenderer não disponível; CustomPage '{Name}' ignorado", element.Name);
+                        break;
+                    }
+
+                    int targetWidth = element.Width > 1.0 ? (int)element.Width : (int)Math.Round((element.Width > 0 ? element.Width : 1.0) * videoWidth);
+                    int targetHeight = element.Height > 1.0 ? (int)element.Height : (int)Math.Round((element.Height > 0 ? element.Height : 1.0) * videoHeight);
+                    int fps = element.AnimationFps > 0 ? element.AnimationFps : 30;
+
+                    var renderRequest = new CustomPageRenderRequest(
+                        element.HtmlContent,
+                        element.CssContent,
+                        element.AnimationDurationSeconds,
+                        fps,
+                        targetWidth,
+                        targetHeight);
+
+                    CustomPageRenderResult cachedResult = _customPageRenderer.GetCachedResult(renderRequest);
+
+                    // Nunca renderizar na hora da transmissão: se o clipe ainda não estiver pronto, o elemento é ignorado e um aviso vai para o log
+                    if (cachedResult == null ||
+                        cachedResult.Status != CustomPageRenderStatus.Ready ||
+                        string.IsNullOrEmpty(cachedResult.ContentPath) ||
+                        !System.IO.File.Exists(cachedResult.ContentPath))
+                    {
+                        _logger.LogWarning(
+                            "CustomPage layout element '{Name}' não está pronto (Status: {Status}); elemento ignorado para não bloquear o stream",
+                            element.Name,
+                            cachedResult?.Status.ToString() ?? "None");
+                        break;
+                    }
+
+                    // Elemento pronto: entra no pipeline como Imagem (estático) ou Vídeo em loop (animado)
+                    if (cachedResult.IsVideo)
+                    {
+                        inputs.Add(cachedResult.ContentPath);
+                        inputOptions.Add("-stream_loop -1");
+
+                        var overlayFilter = new ScreenLayoutOverlayFilter(
+                            posX,
+                            posY,
+                            element.Opacity,
+                            timeWindowStart,
+                            timeWindowEnd,
+                            element.FadeInMs,
+                            element.FadeOutMs,
+                            isVideoLoop: true);
+
+                        filterSteps.Add(overlayFilter.Filter);
+                    }
+                    else
+                    {
+                        inputs.Add(cachedResult.ContentPath);
+                        inputOptions.Add(string.Empty);
+
+                        var overlayFilter = new ScreenLayoutOverlayFilter(
+                            posX,
+                            posY,
+                            element.Opacity,
+                            timeWindowStart,
+                            timeWindowEnd,
+                            element.FadeInMs,
+                            element.FadeOutMs,
+                            isVideoLoop: false);
+
+                        filterSteps.Add(overlayFilter.Filter);
+                    }
                     break;
             }
         }

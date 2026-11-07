@@ -938,6 +938,7 @@ public class Startup
         services.AddScoped<IDirectSourcePlayoutBuilder, DirectSourcePlayoutBuilder>();
         services.AddScoped<IUniversalPlayoutRouter, UniversalPlayoutRouter>();
         services.AddScoped<IPlayoutCalendarEvaluator, PlayoutCalendarEvaluator>();
+        services.AddSingleton<ICustomPageRenderer, CustomPageRenderer>();
         services.AddScoped<IScreenLayoutEngine, ScreenLayoutEngine>();
         services.AddScoped<IChannelFallbackSlateService, ChannelFallbackSlateService>();
         services.AddScoped<IPlayoutTimeShifter, PlayoutTimeShifter>();

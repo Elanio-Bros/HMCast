@@ -534,4 +534,173 @@ public class ScreenLayoutEngineTests
         result.FilterComplexSteps.Count.ShouldBe(1);
         result.FilterComplexSteps[0].ShouldContain(":enable='between(t,10.0,25.0)'");
     }
+
+    [Test]
+    public void CustomPage_When_Render_Is_Pending_Should_Not_Add_Filters_And_Not_Block_Stream()
+    {
+        var renderer = Substitute.For<ICustomPageRenderer>();
+        renderer.GetCachedResult(Arg.Any<CustomPageRenderRequest>())
+            .Returns(new CustomPageRenderResult("test_hash", CustomPageRenderStatus.Pending, null, false));
+
+        var engine = new ScreenLayoutEngine(renderer, _logger);
+
+        var element = new ScreenLayoutElement
+        {
+            Id = 1,
+            Name = "PendingCustomPage",
+            ElementType = ScreenLayoutElementType.CustomPage,
+            HtmlContent = "<div>Loading...</div>",
+            CssContent = "div { color: red; }",
+            X = 0,
+            Y = 0
+        };
+
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement> { element }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-5).UtcDateTime,
+            Finish = now.AddMinutes(25).UtcDateTime,
+            FillerKind = FillerKind.None
+        };
+
+        ScreenLayoutFilterResult result = engine.GenerateFilterSteps(
+            layout,
+            playoutItem,
+            now,
+            1920,
+            1080);
+
+        // O elemento não deve gerar inputs nem filtros para não bloquear a transmissão
+        result.FilterComplexSteps.Count.ShouldBe(0);
+        result.AdditionalInputs.Count.ShouldBe(0);
+        result.AdditionalInputOptions.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void CustomPage_When_Ready_Static_Image_Should_Add_Overlay_Filter()
+    {
+        var tempPng = System.IO.Path.GetTempFileName();
+        System.IO.File.WriteAllText(tempPng, "fake_png");
+
+        try
+        {
+            var renderer = Substitute.For<ICustomPageRenderer>();
+            renderer.GetCachedResult(Arg.Any<CustomPageRenderRequest>())
+                .Returns(new CustomPageRenderResult("static_hash", CustomPageRenderStatus.Ready, tempPng, IsVideo: false));
+
+            var engine = new ScreenLayoutEngine(renderer, _logger);
+
+            var element = new ScreenLayoutElement
+            {
+                Id = 1,
+                Name = "StaticCustomPage",
+                ElementType = ScreenLayoutElementType.CustomPage,
+                HtmlContent = "<div>Title</div>",
+                CssContent = "div { color: white; }",
+                X = 0.1,
+                Y = 0.2
+            };
+
+            var layout = new ScreenLayout
+            {
+                Elements = new List<ScreenLayoutElement> { element }
+            };
+
+            var now = DateTimeOffset.UtcNow;
+            var playoutItem = new PlayoutItem
+            {
+                Start = now.AddMinutes(-5).UtcDateTime,
+                Finish = now.AddMinutes(25).UtcDateTime,
+                FillerKind = FillerKind.None
+            };
+
+            ScreenLayoutFilterResult result = engine.GenerateFilterSteps(
+                layout,
+                playoutItem,
+                now,
+                1920,
+                1080);
+
+            result.AdditionalInputs.Count.ShouldBe(1);
+            result.AdditionalInputs[0].ShouldBe(tempPng);
+            result.AdditionalInputOptions[0].ShouldBe(string.Empty);
+            result.FilterComplexSteps.Count.ShouldBe(1);
+            result.FilterComplexSteps[0].ShouldContain("overlay=");
+            result.FilterComplexSteps[0].ShouldNotContain("repeat");
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempPng))
+            {
+                System.IO.File.Delete(tempPng);
+            }
+        }
+    }
+
+    [Test]
+    public void CustomPage_When_Ready_Animated_Video_Should_Add_Video_Loop_Filter()
+    {
+        var tempMov = System.IO.Path.GetTempFileName();
+        System.IO.File.WriteAllText(tempMov, "fake_mov");
+
+        try
+        {
+            var renderer = Substitute.For<ICustomPageRenderer>();
+            renderer.GetCachedResult(Arg.Any<CustomPageRenderRequest>())
+                .Returns(new CustomPageRenderResult("anim_hash", CustomPageRenderStatus.Ready, tempMov, IsVideo: true));
+
+            var engine = new ScreenLayoutEngine(renderer, _logger);
+
+            var element = new ScreenLayoutElement
+            {
+                Id = 2,
+                Name = "AnimatedCustomPage",
+                ElementType = ScreenLayoutElementType.CustomPage,
+                HtmlContent = "<div class='pulse'>Logo</div>",
+                CssContent = "@keyframes pulse { 0% { opacity: 0; } 100% { opacity: 1; } }",
+                AnimationDurationSeconds = 2,
+                AnimationFps = 30,
+                X = 0.05,
+                Y = 0.05
+            };
+
+            var layout = new ScreenLayout
+            {
+                Elements = new List<ScreenLayoutElement> { element }
+            };
+
+            var now = DateTimeOffset.UtcNow;
+            var playoutItem = new PlayoutItem
+            {
+                Start = now.AddMinutes(-5).UtcDateTime,
+                Finish = now.AddMinutes(25).UtcDateTime,
+                FillerKind = FillerKind.None
+            };
+
+            ScreenLayoutFilterResult result = engine.GenerateFilterSteps(
+                layout,
+                playoutItem,
+                now,
+                1920,
+                1080);
+
+            result.AdditionalInputs.Count.ShouldBe(1);
+            result.AdditionalInputs[0].ShouldBe(tempMov);
+            result.AdditionalInputOptions[0].ShouldBe("-stream_loop -1");
+            result.FilterComplexSteps.Count.ShouldBe(1);
+            result.FilterComplexSteps[0].ShouldContain("eof_action=repeat:shortest=0");
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempMov))
+            {
+                System.IO.File.Delete(tempMov);
+            }
+        }
+    }
 }

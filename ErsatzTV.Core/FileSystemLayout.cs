@@ -21,6 +21,7 @@ public static class FileSystemLayout
     public static readonly string LegacyImageCacheFolder;
     public static readonly string ResourcesCacheFolder;
     public static readonly string ChannelGuideCacheFolder;
+    public static readonly string ScreenLayoutCacheFolder;
 
     public static readonly string PlexSecretsPath;
     public static readonly string JellyfinSecretsPath;
@@ -149,6 +150,7 @@ public static class FileSystemLayout
         LegacyImageCacheFolder = Path.Combine(AppDataFolder, "cache", "images");
         ResourcesCacheFolder = Path.Combine(AppDataFolder, "cache", "resources");
         ChannelGuideCacheFolder = Path.Combine(AppDataFolder, "cache", "channel-guide");
+        ScreenLayoutCacheFolder = Path.Combine(AppDataFolder, "cache", "screen-layouts");
 
         PlexSecretsPath = Path.Combine(AppDataFolder, "plex-secrets.json");
         JellyfinSecretsPath = Path.Combine(AppDataFolder, "jellyfin-secrets.json");

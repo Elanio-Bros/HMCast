@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Infrastructure.Data;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +50,9 @@ public record SaveScreenLayout(
     List<ScreenLayoutElementDto> Elements = null,
     List<ScreenLayoutRuleDto> Rules = null) : IRequest<Either<BaseError, int>>;
 
-public class SaveScreenLayoutHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class SaveScreenLayoutHandler(
+    IDbContextFactory<TvContext> dbContextFactory,
+    ICustomPageRenderer customPageRenderer = null)
     : IRequestHandler<SaveScreenLayout, Either<BaseError, int>>
 {
     public async Task<Either<BaseError, int>> Handle(
@@ -127,6 +131,33 @@ public class SaveScreenLayoutHandler(IDbContextFactory<TvContext> dbContextFacto
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (customPageRenderer != null && layout.Elements != null)
+        {
+            int layoutW = request.AspectRatio == "4:3" ? 1440 : 1920;
+            int layoutH = 1080;
+
+            foreach (var el in layout.Elements)
+            {
+                if (el.ElementType == ScreenLayoutElementType.CustomPage &&
+                    (!string.IsNullOrWhiteSpace(el.HtmlContent) || !string.IsNullOrWhiteSpace(el.CssContent)))
+                {
+                    int elW = el.Width > 1.0 ? (int)el.Width : (int)Math.Round((el.Width > 0 ? el.Width : 1.0) * layoutW);
+                    int elH = el.Height > 1.0 ? (int)el.Height : (int)Math.Round((el.Height > 0 ? el.Height : 1.0) * layoutH);
+                    int fps = el.AnimationFps > 0 ? el.AnimationFps : 30;
+
+                    var renderRequest = new CustomPageRenderRequest(
+                        el.HtmlContent,
+                        el.CssContent,
+                        el.AnimationDurationSeconds,
+                        fps,
+                        elW,
+                        elH);
+
+                    customPageRenderer.EnqueueRender(renderRequest);
+                }
+            }
+        }
 
         return layout.Id;
     }

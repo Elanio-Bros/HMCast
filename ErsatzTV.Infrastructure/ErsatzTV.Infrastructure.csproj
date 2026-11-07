@@ -31,6 +31,7 @@
         </PackageReference>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.15" />
         <PackageReference Include="Newtonsoft.Json.Schema" Version="4.0.2" />
+        <PackageReference Include="PuppeteerSharp" Version="25.15.0" />
         <PackageReference Include="Refit" Version="16.3.0" />
         <PackageReference Include="Refit.Newtonsoft.Json" Version="16.3.0" />
         <PackageReference Include="Refit.Xml" Version="16.3.0" />
