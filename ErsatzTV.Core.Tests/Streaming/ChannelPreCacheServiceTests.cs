@@ -308,7 +308,79 @@ public class ChannelPreCacheServiceTests
         stopwatch.Stop();
 
         double averageMicroseconds = (stopwatch.Elapsed.TotalMilliseconds * 1000.0) / iterations;
+        TestContext.WriteLine($"Performance_ZeroDelay_Access medido: {averageMicroseconds:F4} µs por lookup ({iterations} iterações em {stopwatch.Elapsed.TotalMilliseconds:F2} ms)");
         // Lookup em RAM deve ser instantâneo (< 100 microssegundos por operação)
         averageMicroseconds.ShouldBeLessThan(100.0);
+    }
+
+    [Test]
+    public async Task GetPreCachedSession_Hit_Should_Return_Cached_Session()
+    {
+        var channel = new Channel(Guid.NewGuid())
+        {
+            Id = 101,
+            Number = "101.1",
+            IdleBehavior = ChannelIdleBehavior.PreCache,
+            IsEnabled = true
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var movie = new Movie
+        {
+            Id = 55,
+            MediaVersions = new List<MediaVersion>
+            {
+                new()
+                {
+                    MediaFiles = new List<MediaFile>
+                    {
+                        new() { Path = "/media/movies/matrix.mp4" }
+                    }
+                }
+            }
+        };
+
+        var currentItem = new PlayoutItem
+        {
+            MediaItem = movie,
+            Start = now.AddMinutes(-5).UtcDateTime,
+            Finish = now.AddMinutes(25).UtcDateTime
+        };
+
+        var playout = new Playout
+        {
+            IsEnabled = true,
+            Items = new List<PlayoutItem> { currentItem }
+        };
+
+        channel.Playouts = new List<Playout> { playout };
+        _channelRepository.GetByNumber("101.1").Returns(channel);
+
+        await _service.WarmupChannel("101.1", CancellationToken.None);
+
+        var sw = Stopwatch.StartNew();
+        var maybeSession = _service.GetPreCachedSession("101.1");
+        sw.Stop();
+
+        maybeSession.IsSome.ShouldBeTrue();
+        foreach (PreCachedChannelSession session in maybeSession)
+        {
+            session.ChannelNumber.ShouldBe("101.1");
+            session.MediaFilePath.ShouldBe("/media/movies/matrix.mp4");
+            session.CurrentItem.ShouldBe(currentItem);
+        }
+
+        TestContext.WriteLine($"GetPreCachedSession HIT medido em {sw.Elapsed.TotalMilliseconds:F4} ms");
+    }
+
+    [Test]
+    public void GetPreCachedSession_Miss_Should_Return_None_When_Channel_Not_PreCached()
+    {
+        var sw = Stopwatch.StartNew();
+        var maybeSession = _service.GetPreCachedSession("999.9");
+        sw.Stop();
+
+        maybeSession.IsNone.ShouldBeTrue();
+        TestContext.WriteLine($"GetPreCachedSession MISS medido em {sw.Elapsed.TotalMilliseconds:F4} ms");
     }
 }

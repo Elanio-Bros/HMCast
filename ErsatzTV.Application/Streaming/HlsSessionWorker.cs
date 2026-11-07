@@ -37,6 +37,8 @@ public class HlsSessionWorker : IHlsSessionWorker
     private readonly ILocalFileSystem _localFileSystem;
     private readonly ILogger<HlsSessionWorker> _logger;
     private readonly IMediator _mediator;
+    private readonly IChannelPreCacheService _channelPreCacheService;
+    private bool _isPreCacheChannel;
     private readonly SemaphoreSlim _slim = new(1, 1);
     private readonly Lock _sync = new();
     private readonly Option<FrameRate> _targetFramerate;
@@ -69,6 +71,7 @@ public class HlsSessionWorker : IHlsSessionWorker
     {
         _serviceScope = serviceScopeFactory.CreateScope();
         _mediator = _serviceScope.ServiceProvider.GetRequiredService<IMediator>();
+        _channelPreCacheService = _serviceScope.ServiceProvider.GetService<IChannelPreCacheService>();
         _graphicsEngine = graphicsEngine;
         _outputFormatKind = outputFormatKind;
         _hlsInitSegmentCache = hlsInitSegmentCache;
@@ -209,6 +212,11 @@ public class HlsSessionWorker : IHlsSessionWorker
             _transcodedUntil = DateTimeOffset.Now;
             PlaylistStart = _transcodedUntil;
             _channelStart = _transcodedUntil;
+
+            Option<ChannelViewModel> maybeChannel = await _mediator.Send(
+                new GetChannelByNumber(_channelNumber),
+                cancellationToken);
+            _isPreCacheChannel = maybeChannel.Exists(c => c.IdleBehavior == ChannelIdleBehavior.PreCache);
 
             Option<int> maybePlayoutId = await _mediator.Send(
                 new GetPlayoutIdByChannelNumber(_channelNumber),
@@ -427,9 +435,11 @@ public class HlsSessionWorker : IHlsSessionWorker
 
     private async Task<bool> Transcode(bool realtime, CancellationToken cancellationToken)
     {
+        var sw = Stopwatch.StartNew();
         try
         {
             bool wasSeekAndWorkAhead = _state is HlsSessionState.SeekAndWorkAhead;
+            bool isPreCacheHit = _isPreCacheChannel && (_channelPreCacheService?.GetPreCachedSession(_channelNumber).IsSome ?? false);
 
             if (!realtime)
             {
@@ -562,6 +572,25 @@ public class HlsSessionWorker : IHlsSessionWorker
                     }
 
                     var progressParser = new FFmpegProgress();
+
+                    sw.Stop();
+                    if (_isPreCacheChannel)
+                    {
+                        if (isPreCacheHit)
+                        {
+                            _logger.LogInformation(
+                                "precache_hit: {ElapsedMilliseconds} ms to start ffmpeg for channel {ChannelNumber}",
+                                sw.ElapsedMilliseconds,
+                                _channelNumber);
+                        }
+                        else
+                        {
+                            _logger.LogInformation(
+                                "precache_miss: {ElapsedMilliseconds} ms to start ffmpeg for channel {ChannelNumber}",
+                                sw.ElapsedMilliseconds,
+                                _channelNumber);
+                        }
+                    }
 
                     CommandResult commandResult = await processWithPipe
                         .WithWorkingDirectory(_workingDirectory)

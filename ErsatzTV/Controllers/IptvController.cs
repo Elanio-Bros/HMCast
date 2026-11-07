@@ -88,11 +88,16 @@ public class IptvController : StreamingControllerBase
         [FromQuery]
         string mode = null)
     {
+        var sw = Stopwatch.StartNew();
+
         Option<ChannelViewModel> maybeChannel = await _mediator.Send(new GetChannelByNumber(channelNumber));
         if (maybeChannel.IsNone || !await maybeChannel.Map(c => c.IsEnabled).IfNoneAsync(false))
         {
             return NotFound();
         }
+
+        bool isPreCacheChannel = maybeChannel.Exists(c => c.IdleBehavior == ChannelIdleBehavior.PreCache);
+        bool isPreCacheHit = false;
 
         // if mode is "unspecified" - find the configured mode and set it or redirect
         if (string.IsNullOrWhiteSpace(mode) || mode == "mixed")
@@ -131,16 +136,20 @@ public class IptvController : StreamingControllerBase
         }
 
         // HMCast 3.0: Verifica se o canal possui sessão pré-aquecida em RAM com seek zero-delay (< 200ms)
-        if (_channelPreCacheService != null)
+        if (_channelPreCacheService != null && isPreCacheChannel)
         {
             var maybePreCached = _channelPreCacheService.GetPreCachedSession(channelNumber);
-            foreach (var preCached in maybePreCached)
+            if (maybePreCached.IsSome)
             {
-                _logger.LogInformation(
-                    "Channel {ChannelNumber} tuned using PreCache RAM zero-delay session (Prepared at {PreparedAt}, Seek {Seek})",
-                    channelNumber,
-                    preCached.PreparedAt,
-                    preCached.CurrentSeek);
+                isPreCacheHit = true;
+                foreach (var preCached in maybePreCached)
+                {
+                    _logger.LogInformation(
+                        "Channel {ChannelNumber} tuned using PreCache RAM zero-delay session (Prepared at {PreparedAt}, Seek {Seek})",
+                        channelNumber,
+                        preCached.PreparedAt,
+                        preCached.CurrentSeek);
+                }
             }
         }
 
@@ -182,6 +191,26 @@ public class IptvController : StreamingControllerBase
                     }
 
                     process.Start();
+                    sw.Stop();
+
+                    if (isPreCacheChannel)
+                    {
+                        if (isPreCacheHit)
+                        {
+                            _logger.LogInformation(
+                                "precache_hit: {ElapsedMilliseconds} ms to start ffmpeg for channel {ChannelNumber}",
+                                sw.ElapsedMilliseconds,
+                                channelNumber);
+                        }
+                        else
+                        {
+                            _logger.LogInformation(
+                                "precache_miss: {ElapsedMilliseconds} ms to start ffmpeg for channel {ChannelNumber}",
+                                sw.ElapsedMilliseconds,
+                                channelNumber);
+                        }
+                    }
+
                     return new FileStreamResult(process.StandardOutput.BaseStream, "video/mp2t");
                 },
                 error => BadRequest(error.Value)));

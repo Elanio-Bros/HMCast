@@ -96,6 +96,12 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
                 goto SkipDbPlayoutItemQuery;
             }
         }
+        else if (channel.IdleBehavior == ChannelIdleBehavior.PreCache)
+        {
+            _logger.LogInformation(
+                "Channel {ChannelNumber} pre-cache MISS: falling back to database query",
+                channel.Number);
+        }
 
         int targetChannelId = channel.MirrorSourceChannelId ?? channel.Id;
         List<Playout> channelPlayouts = await dbContext.Playouts
