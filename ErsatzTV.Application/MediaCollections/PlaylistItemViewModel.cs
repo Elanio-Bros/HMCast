@@ -13,4 +13,6 @@ public record PlaylistItemViewModel(
     PlaybackOrder PlaybackOrder,
     int? Count,
     bool PlayAll,
-    bool IncludeInProgramGuide);
+    bool IncludeInProgramGuide,
+    bool IsRerun = false,
+    int? RerunWindowDays = null);

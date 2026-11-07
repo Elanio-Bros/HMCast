@@ -722,10 +722,21 @@ public class SequentialPlayoutBuilder(
                 continue;
             }
 
+            List<MediaItem> candidateItems = items;
+            if (playlistItem.IsRerun)
+            {
+                candidateItems = RerunMediaFilter.FilterForRerun(
+                    items,
+                    referenceData?.PlayoutHistory,
+                    start,
+                    playlistItem.RerunWindowDays,
+                    logger);
+            }
+
             List<MediaItem> sortedItems = playlistItem.PlaybackOrder switch
             {
-                PlaybackOrder.Shuffle or PlaybackOrder.Random => items.OrderBy(_ => new Random(playout.Seed).Next()).ToList(),
-                _ => items
+                PlaybackOrder.Shuffle or PlaybackOrder.Random => candidateItems.OrderBy(_ => new Random(playout.Seed).Next()).ToList(),
+                _ => candidateItems
             };
 
             if (playlistItem.Count.HasValue && !playlistItem.PlayAll && playlistItem.Count.Value > 0)

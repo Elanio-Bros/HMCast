@@ -534,12 +534,23 @@ public class PlayoutBuilder : IPlayoutBuilder
                 .FirstOrDefault(item => CollectionKey.ForScheduleItem(item) == collectionKey);
             foreach (var scheduleItem in maybeScheduleItem)
             {
+                List<MediaItem> candidateItems = mediaItems;
+                if (scheduleItem.IsRerun)
+                {
+                    candidateItems = RerunMediaFilter.FilterForRerun(
+                        mediaItems,
+                        referenceData.PlayoutHistory,
+                        playoutStart,
+                        scheduleItem.RerunWindowDays,
+                        _logger);
+                }
+
                 IMediaCollectionEnumerator enumerator =
                     await GetMediaCollectionEnumerator(
                         playout,
                         activeSchedule,
                         collectionKey,
-                        mediaItems,
+                        candidateItems,
                         scheduleItem.PlaybackOrder,
                         scheduleItem.MarathonGroupBy,
                         scheduleItem.MarathonShuffleGroups,

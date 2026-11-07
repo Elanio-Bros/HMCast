@@ -17,5 +17,10 @@ public class PlaylistItem
     public int? Count { get; set; }
     public bool PlayAll { get; set; }
     public bool IncludeInProgramGuide { get; set; }
+
+    // Reprise Nativa
+    public bool IsRerun { get; set; }
+    public int? RerunWindowDays { get; set; }
+
     public List<PlaylistItemCommercial> Commercials { get; set; } = new();
 }

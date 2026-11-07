@@ -1803,6 +1803,9 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                     b.Property<int>("Index")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsRerun")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<int?>("MediaItemId")
                         .HasColumnType("int");
 
@@ -1813,6 +1816,9 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PlaylistId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RerunWindowDays")
                         .HasColumnType("int");
 
                     b.Property<int?>("SmartCollectionId")

@@ -51,5 +51,7 @@ internal static class Mapper
             playlistItem.PlaybackOrder,
             playlistItem.Count,
             playlistItem.PlayAll,
-            playlistItem.IncludeInProgramGuide);
+            playlistItem.IncludeInProgramGuide,
+            playlistItem.IsRerun,
+            playlistItem.RerunWindowDays);
 }

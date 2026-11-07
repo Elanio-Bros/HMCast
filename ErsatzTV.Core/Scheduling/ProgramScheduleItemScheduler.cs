@@ -1,5 +1,6 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
@@ -11,6 +12,14 @@ namespace ErsatzTV.Core.Scheduling;
 public class ProgramScheduleItemScheduler(ILogger logger, IMediaCollectionRepository mediaCollectionRepository = null)
     : PlayoutModeSchedulerBase<ProgramScheduleItem>(logger)
 {
+    public static List<MediaItem> FilterForRerun(
+        List<MediaItem> candidateItems,
+        IEnumerable<PlayoutHistory> history,
+        DateTimeOffset now,
+        int? windowDays,
+        ILogger schedulerLogger = null) =>
+        RerunMediaFilter.FilterForRerun(candidateItems, history, now, windowDays, schedulerLogger);
+
     protected override string SchedulingContextName => "ProgramScheduleItem";
 
     public override PlayoutSchedulerResult Schedule(
