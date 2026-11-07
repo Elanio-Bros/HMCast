@@ -44,6 +44,9 @@ public class FFmpegProfileEditViewModel
         AllowBFrames = viewModel.AllowBFrames;
         BitDepth = viewModel.BitDepth;
         TonemapAlgorithm = viewModel.TonemapAlgorithm;
+        FrameRate = viewModel.FrameRate;
+        GopSize = viewModel.GopSize;
+        EncoderPreset = viewModel.EncoderPreset ?? viewModel.VideoPreset;
     }
 
     public int AudioBitrate { get; set; }
@@ -151,6 +154,13 @@ public class FFmpegProfileEditViewModel
     }
 
     public string VideoPreset { get; set; }
+    public string FrameRate { get; set; }
+    public int? GopSize { get; set; }
+    public string EncoderPreset
+    {
+        get => VideoPreset;
+        set => VideoPreset = value;
+    }
     public bool AllowBFrames { get; set; }
     public FFmpegProfileBitDepth BitDepth { get; set; }
     public FFmpegProfileTonemapAlgorithm TonemapAlgorithm { get; set; }
@@ -186,7 +196,10 @@ public class FFmpegProfileEditViewModel
             AudioSampleRate,
             NormalizeFramerate,
             NormalizeColors,
-            DeinterlaceVideo
+            DeinterlaceVideo,
+            FrameRate,
+            GopSize,
+            EncoderPreset
         );
 
     public UpdateFFmpegProfile ToUpdate() =>
@@ -221,6 +234,9 @@ public class FFmpegProfileEditViewModel
             AudioSampleRate,
             NormalizeFramerate,
             NormalizeColors,
-            DeinterlaceVideo
+            DeinterlaceVideo,
+            FrameRate,
+            GopSize,
+            EncoderPreset
         );
 }

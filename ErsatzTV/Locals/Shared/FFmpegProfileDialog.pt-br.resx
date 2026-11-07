@@ -1,0 +1,233 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Tab_General" xml:space="preserve">
+        <value>Geral</value>
+    </data>
+    <data name="Tab_Video" xml:space="preserve">
+        <value>Vídeo</value>
+    </data>
+    <data name="Tab_Audio" xml:space="preserve">
+        <value>Áudio</value>
+    </data>
+    <data name="Tab_Advanced" xml:space="preserve">
+        <value>Avançado</value>
+    </data>
+    <data name="Label_ProfileName" xml:space="preserve">
+        <value>Nome do Perfil FFmpeg</value>
+    </data>
+    <data name="Label_ThreadCount" xml:space="preserve">
+        <value>Threads (0 = Automático)</value>
+    </data>
+    <data name="Checkbox_NormalizeVideo" xml:space="preserve">
+        <value>Normalizar Vídeo</value>
+    </data>
+    <data name="Checkbox_NormalizeFramerate" xml:space="preserve">
+        <value>Normalizar FPS</value>
+    </data>
+    <data name="Checkbox_NormalizeColors" xml:space="preserve">
+        <value>Normalizar Cores</value>
+    </data>
+    <data name="Checkbox_DeinterlaceVideo" xml:space="preserve">
+        <value>Auto-Desentrelaçamento</value>
+    </data>
+    <data name="Checkbox_AllowBFrames" xml:space="preserve">
+        <value>Permitir B-Frames</value>
+    </data>
+    <data name="Label_Resolution" xml:space="preserve">
+        <value>Resolução Broadcast</value>
+    </data>
+    <data name="Label_VideoFormat" xml:space="preserve">
+        <value>Codec de Vídeo</value>
+    </data>
+    <data name="VideoFormat_H264" xml:space="preserve">
+        <value>H.264 / AVC (Máxima Compatibilidade)</value>
+    </data>
+    <data name="VideoFormat_Hevc" xml:space="preserve">
+        <value>H.265 / HEVC (Alta Eficiência)</value>
+    </data>
+    <data name="VideoFormat_Mpeg2Video" xml:space="preserve">
+        <value>MPEG-2 (Legado Broadcast)</value>
+    </data>
+    <data name="Label_VideoBitrate" xml:space="preserve">
+        <value>Bitrate de Vídeo (kBit/s)</value>
+    </data>
+    <data name="Label_VideoBufferSize" xml:space="preserve">
+        <value>Buffer de Vídeo (kBit)</value>
+    </data>
+    <data name="Label_BitDepth" xml:space="preserve">
+        <value>Profundidade de Cor</value>
+    </data>
+    <data name="BitDepth_EightBit" xml:space="preserve">
+        <value>8-bit SDR</value>
+    </data>
+    <data name="BitDepth_TenBit" xml:space="preserve">
+        <value>10-bit HDR</value>
+    </data>
+    <data name="Label_ScalingBehavior" xml:space="preserve">
+        <value>Comportamento de Escala</value>
+    </data>
+    <data name="ScalingBehavior_ScaleAndPad" xml:space="preserve">
+        <value>Escalar com Barras Pretas (Scale &amp; Pad)</value>
+    </data>
+    <data name="ScalingBehavior_Stretch" xml:space="preserve">
+        <value>Esticar para Preencher (Stretch)</value>
+    </data>
+    <data name="ScalingBehavior_Crop" xml:space="preserve">
+        <value>Cortar Bordas Excedentes (Crop)</value>
+    </data>
+    <data name="Label_FrameRate" xml:space="preserve">
+        <value>Taxa de Quadros (FPS)</value>
+    </data>
+    <data name="FrameRate_Auto" xml:space="preserve">
+        <value>Automático / Origem</value>
+    </data>
+    <data name="FPS_24" xml:space="preserve">
+        <value>24 fps</value>
+    </data>
+    <data name="FPS_25" xml:space="preserve">
+        <value>25 fps (PAL)</value>
+    </data>
+    <data name="FPS_30" xml:space="preserve">
+        <value>30 fps (NTSC)</value>
+    </data>
+    <data name="FPS_50" xml:space="preserve">
+        <value>50 fps</value>
+    </data>
+    <data name="FPS_60" xml:space="preserve">
+        <value>60 fps</value>
+    </data>
+    <data name="Label_GopSize" xml:space="preserve">
+        <value>Tamanho do GOP (Intervalo de Keyframes)</value>
+    </data>
+    <data name="GopSize_Help" xml:space="preserve">
+        <value>Contagem de frames (ex: 12-240) ou vazio para padrão</value>
+    </data>
+    <data name="Label_EncoderPreset" xml:space="preserve">
+        <value>Preset do Encoder</value>
+    </data>
+    <data name="Preset_Auto" xml:space="preserve">
+        <value>Automático / Padrão</value>
+    </data>
+    <data name="Preset_Ultrafast" xml:space="preserve">
+        <value>ultrafast</value>
+    </data>
+    <data name="Preset_Superfast" xml:space="preserve">
+        <value>superfast</value>
+    </data>
+    <data name="Preset_Veryfast" xml:space="preserve">
+        <value>veryfast</value>
+    </data>
+    <data name="Preset_Faster" xml:space="preserve">
+        <value>faster</value>
+    </data>
+    <data name="Preset_Fast" xml:space="preserve">
+        <value>fast</value>
+    </data>
+    <data name="Preset_Medium" xml:space="preserve">
+        <value>medium</value>
+    </data>
+    <data name="Preset_Slow" xml:space="preserve">
+        <value>slow</value>
+    </data>
+    <data name="Alert_NormalizeVideoDisabled" xml:space="preserve">
+        <value>Normalização de Vídeo desativada. O fluxo de vídeo original será repassado diretamente (Stream Passthrough). Ideal para canais de Rádio Web com áudio puro.</value>
+    </data>
+    <data name="Checkbox_NormalizeAudio" xml:space="preserve">
+        <value>Normalizar Áudio</value>
+    </data>
+    <data name="Label_AudioFormat" xml:space="preserve">
+        <value>Codec de Áudio</value>
+    </data>
+    <data name="AudioFormat_Aac" xml:space="preserve">
+        <value>AAC (Padrão Streaming)</value>
+    </data>
+    <data name="AudioFormat_Ac3" xml:space="preserve">
+        <value>AC3 / Dolby Digital</value>
+    </data>
+    <data name="AudioFormat_AacLatm" xml:space="preserve">
+        <value>AAC LATM (DVB-C)</value>
+    </data>
+    <data name="Label_NormalizeLoudnessMode" xml:space="preserve">
+        <value>Nivelamento de Volume</value>
+    </data>
+    <data name="LoudnessMode_Off" xml:space="preserve">
+        <value>Desativado (Off)</value>
+    </data>
+    <data name="LoudnessMode_LoudNorm" xml:space="preserve">
+        <value>EBU R128 (loudnorm)</value>
+    </data>
+    <data name="Label_AudioBitrate" xml:space="preserve">
+        <value>Bitrate de Áudio (kBit/s)</value>
+    </data>
+    <data name="Label_AudioBufferSize" xml:space="preserve">
+        <value>Buffer de Áudio (kBit)</value>
+    </data>
+    <data name="Label_AudioChannels" xml:space="preserve">
+        <value>Canais (2 = Estéreo, 6 = 5.1)</value>
+    </data>
+    <data name="Label_AudioSampleRate" xml:space="preserve">
+        <value>Taxa de Amostragem (kHz)</value>
+    </data>
+    <data name="Label_TargetLoudness" xml:space="preserve">
+        <value>Alvo LUFS (ex: -24)</value>
+    </data>
+    <data name="Alert_NormalizeAudioDisabled" xml:space="preserve">
+        <value>Normalização de Áudio desativada. O áudio original será copiado sem transcodificação.</value>
+    </data>
+    <data name="Label_HardwareAcceleration" xml:space="preserve">
+        <value>Método de Aceleração por Hardware</value>
+    </data>
+    <data name="Label_TonemapAlgorithm" xml:space="preserve">
+        <value>Tonemapping HDR</value>
+    </data>
+    <data name="Label_VaapiDriver" xml:space="preserve">
+        <value>Driver VAAPI</value>
+    </data>
+    <data name="Label_VaapiDevice" xml:space="preserve">
+        <value>Dispositivo VAAPI</value>
+    </data>
+    <data name="Label_QsvExtraHardwareFrames" xml:space="preserve">
+        <value>QSV Extra Hardware Frames</value>
+    </data>
+    <data name="Label_PadMode" xml:space="preserve">
+        <value>Modo de Filtro de Pad</value>
+    </data>
+    <data name="PadMode_Software" xml:space="preserve">
+        <value>Software</value>
+    </data>
+    <data name="PadMode_HardwareIfPossible" xml:space="preserve">
+        <value>Hardware Se Possível</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Button_SaveChanges" xml:space="preserve">
+        <value>Salvar Alterações</value>
+    </data>
+    <data name="Button_CreateProfile" xml:space="preserve">
+        <value>Criar Perfil</value>
+    </data>
+    <data name="Message_ProfileNotFound" xml:space="preserve">
+        <value>Perfil FFmpeg não encontrado</value>
+    </data>
+    <data name="Message_ProfileSaved" xml:space="preserve">
+        <value>Perfil FFmpeg salvo com sucesso!</value>
+    </data>
+    <data name="Message_ProfileCreated" xml:space="preserve">
+        <value>Perfil FFmpeg criado com sucesso!</value>
+    </data>
+    <data name="Default_NewProfileName" xml:space="preserve">
+        <value>Novo Perfil</value>
+    </data>
+</root>

@@ -34,4 +34,7 @@ public record CreateFFmpegProfile(
     int AudioSampleRate,
     bool NormalizeFramerate,
     bool NormalizeColors,
-    bool DeinterlaceVideo) : IRequest<Either<BaseError, CreateFFmpegProfileResult>>;
+    bool DeinterlaceVideo,
+    string FrameRate = null,
+    int? GopSize = null,
+    string EncoderPreset = null) : IRequest<Either<BaseError, CreateFFmpegProfileResult>>;

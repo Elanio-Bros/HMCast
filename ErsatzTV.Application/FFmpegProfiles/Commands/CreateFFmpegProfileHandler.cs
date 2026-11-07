@@ -80,7 +80,9 @@ public class CreateFFmpegProfileHandler :
                         : request.VideoFormat
                     : FFmpegProfileVideoFormat.Copy,
                 VideoProfile = request.VideoProfile,
-                VideoPreset = request.VideoPreset,
+                VideoPreset = request.EncoderPreset ?? request.VideoPreset,
+                FrameRate = request.FrameRate,
+                GopSize = request.GopSize,
                 AllowBFrames = request.AllowBFrames,
 
                 // mpeg2video only supports 8-bit content

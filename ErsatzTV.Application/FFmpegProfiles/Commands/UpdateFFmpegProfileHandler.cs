@@ -94,6 +94,12 @@ public class UpdateFFmpegProfileHandler(
         p.NormalizeFramerate = update.NormalizeFramerate;
         p.NormalizeColors = update.NormalizeColors;
         p.DeinterlaceVideo = update.DeinterlaceVideo;
+        p.FrameRate = update.FrameRate;
+        p.GopSize = update.GopSize;
+        if (!string.IsNullOrEmpty(update.EncoderPreset))
+        {
+            p.VideoPreset = update.EncoderPreset;
+        }
 
         // don't save invalid preset
         ICollection<string> presets = FFmpegLibraryHelper.PresetsForFFmpegProfile(
