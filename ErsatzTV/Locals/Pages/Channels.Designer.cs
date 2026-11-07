@@ -51,12 +51,7 @@ namespace ErsatzTV.Locals.Pages {
             }
         }
         
-        internal static string ButtonEditChannelNumbers {
-            get {
-                return ResourceManager.GetString("ButtonEditChannelNumbers", resourceCulture);
-            }
-        }
-        
+
         internal static string LabelChannels {
             get {
                 return ResourceManager.GetString("LabelChannels", resourceCulture);

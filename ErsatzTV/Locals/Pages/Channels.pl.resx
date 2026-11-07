@@ -14,9 +14,6 @@
     <data name="ButtonAddChannel" xml:space="preserve">
         <value>Dodaj kanał</value>
     </data>
-    <data name="ButtonEditChannelNumbers" xml:space="preserve">
-        <value>Edytuj numerację kanałów</value>
-    </data>
     <data name="LabelChannels" xml:space="preserve">
         <value>Kanały</value>
     </data>
