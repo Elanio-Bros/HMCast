@@ -108,7 +108,15 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         bool canProxy,
         CancellationToken cancellationToken)
     {
-        MediaStream videoStream = await _ffmpegStreamSelector.SelectVideoStream(videoVersion.MediaVersion);
+        MediaStream videoStream = videoVersion.MediaVersion.Streams.Any(s => s.MediaStreamKind == MediaStreamKind.Video)
+            ? await _ffmpegStreamSelector.SelectVideoStream(videoVersion.MediaVersion)
+            : new MediaStream
+            {
+                MediaStreamKind = MediaStreamKind.Video,
+                Index = 0,
+                Codec = "unknown",
+                PixelFormat = "yuv420p"
+            };
 
         // we cannot burst live input
         hlsRealtime = hlsRealtime || streamInputKind is StreamInputKind.Live;
@@ -300,36 +308,49 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             }
         }
 
-        // Modo Rádio (HMCast 3.0 - Ponto 10): substitui o vídeo por fundo preto de 1fps,
-        // preservando apenas o áudio para economizar banda drasticamente.
-        if (channel.Mode == ChannelMode.Radio)
+        // Modo Rádio e TV com áudio puro (HMCast 3.0 - T2.7 / Decisão D7):
+        // - Rádio (ChannelMode.Radio): gera saída sem stream de vídeo (-vn), sem filtro de fundo preto.
+        // - TV (ChannelMode.Television): conteúdo só de áudio recebe fundo preto estático (RadioModeVideoFilter).
+        // - TV com vídeo normal: permanece inalterado.
+        bool isAudioOnly = videoVersion.MediaItem is Song
+            || audioVersion.MediaItem is Song
+            || !videoVersion.MediaVersion.Streams.Any(s => s.MediaStreamKind == MediaStreamKind.Video)
+            || !audioVersion.MediaVersion.Streams.Any(s => s.MediaStreamKind == MediaStreamKind.Video);
+
+        if (channel.Mode == ChannelMode.Television && isAudioOnly)
         {
-            _logger.LogDebug("Channel {Channel} is in Radio Mode — replacing video with static black frame", channel.Number);
+            _logger.LogDebug(
+                "Channel {Channel} is Television with audio-only content — adding black background video filter",
+                channel.Number);
             var radioFilter = new ErsatzTV.FFmpeg.Filter.RadioModeVideoFilter();
             videoInputFile.FilterSteps.Add(radioFilter);
         }
 
         // ScreenLayout (HMCast 3.0 - T2.5): aplica filtros de overlay (imagem, vídeo em loop, texto/relógio)
-        Option<ScreenLayout> activeLayout = _screenLayoutEngine.ResolveActiveLayout(null, channel);
-        foreach (ScreenLayout layout in activeLayout)
+        // Somente aplicável se o canal não for Rádio (pois rádio não tem stream de vídeo)
+        if (channel.Mode != ChannelMode.Radio)
         {
-            var dummyItem = new PlayoutItem
+            Option<ScreenLayout> activeLayout = _screenLayoutEngine.ResolveActiveLayout(null, channel);
+            foreach (ScreenLayout layout in activeLayout)
             {
-                Start = start.UtcDateTime,
-                Finish = finish.UtcDateTime,
-                FillerKind = fillerKind
-            };
+                var dummyItem = new PlayoutItem
+                {
+                    Start = start.UtcDateTime,
+                    Finish = finish.UtcDateTime,
+                    FillerKind = fillerKind
+                };
 
-            ScreenLayoutFilterResult layoutFilters = _screenLayoutEngine.GenerateFilterSteps(
-                layout,
-                dummyItem,
-                now,
-                channel.FFmpegProfile.Resolution.Width,
-                channel.FFmpegProfile.Resolution.Height);
+                ScreenLayoutFilterResult layoutFilters = _screenLayoutEngine.GenerateFilterSteps(
+                    layout,
+                    dummyItem,
+                    now,
+                    channel.FFmpegProfile.Resolution.Width,
+                    channel.FFmpegProfile.Resolution.Height);
 
-            foreach (string filterStep in layoutFilters.FilterComplexSteps)
-            {
-                videoInputFile.FilterSteps.Add(new ErsatzTV.FFmpeg.Filter.ScreenLayoutRawFilter(filterStep));
+                foreach (string filterStep in layoutFilters.FilterComplexSteps)
+                {
+                    videoInputFile.FilterSteps.Add(new ErsatzTV.FFmpeg.Filter.ScreenLayoutRawFilter(filterStep));
+                }
             }
         }
 
@@ -614,6 +635,14 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             cancellationToken);
 
         FFmpegPipeline pipeline = pipelineBuilder.Build(ffmpegState, desiredState);
+
+        if (channel.Mode == ChannelMode.Radio)
+        {
+            _logger.LogDebug(
+                "Channel {Channel} is in Radio Mode — adding -vn output option for pure audio stream",
+                channel.Number);
+            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+        }
 
         pipelineAction?.Invoke(pipeline);
 
@@ -1008,6 +1037,11 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             concatInputFile,
             FFmpegState.Concat(saveReports, channel.Name));
 
+        if (channel.Mode == ChannelMode.Radio)
+        {
+            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+        }
+
         return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);
     }
 
@@ -1086,6 +1120,11 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         FFmpegPipeline pipeline = pipelineBuilder.WrapSegmenter(
             concatInputFile,
             FFmpegState.Concat(saveReports, channel.Name));
+
+        if (channel.Mode == ChannelMode.Radio)
+        {
+            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+        }
 
         return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);
     }
