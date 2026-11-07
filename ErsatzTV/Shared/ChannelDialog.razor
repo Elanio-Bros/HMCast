@@ -140,7 +140,17 @@
                             {
                                 <MudPaper Class="pa-3 mb-2" Elevation="0" Outlined="true" Style="border-left: 3px solid var(--mud-palette-primary);">
 
-                                    @if (_model.FallbackSlateMode == FallbackSlateMode.Collection)
+                                    @if (_model.FallbackSlateMode == FallbackSlateMode.SingleMedia)
+                                    {
+                                        <MudSelect T="int?" @bind-Value="_model.FallbackMediaItemId" Label="@Loc["Label_FallbackMediaItem"]" Clearable="true" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
+                                            <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Select_MediaItem"]</MudSelectItem>
+                                            @foreach (var item in _fallbackMediaItems)
+                                            {
+                                                <MudSelectItem T="int?" Value="@item.MediaItemId">@item.Name</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    }
+                                    else if (_model.FallbackSlateMode == FallbackSlateMode.Collection)
                                     {
                                         <MudSelect T="int?" @bind-Value="_model.FallbackCollectionId" Label="@Loc["Label_FallbackCollection"]" Clearable="true" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
                                             <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Select_Collection"]</MudSelectItem>
@@ -224,6 +234,7 @@
     private List<LanguageCodeViewModel> _availableCultures = [];
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<PlaylistViewModel> _playlists = [];
+    private List<NamedMediaItemViewModel> _fallbackMediaItems = [];
 
     private bool _isLoading = true;
     private bool _isSaving;
@@ -264,6 +275,7 @@
             _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
             _mediaCollections = await Mediator.Send(new GetAllCollections(), token);
             _playlists = await Mediator.Send(new GetAllPlaylists(), token);
+            _fallbackMediaItems = await Mediator.Send(new GetFallbackMediaItems(), token);
 
             if (IsEdit)
             {

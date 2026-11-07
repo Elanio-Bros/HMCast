@@ -111,7 +111,13 @@
         <value>Desativado</value>
     </data>
     <data name="FallbackMode_SingleMedia" xml:space="preserve">
-        <value>Cartão / Mídia Única</value>
+        <value>Mídia única</value>
+    </data>
+    <data name="Label_FallbackMediaItem" xml:space="preserve">
+        <value>Arquivo de Mídia Fallback</value>
+    </data>
+    <data name="Select_MediaItem" xml:space="preserve">
+        <value>(Selecione um arquivo de mídia)</value>
     </data>
     <data name="FallbackMode_Collection" xml:space="preserve">
         <value>Coleção de Mídias</value>

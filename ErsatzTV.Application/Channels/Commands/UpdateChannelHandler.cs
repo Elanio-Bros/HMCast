@@ -76,29 +76,12 @@ public class UpdateChannelHandler(
         c.ShowInEpg = update.IsEnabled && update.ShowInEpg;
         c.Mode = update.Mode;
         c.PreCache = update.PreCache;
-        if (c.FallbackSlate == null)
-        {
-            if (update.FallbackSlateMode != FallbackSlateMode.Disabled)
-            {
-                c.FallbackSlate = new ChannelFallbackSlate
-                {
-                    ChannelId = c.Id,
-                    Mode = update.FallbackSlateMode,
-                    MediaItemId = update.FallbackMediaItemId,
-                    CollectionId = update.FallbackCollectionId,
-                    PlaylistId = update.FallbackPlaylistId,
-                    IsLoop = update.FallbackIsLoop
-                };
-            }
-        }
-        else
-        {
-            c.FallbackSlate.Mode = update.FallbackSlateMode;
-            c.FallbackSlate.MediaItemId = update.FallbackMediaItemId;
-            c.FallbackSlate.CollectionId = update.FallbackCollectionId;
-            c.FallbackSlate.PlaylistId = update.FallbackPlaylistId;
-            c.FallbackSlate.IsLoop = update.FallbackIsLoop;
-        }
+        c.FallbackSlate ??= new ChannelFallbackSlate { ChannelId = c.Id };
+        c.FallbackSlate.Mode = update.FallbackSlateMode;
+        c.FallbackSlate.MediaItemId = update.FallbackSlateMode == FallbackSlateMode.SingleMedia ? update.FallbackMediaItemId : null;
+        c.FallbackSlate.CollectionId = update.FallbackSlateMode == FallbackSlateMode.Collection ? update.FallbackCollectionId : null;
+        c.FallbackSlate.PlaylistId = update.FallbackSlateMode == FallbackSlateMode.Playlist ? update.FallbackPlaylistId : null;
+        c.FallbackSlate.IsLoop = update.FallbackIsLoop;
         c.Artwork ??= [];
 
         if (!string.IsNullOrWhiteSpace(update.Logo?.Path))

@@ -101,17 +101,14 @@ public class CreateChannelHandler(
                 PreCache = request.PreCache
             };
 
-            if (request.FallbackSlateMode != FallbackSlateMode.Disabled)
+            channel.FallbackSlate = new ChannelFallbackSlate
             {
-                channel.FallbackSlate = new ChannelFallbackSlate
-                {
-                    Mode = request.FallbackSlateMode,
-                    MediaItemId = request.FallbackMediaItemId,
-                    CollectionId = request.FallbackCollectionId,
-                    PlaylistId = request.FallbackPlaylistId,
-                    IsLoop = request.FallbackIsLoop
-                };
-            }
+                Mode = request.FallbackSlateMode,
+                MediaItemId = request.FallbackSlateMode == FallbackSlateMode.SingleMedia ? request.FallbackMediaItemId : null,
+                CollectionId = request.FallbackSlateMode == FallbackSlateMode.Collection ? request.FallbackCollectionId : null,
+                PlaylistId = request.FallbackSlateMode == FallbackSlateMode.Playlist ? request.FallbackPlaylistId : null,
+                IsLoop = request.FallbackIsLoop
+            };
 
             if (channel.PlayoutSource is ChannelPlayoutSource.Mirror)
             {

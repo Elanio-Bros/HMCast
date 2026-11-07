@@ -111,7 +111,13 @@
         <value>Disabled</value>
     </data>
     <data name="FallbackMode_SingleMedia" xml:space="preserve">
-        <value>Single Media / Card</value>
+        <value>Single Media</value>
+    </data>
+    <data name="Label_FallbackMediaItem" xml:space="preserve">
+        <value>Fallback Media File</value>
+    </data>
+    <data name="Select_MediaItem" xml:space="preserve">
+        <value>(Select media item)</value>
     </data>
     <data name="FallbackMode_Collection" xml:space="preserve">
         <value>Media Collection</value>

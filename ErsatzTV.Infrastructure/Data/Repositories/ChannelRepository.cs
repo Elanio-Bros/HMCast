@@ -12,6 +12,7 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
         return await dbContext.Channels
             .AsNoTracking()
             .Include(c => c.Artwork)
+            .Include(c => c.FallbackSlate)
             .OrderBy(c => c.Id)
             .SingleOrDefaultAsync(c => c.Id == id)
             .Map(Optional);
@@ -42,6 +43,7 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .AsNoTracking()
             .Include(c => c.FFmpegProfile)
             .Include(c => c.Artwork)
+            .Include(c => c.FallbackSlate)
             .Include(c => c.Playouts)
             .ThenInclude(p => p.CalendarRules)
             .Include(c => c.MirrorSourceChannel)
