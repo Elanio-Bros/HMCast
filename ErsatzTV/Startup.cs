@@ -1031,6 +1031,7 @@ public class Startup
         services.AddHostedService<FFmpegWorkerService>();
         services.AddHostedService<PredictiveWarmupService>(); // HMCast 3.0 - Ponto 9
         services.AddHostedService<SearchIndexService>();
+        services.AddHostedService<ExternalCollectionSyncService>();
     }
 
     private static void AddChannel<TMessageType>(IServiceCollection services)
