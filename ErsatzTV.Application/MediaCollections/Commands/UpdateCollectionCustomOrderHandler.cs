@@ -56,6 +56,7 @@ public class UpdateCollectionCustomOrderHandler : IRequestHandler<UpdateCollecti
             foreach (CollectionItem collectionItem in maybeCollectionItem)
             {
                 collectionItem.CustomIndex = updateItem.CustomIndex;
+                collectionItem.OrderIndex = updateItem.CustomIndex;
             }
         }
 

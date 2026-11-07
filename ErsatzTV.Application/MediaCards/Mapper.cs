@@ -228,7 +228,7 @@ internal static class Mapper
 
     private static int GetCustomIndex(Collection collection, int mediaItemId) =>
         Optional(collection.CollectionItems.Find(ci => ci.MediaItemId == mediaItemId))
-            .Map(ci => ci.CustomIndex ?? 0)
+            .Map(ci => ci.CustomIndex ?? ci.OrderIndex)
             .IfNone(0);
 
     private static string GetSeasonName(int number) =>

@@ -15,6 +15,98 @@ namespace ErsatzTV.Core.Tests.Scheduling.ClassicScheduling;
 public class NewPlayoutTests : PlayoutBuilderTestBase
 {
     [Test]
+    public async Task ManualCollection_With_Chronological_PlaybackOrder_Should_Respect_OrderIndex()
+    {
+        // Movie 1 released in 2010, Movie 2 released in 2015, Movie 3 released in 2020
+        Movie movie1 = TestMovie(1, TimeSpan.FromHours(1), new DateTime(2010, 1, 1));
+        Movie movie2 = TestMovie(2, TimeSpan.FromHours(1), new DateTime(2015, 1, 1));
+        Movie movie3 = TestMovie(3, TimeSpan.FromHours(1), new DateTime(2020, 1, 1));
+
+        // Reordered to [3, 1, 2]
+        var collection = new Collection
+        {
+            Id = 42,
+            Name = "Reordered Collection",
+            MediaItems = [movie3, movie1, movie2],
+            CollectionItems =
+            [
+                new CollectionItem { CollectionId = 42, MediaItemId = 3, OrderIndex = 0 },
+                new CollectionItem { CollectionId = 42, MediaItemId = 1, OrderIndex = 1 },
+                new CollectionItem { CollectionId = 42, MediaItemId = 2, OrderIndex = 2 }
+            ]
+        };
+
+        var fakeRepository = new FakeMediaCollectionRepository(
+            Map((collection.Id, new List<MediaItem> { movie3, movie1, movie2 })));
+
+        var items = new List<ProgramScheduleItem>
+        {
+            new ProgramScheduleItem
+            {
+                Id = 1,
+                Index = 1,
+                CollectionType = CollectionType.Collection,
+                CollectionId = collection.Id,
+                StartTime = null,
+                PlaybackOrder = PlaybackOrder.Chronological
+            }
+        };
+
+        var playout = new Playout
+        {
+            Id = 1,
+            ScheduleKind = PlayoutScheduleKind.Classic,
+            ProgramSchedule = new ProgramSchedule { Items = items },
+            Channel = new Channel(Guid.Empty) { Id = 1, Name = "Test Channel" },
+            ProgramScheduleAnchors = [],
+            Items = [],
+            ProgramScheduleAlternates = [],
+            FillGroupIndices = []
+        };
+
+        var referenceData = new PlayoutReferenceData(
+            playout.Channel,
+            [],
+            playout.ProgramSchedule,
+            [],
+            [],
+            TimeSpan.Zero);
+
+        IConfigElementRepository configRepo = Substitute.For<IConfigElementRepository>();
+        var televisionRepo = new FakeTelevisionRepository();
+        IArtistRepository artistRepo = Substitute.For<IArtistRepository>();
+        IMultiEpisodeShuffleCollectionEnumeratorFactory factory =
+            Substitute.For<IMultiEpisodeShuffleCollectionEnumeratorFactory>();
+        var builder = new PlayoutBuilder(
+            configRepo,
+            fakeRepository,
+            televisionRepo,
+            artistRepo,
+            factory,
+            new MockFileSystem(),
+            Logger);
+
+        DateTimeOffset start = HoursAfterMidnight(0);
+        DateTimeOffset finish = start + TimeSpan.FromHours(3);
+
+        Either<BaseError, PlayoutBuildResult> buildResult = await builder.Build(
+            playout,
+            referenceData,
+            PlayoutBuildResult.Empty,
+            PlayoutBuildMode.Reset,
+            start,
+            finish,
+            CancellationToken);
+
+        buildResult.IsRight.ShouldBeTrue();
+        foreach (PlayoutBuildResult result in buildResult.RightToSeq())
+        {
+            result.AddedItems.Count.ShouldBe(3);
+            result.AddedItems.Select(pi => pi.MediaItemId).ShouldBe([3, 1, 2]);
+        }
+    }
+
+    [Test]
     public async Task FillWithGroupMode_Should_Not_Fail()
     {
         var collection = new Collection

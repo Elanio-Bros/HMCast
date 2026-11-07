@@ -1278,6 +1278,30 @@ public class PlayoutBuilder : IPlayoutBuilder
                     };
                 }
 
+                if (collectionKey.CollectionType == CollectionType.Collection)
+                {
+                    try
+                    {
+                        Option<Collection> maybeCol = await _mediaCollectionRepository
+                            .GetCollectionWithCollectionItemsUntracked(collectionId);
+                        foreach (Collection col in maybeCol)
+                        {
+                            if (col.CollectionItems is { Count: > 0 })
+                            {
+                                var order = col.CollectionItems.ToDictionary(ci => ci.MediaItemId, ci => ci.OrderIndex);
+                                mediaItems = mediaItems.OrderBy(mi => order.GetValueOrDefault(mi.Id, int.MaxValue)).ToList();
+                            }
+                        }
+                    }
+                    catch (NotSupportedException)
+                    {
+                        // In tests or repos where GetCollectionWithCollectionItemsUntracked is not supported,
+                        // mediaItems already contains items in order
+                    }
+
+                    return new ChronologicalMediaCollectionEnumerator(mediaItems, state, preserveOrder: true);
+                }
+
                 return new ChronologicalMediaCollectionEnumerator(mediaItems, state);
             case PlaybackOrder.SeasonEpisode:
                 if (randomStartPoint)

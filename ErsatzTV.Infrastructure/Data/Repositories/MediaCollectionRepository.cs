@@ -336,7 +336,46 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         result.AddRange(await GetImageItems(dbContext, id));
         result.AddRange(await GetRemoteStreamItems(dbContext, id));
 
-        return result.Distinct().ToList();
+        var collectionItems = await dbContext.CollectionItems
+            .AsNoTracking()
+            .Where(ci => ci.CollectionId == id)
+            .ToListAsync();
+
+        if (collectionItems.Count == 0)
+        {
+            return result.Distinct().ToList();
+        }
+
+        var orderMap = collectionItems.ToDictionary(ci => ci.MediaItemId, ci => ci.OrderIndex);
+
+        int GetItemOrder(MediaItem item)
+        {
+            if (orderMap.TryGetValue(item.Id, out int order))
+            {
+                return order;
+            }
+
+            if (item is Episode ep)
+            {
+                if (orderMap.TryGetValue(ep.SeasonId, out int seasonOrder))
+                {
+                    return seasonOrder;
+                }
+
+                if (ep.Season?.ShowId != null && orderMap.TryGetValue(ep.Season.ShowId, out int showOrder))
+                {
+                    return showOrder;
+                }
+            }
+            else if (item is MusicVideo mv && orderMap.TryGetValue(mv.ArtistId, out int artistOrder))
+            {
+                return artistOrder;
+            }
+
+            return int.MaxValue;
+        }
+
+        return result.Distinct().OrderBy(GetItemOrder).ToList();
     }
 
     public async Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken)

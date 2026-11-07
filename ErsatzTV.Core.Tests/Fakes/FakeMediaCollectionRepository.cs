@@ -32,8 +32,21 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
         CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task<Option<Collection>> GetCollectionWithCollectionItemsUntracked(int id) =>
-        throw new NotSupportedException();
+    public Task<Option<Collection>> GetCollectionWithCollectionItemsUntracked(int id)
+    {
+        Option<Collection> result = _data.Find(id).Map(items => new Collection
+        {
+            Id = id,
+            CollectionItems = items.Select((mi, idx) => new CollectionItem
+            {
+                CollectionId = id,
+                MediaItemId = mi.Id,
+                OrderIndex = idx
+            }).ToList()
+        });
+
+        return Task.FromResult(result);
+    }
 
     public Task<List<MediaItem>> GetItems(int id) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -497,9 +497,9 @@
         _savingOrder = true;
         try
         {
-            var request = new UpdateCollectionCustomOrder(
+            var request = new ReorderCollectionItems(
                 Id,
-                _orderedMovies.Select((movie, index) => new MediaItemCustomOrder(movie.MovieId, index)).ToList());
+                _orderedMovies.Select(movie => movie.MovieId).ToList());
 
             Either<BaseError, Unit> result = await Mediator.Send(request, CancellationToken);
             result.Match(

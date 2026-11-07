@@ -234,7 +234,10 @@ public class PlaylistEnumerator : IMediaCollectionEnumerator
                             initState.Index = items.Count > 0 ? random.Next(0, items.Count) : 0;
                         }
 
-                        enumerator = new ChronologicalMediaCollectionEnumerator(items, initState);
+                        enumerator = new ChronologicalMediaCollectionEnumerator(
+                            items,
+                            initState,
+                            preserveOrder: playlistItem.CollectionType == CollectionType.Collection);
                         break;
                     // TODO: fix multi episode shuffle?
                     case PlaybackOrder.MultiEpisodeShuffle:
