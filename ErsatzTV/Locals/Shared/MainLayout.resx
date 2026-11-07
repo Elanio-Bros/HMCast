@@ -174,13 +174,22 @@
         <value>Contact</value>
     </data>
     <data name="NavGroupBroadcast" xml:space="preserve">
-        <value>BROADCAST</value>
+        <value>TRANSMISSION</value>
+    </data>
+    <data name="NavGroupTransmission" xml:space="preserve">
+        <value>TRANSMISSION</value>
+    </data>
+    <data name="NavDashboard" xml:space="preserve">
+        <value>Dashboard</value>
     </data>
     <data name="NavChannels" xml:space="preserve">
         <value>Channels</value>
     </data>
     <data name="NavPlayouts" xml:space="preserve">
         <value>Playouts</value>
+    </data>
+    <data name="NavDistribution" xml:space="preserve">
+        <value>Distribution</value>
     </data>
     <data name="NavScreenLayouts" xml:space="preserve">
         <value>Screen Layouts</value>
@@ -189,7 +198,7 @@
         <value>MEDIA</value>
     </data>
     <data name="NavLibraries" xml:space="preserve">
-        <value>Libraries &amp; Media</value>
+        <value>Libraries</value>
     </data>
     <data name="NavCollections" xml:space="preserve">
         <value>Collections</value>

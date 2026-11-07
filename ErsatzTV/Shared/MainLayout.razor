@@ -114,65 +114,46 @@
     {
         <MudDrawer @bind-Open="@_drawerIsOpen" Elevation="2" ClipMode="DrawerClipMode.Always">
             <MudNavMenu>
-                <MudNavLink Href="channels">@StringLocalizer["ButtonChannels"]</MudNavLink>
-                <MudNavLink Href="ffmpeg">@StringLocalizer["ButtonFFmpegProfiles"]</MudNavLink>
-                <MudNavLink Href="screen-layouts">@StringLocalizer["ButtonScreenLayouts"]</MudNavLink>
-                <MudNavLink Href="media/libraries">@StringLocalizer["ButtonLibraries"]</MudNavLink>
-                <MudNavLink Href="media/collections">@StringLocalizer["ButtonMediaCollections"]</MudNavLink>
-                <MudNavLink Href="schedules">@StringLocalizer["ButtonSchedules"]</MudNavLink>
-                <MudNavLink Href="playouts">
-                    <div class="d-flex justify-space-between align-center">
-                        @StringLocalizer["ButtonPlayouts"]
-                        @if (_playoutWarnings > 0)
-                        {
-                            <MudBadge Content="_playoutWarnings"
-                                      Color="Color.Warning"
-                                      Origin="Origin.CenterRight"
-                                      BadgeClass="mx-3">
-                            </MudBadge>
-                        }
-                    </div>
-                </MudNavLink>
-                <MudNavLink Href="iptv">@StringLocalizer["ButtonIptvHdhr"]</MudNavLink>
-                <MudNavGroup Title="@StringLocalizer["ButtonSettings"]">
-                    <MudNavLink Href="settings/ffmpeg">@StringLocalizer["ButtonSettingsFFmpeg"]</MudNavLink>
-                    <MudNavLink Href="settings/logging">@StringLocalizer["ButtonSettingsLogging"]</MudNavLink>
-                    <MudNavLink Href="settings/hdhr">@StringLocalizer["ButtonSettingsHdHomeRun"]</MudNavLink>
-                    <MudNavLink Href="settings/scanner">@StringLocalizer["ButtonSettingsScanner"]</MudNavLink>
-                    <MudNavLink Href="settings/playout">@StringLocalizer["ButtonSettingsPlayout"]</MudNavLink>
-                    <MudNavLink Href="settings/ui">@StringLocalizer["ButtonSettingsUi"]</MudNavLink>
-                    <MudNavLink Href="settings/xmltv">@StringLocalizer["ButtonSettingsXmltv"]</MudNavLink>
+                <MudNavGroup Title="@StringLocalizer["NavGroupTransmission"]" Expanded="true">
+                    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@StringLocalizer["NavDashboard"]</MudNavLink>
+                    <MudNavLink Href="playouts" Icon="@Icons.Material.Filled.PlayCircleOutline">
+                        <div class="d-flex justify-space-between align-center">
+                            @StringLocalizer["NavPlayouts"]
+                            @if (_playoutWarnings > 0)
+                            {
+                                <MudBadge Content="_playoutWarnings"
+                                          Color="Color.Warning"
+                                          Origin="Origin.CenterRight"
+                                          BadgeClass="mx-3">
+                                </MudBadge>
+                            }
+                        </div>
+                    </MudNavLink>
+                    <MudNavLink Href="channels" Icon="@Icons.Material.Filled.Tv">@StringLocalizer["NavChannels"]</MudNavLink>
+                    <MudNavLink Href="distribution" Icon="@Icons.Material.Filled.CellTower">@StringLocalizer["NavDistribution"]</MudNavLink>
                 </MudNavGroup>
-                <MudNavGroup Expanded="true">
-                    <TitleContent>
-                        @if (_errors > 0)
-                        {
-                            <div style="align-items: center; display: flex">
-                                @StringLocalizer["ButtonSupport"]
-                                <MudIcon Color="@Color.Error" Icon="@Icons.Material.Filled.Error" Class="mx-2"/>
-                            </div>
-                        }
-                        else if (_warnings > 0)
-                        {
-                            <div style="align-items: center; display: flex">
-                                @StringLocalizer["ButtonSupport"]
-                                <MudIcon Color="@Color.Warning" Icon="@Icons.Material.Filled.Warning" Class="mx-2"/>
-                            </div>
-                        }
-                        else
-                        {
-                            @StringLocalizer["ButtonSupport"]
-                        }
-                    </TitleContent>
-                    <ChildContent>
-                        <MudNavLink Href="system/health">
+
+                <MudNavGroup Title="@StringLocalizer["NavGroupMedia"]" Expanded="true">
+                    <MudNavLink Href="media/libraries" Icon="@Icons.Material.Filled.VideoLibrary">@StringLocalizer["NavLibraries"]</MudNavLink>
+                    <MudNavLink Href="media/collections" Icon="@Icons.Material.Filled.Collections">@StringLocalizer["NavCollections"]</MudNavLink>
+                </MudNavGroup>
+
+                <MudNavGroup Title="@StringLocalizer["NavGroupProgramming"]" Expanded="true">
+                    <MudNavLink Href="schedules" Icon="@Icons.Material.Filled.CalendarMonth">@StringLocalizer["NavSchedules"]</MudNavLink>
+                    <MudNavLink Href="screen-layouts" Icon="@Icons.Material.Filled.Layers">@StringLocalizer["NavScreenLayouts"]</MudNavLink>
+                </MudNavGroup>
+
+                <MudNavGroup Title="@StringLocalizer["NavGroupSystem"]" Expanded="true">
+                    <MudNavLink Href="ffmpeg" Icon="@Icons.Material.Filled.Tune">@StringLocalizer["NavFFmpegProfiles"]</MudNavLink>
+                    <MudNavLink Href="system/health" Icon="@Icons.Material.Filled.HealthAndSafety">
+                        <div class="d-flex justify-space-between align-center">
+                            @StringLocalizer["NavHealth"]
                             @if (_errors > 0)
                             {
                                 <MudBadge Content="_errors"
                                           Color="Color.Error"
                                           Origin="Origin.CenterRight"
                                           BadgeClass="mx-3">
-                                    @StringLocalizer["ButtonSupportHealthChecks"]
                                 </MudBadge>
                             }
                             else if (_warnings > 0)
@@ -181,30 +162,11 @@
                                           Color="Color.Warning"
                                           Origin="Origin.CenterRight"
                                           BadgeClass="mx-3">
-                                    @StringLocalizer["ButtonSupportHealthChecks"]
                                 </MudBadge>
                             }
-                            else
-                            {
-                                @StringLocalizer["ButtonSupportHealthChecks"]
-                            }
-                        </MudNavLink>
-                        <MudNavLink Href="system/logs">@StringLocalizer["ButtonSupportLogs"]</MudNavLink>
-                        <MudNavLink Href="system/troubleshooting">@StringLocalizer["ButtonSupportTroubleshooting"]</MudNavLink>
-                    </ChildContent>
+                        </div>
+                    </MudNavLink>
                 </MudNavGroup>
-                <MudDivider Class="my-6" DividerType="DividerType.Middle"/>
-                <MudContainer Style="text-align: right" Class="mr-6">
-                    <MudText Typo="Typo.body2">@StringLocalizer["LabelErsatzTVVersion"]</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Info">@InfoVersion</MudText>
-                    @if (BuildConfiguration != "release")
-                    {
-                        <MudText Typo="Typo.body2" Color="Color.Warning">@BuildConfiguration</MudText>
-                    }
-                    <br />
-                    <MudText Typo="Typo.body2">ErsatzTV Next Version</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Info">@NextVersion.Version</MudText>
-                </MudContainer>
             </MudNavMenu>
         </MudDrawer>
     }
@@ -214,7 +176,6 @@
 </MudLayout>
 
 @code {
-    private static readonly string InfoVersion = Assembly.GetEntryAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
     private static readonly string BuildConfiguration = Assembly.GetEntryAssembly().GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration?.ToLower() ?? "unset";
 
     private CancellationTokenSource _cts;

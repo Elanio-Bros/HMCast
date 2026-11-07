@@ -53,20 +53,29 @@
     <data name="NavGroupBroadcast" xml:space="preserve">
         <value>TRANSMISSÃO</value>
     </data>
+    <data name="NavGroupTransmission" xml:space="preserve">
+        <value>TRANSMISSÃO</value>
+    </data>
+    <data name="NavDashboard" xml:space="preserve">
+        <value>Painel</value>
+    </data>
     <data name="NavChannels" xml:space="preserve">
         <value>Canais</value>
     </data>
     <data name="NavPlayouts" xml:space="preserve">
         <value>Playouts</value>
     </data>
+    <data name="NavDistribution" xml:space="preserve">
+        <value>Distribuição</value>
+    </data>
     <data name="NavScreenLayouts" xml:space="preserve">
-        <value>Screen Layouts</value>
+        <value>Layouts de Tela</value>
     </data>
     <data name="NavGroupMedia" xml:space="preserve">
         <value>MÍDIA</value>
     </data>
     <data name="NavLibraries" xml:space="preserve">
-        <value>Bibliotecas &amp; Mídia</value>
+        <value>Bibliotecas</value>
     </data>
     <data name="NavCollections" xml:space="preserve">
         <value>Coleções</value>
@@ -75,7 +84,7 @@
         <value>PROGRAMAÇÃO</value>
     </data>
     <data name="NavSchedules" xml:space="preserve">
-        <value>Grades 24 Horas</value>
+        <value>Grades 24h</value>
     </data>
     <data name="NavPlaylists" xml:space="preserve">
         <value>Playlists Maestro</value>
@@ -97,6 +106,45 @@
     </data>
     <data name="NavHealth" xml:space="preserve">
         <value>Saúde do Sistema</value>
+    </data>
+    <data name="LabelSearchTargetChannel" xml:space="preserve">
+        <value>Canal</value>
+    </data>
+    <data name="LabelSearchTargetFFmpegProfile" xml:space="preserve">
+        <value>Perfil FFmpeg</value>
+    </data>
+    <data name="LabelSearchTargetCollection" xml:space="preserve">
+        <value>Coleção</value>
+    </data>
+    <data name="LabelSearchTargetSmartCollection" xml:space="preserve">
+        <value>Coleção Inteligente</value>
+    </data>
+    <data name="LabelSearchTargetSchedule" xml:space="preserve">
+        <value>Grade</value>
+    </data>
+    <data name="LabelSearchTargetScheduleItems" xml:space="preserve">
+        <value>Itens da Grade</value>
+    </data>
+    <data name="ButtonM3U" xml:space="preserve">
+        <value>M3U</value>
+    </data>
+    <data name="ButtonXmltv" xml:space="preserve">
+        <value>XMLTV</value>
+    </data>
+    <data name="ButtonApi" xml:space="preserve">
+        <value>API</value>
+    </data>
+    <data name="ButtonDocumentation" xml:space="preserve">
+        <value>Documentação</value>
+    </data>
+    <data name="ButtonGitHub" xml:space="preserve">
+        <value>GitHub</value>
+    </data>
+    <data name="ButtonLogout" xml:space="preserve">
+        <value>Sair</value>
+    </data>
+    <data name="ButtonContact" xml:space="preserve">
+        <value>Contato</value>
     </data>
     <data name="StatusStationOnline" xml:space="preserve">
         <value>NO AR</value>
