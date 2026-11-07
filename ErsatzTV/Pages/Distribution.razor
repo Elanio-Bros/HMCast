@@ -2,62 +2,64 @@
 @using System.Globalization
 @using ErsatzTV.Application.Channels
 @using ErsatzTV.Core.Domain
+@using Microsoft.Extensions.Localization
 @implements IDisposable
 @inject NavigationManager NavigationManager
 @inject IMediator Mediator
 @inject ISnackbar Snackbar
 @inject IJSRuntime JsRuntime
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.Distribution> Loc
 
 <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
     <div style="display: flex; flex-direction: row; margin-bottom: auto; margin-top: auto; width: 100%; align-items: center" class="ml-6 mr-6">
         <MudText Typo="Typo.h6" Class="d-flex align-center gap-2">
-            <MudIcon Icon="@Icons.Material.Filled.CellTower" Color="Color.Primary"/> Distribuição Externa &amp; IPTV
+            <MudIcon Icon="@Icons.Material.Filled.CellTower" Color="Color.Primary"/> @Loc["Title_Distribution"]
         </MudText>
     </div>
 </MudPaper>
 
 <div class="d-flex flex-column" style="height: calc(100vh - 64px); overflow-y: auto">
     <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-6 pb-12">
-        <MudText Typo="Typo.h5" Class="mb-1">Endpoints de Transmissão</MudText>
+        <MudText Typo="Typo.h5" Class="mb-1">@Loc["Header_TransmissionEndpoints"]</MudText>
         <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-6">
-            Links para integração com players IPTV (TiviMate, VLC, Kodi, Apple TV, Plex, Emby, Jellyfin e Smart TVs)
+            @Loc["Subtitle_TransmissionEndpoints"]
         </MudText>
 
         <!-- CARDS DE FEEDS GLOBAIS -->
         <MudGrid Class="mb-8">
             <MudItem xs="12" md="6" lg="3">
                 <MudCard Elevation="2" Class="pa-4" Style="border-left: 4px solid var(--mud-palette-primary);">
-                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">PLAYLIST M3U</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Card_PlaylistM3U"]</MudText>
                     <MudText Typo="Typo.h6" Class="my-2">channels.m3u</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl("iptv/channels.m3u"))">
-                        Copiar URL
+                        @Loc["Button_CopyUrl"]
                     </MudButton>
                 </MudCard>
             </MudItem>
             <MudItem xs="12" md="6" lg="3">
                 <MudCard Elevation="2" Class="pa-4" Style="border-left: 4px solid var(--mud-palette-secondary);">
-                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">GUIA EPG XMLTV</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Card_XmltvGuide"]</MudText>
                     <MudText Typo="Typo.h6" Class="my-2">xmltv.xml</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl("iptv/xmltv.xml"))">
-                        Copiar URL
+                        @Loc["Button_CopyUrl"]
                     </MudButton>
                 </MudCard>
             </MudItem>
             <MudItem xs="12" md="6" lg="3">
                 <MudCard Elevation="2" Class="pa-4" Style="border-left: 4px solid var(--mud-palette-info);">
-                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">HDHOMERUN DISCOVERY</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Card_HdHomerunDiscovery"]</MudText>
                     <MudText Typo="Typo.h6" Class="my-2">device.xml</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl("device.xml"))">
-                        Copiar URL
+                        @Loc["Button_CopyUrl"]
                     </MudButton>
                 </MudCard>
             </MudItem>
             <MudItem xs="12" md="6" lg="3">
                 <MudCard Elevation="2" Class="pa-4" Style="border-left: 4px solid var(--mud-palette-warning);">
-                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">HDHOMERUN LINEUP</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Card_HdHomerunLineup"]</MudText>
                     <MudText Typo="Typo.h6" Class="my-2">lineup.json</MudText>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl("lineup.json"))">
-                        Copiar URL
+                        @Loc["Button_CopyUrl"]
                     </MudButton>
                 </MudCard>
             </MudItem>
@@ -67,17 +69,17 @@
         <MudCard Elevation="2" Class="pa-4">
             <MudCardHeader>
                 <CardHeaderContent>
-                    <MudText Typo="Typo.h6">Streams Individuais por Canal (@_channels.Count)</MudText>
+                    <MudText Typo="Typo.h6">@Loc["Header_IndividualStreams", _channels.Count]</MudText>
                 </CardHeaderContent>
             </MudCardHeader>
             <MudCardContent>
                 <MudTable Items="_channels.OrderBy(c => decimal.TryParse(c.Number, NumberStyles.Any, CultureInfo.InvariantCulture, out var n) ? n : 0)" Dense="true" Hover="true">
                     <HeaderContent>
-                        <MudTh>Número</MudTh>
-                        <MudTh>Canal</MudTh>
-                        <MudTh>Modo</MudTh>
-                        <MudTh>Stream HLS (.m3u8)</MudTh>
-                        <MudTh>Stream MPEG-TS (.ts)</MudTh>
+                        <MudTh>@Loc["Header_Number"]</MudTh>
+                        <MudTh>@Loc["Header_Channel"]</MudTh>
+                        <MudTh>@Loc["Header_Mode"]</MudTh>
+                        <MudTh>@Loc["Header_StreamHls"]</MudTh>
+                        <MudTh>@Loc["Header_StreamTs"]</MudTh>
                     </HeaderContent>
                     <RowTemplate>
                         <MudTd>@context.Number</MudTd>
@@ -89,17 +91,17 @@
                         </MudTd>
                         <MudTd>
                             <MudChip T="string" Size="Size.Small" Color="@(context.Mode == ChannelMode.Radio ? Color.Secondary : Color.Default)">
-                                @context.Mode
+                                @(context.Mode == ChannelMode.Radio ? Loc["Badge_Mode_Radio"] : Loc["Badge_Mode_TV"])
                             </MudChip>
                         </MudTd>
                         <MudTd>
                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl($"iptv/channel/{context.Number}.m3u8"))">
-                                Copiar HLS
+                                @Loc["Button_CopyHls"]
                             </MudButton>
                         </MudTd>
                         <MudTd>
                             <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Info" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="@(() => CopyUrl($"iptv/channel/{context.Number}.ts"))">
-                                Copiar TS
+                                @Loc["Button_CopyTs"]
                             </MudButton>
                         </MudTd>
                     </RowTemplate>
@@ -128,7 +130,7 @@
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Snackbar.Add($"Erro ao carregar canais: {ex.Message}", Severity.Error);
+            Snackbar.Add(Loc["Msg_ErrorLoadingChannels", ex.Message], Severity.Error);
         }
     }
 
@@ -140,7 +142,7 @@
         try
         {
             await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", fullUrl);
-            Snackbar.Add($"URL copiada: {fullUrl}", Severity.Success);
+            Snackbar.Add(Loc["Msg_UrlCopied", fullUrl], Severity.Success);
         }
         catch
         {

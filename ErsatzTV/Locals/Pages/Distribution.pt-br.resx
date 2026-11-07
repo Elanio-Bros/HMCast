@@ -1,0 +1,74 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_Distribution" xml:space="preserve">
+        <value>Distribuição Externa &amp; IPTV</value>
+    </data>
+    <data name="Header_TransmissionEndpoints" xml:space="preserve">
+        <value>Endpoints de Transmissão</value>
+    </data>
+    <data name="Subtitle_TransmissionEndpoints" xml:space="preserve">
+        <value>Links para integração com players IPTV (TiviMate, VLC, Kodi, Apple TV, Plex, Emby, Jellyfin e Smart TVs)</value>
+    </data>
+    <data name="Card_PlaylistM3U" xml:space="preserve">
+        <value>PLAYLIST M3U</value>
+    </data>
+    <data name="Card_XmltvGuide" xml:space="preserve">
+        <value>GUIA EPG XMLTV</value>
+    </data>
+    <data name="Card_HdHomerunDiscovery" xml:space="preserve">
+        <value>HDHOMERUN DISCOVERY</value>
+    </data>
+    <data name="Card_HdHomerunLineup" xml:space="preserve">
+        <value>HDHOMERUN LINEUP</value>
+    </data>
+    <data name="Button_CopyUrl" xml:space="preserve">
+        <value>Copiar URL</value>
+    </data>
+    <data name="Header_IndividualStreams" xml:space="preserve">
+        <value>Streams Individuais por Canal ({0})</value>
+    </data>
+    <data name="Header_Number" xml:space="preserve">
+        <value>Número</value>
+    </data>
+    <data name="Header_Channel" xml:space="preserve">
+        <value>Canal</value>
+    </data>
+    <data name="Header_Mode" xml:space="preserve">
+        <value>Modo</value>
+    </data>
+    <data name="Header_StreamHls" xml:space="preserve">
+        <value>Stream HLS (.m3u8)</value>
+    </data>
+    <data name="Header_StreamTs" xml:space="preserve">
+        <value>Stream MPEG-TS (.ts)</value>
+    </data>
+    <data name="Badge_Mode_Radio" xml:space="preserve">
+        <value>Rádio</value>
+    </data>
+    <data name="Badge_Mode_TV" xml:space="preserve">
+        <value>TV</value>
+    </data>
+    <data name="Button_CopyHls" xml:space="preserve">
+        <value>Copiar HLS</value>
+    </data>
+    <data name="Button_CopyTs" xml:space="preserve">
+        <value>Copiar TS</value>
+    </data>
+    <data name="Msg_ErrorLoadingChannels" xml:space="preserve">
+        <value>Erro ao carregar canais: {0}</value>
+    </data>
+    <data name="Msg_UrlCopied" xml:space="preserve">
+        <value>URL copiada: {0}</value>
+    </data>
+</root>
