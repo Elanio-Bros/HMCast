@@ -25,6 +25,27 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
+    public void ResolveActiveLayout_Should_Prioritize_ScheduleItem_Over_Playout_And_Channel()
+    {
+        var channelLayout = new ScreenLayout { Id = 1, Name = "Channel Layout" };
+        var playoutLayout = new ScreenLayout { Id = 2, Name = "Playout Layout" };
+        var scheduleItemLayout = new ScreenLayout { Id = 3, Name = "ScheduleItem Layout" };
+
+        var channel = new Channel(Guid.NewGuid()) { ScreenLayout = channelLayout };
+        var playout = new Playout { ScreenLayout = playoutLayout };
+        var scheduleItem = new ProgramScheduleItem { ScreenLayout = scheduleItemLayout };
+
+        var resolved = _engine.ResolveActiveLayout(scheduleItem, playout, channel);
+
+        resolved.IsSome.ShouldBeTrue();
+        foreach (ScreenLayout sl in resolved)
+        {
+            sl.Id.ShouldBe(3);
+            sl.Name.ShouldBe("ScheduleItem Layout");
+        }
+    }
+
+    [Test]
     public void ResolveActiveLayout_Should_Prioritize_Playout_Over_Channel()
     {
         var channelLayout = new ScreenLayout { Id = 1, Name = "Channel Layout" };
@@ -61,6 +82,18 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
+    public void ResolveActiveLayout_Should_Return_None_When_No_Layout_Configured()
+    {
+        var channel = new Channel(Guid.NewGuid()) { ScreenLayout = null };
+        var playout = new Playout { ScreenLayout = null };
+        var scheduleItem = new ProgramScheduleItem { ScreenLayout = null };
+
+        var resolved = _engine.ResolveActiveLayout(scheduleItem, playout, channel);
+
+        resolved.IsNone.ShouldBeTrue();
+    }
+
+    [Test]
     public void GenerateFilterSteps_Should_Return_Empty_When_Layout_Has_No_Elements()
     {
         var layout = new ScreenLayout { Elements = new List<ScreenLayoutElement>() };
@@ -68,6 +101,22 @@ public class ScreenLayoutEngineTests
 
         ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(
             layout,
+            playoutItem,
+            DateTimeOffset.UtcNow,
+            1920,
+            1080);
+
+        result.FilterComplexSteps.ShouldBeEmpty();
+        result.AdditionalInputs.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Return_Empty_When_Layout_Is_Null()
+    {
+        var playoutItem = new PlayoutItem { Start = DateTime.UtcNow, Finish = DateTime.UtcNow.AddMinutes(30) };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(
+            null,
             playoutItem,
             DateTimeOffset.UtcNow,
             1920,
@@ -119,7 +168,7 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
-    public void GenerateFilterSteps_Should_Generate_DrawText_For_Text()
+    public void GenerateFilterSteps_Should_Generate_Overlay_With_Loop_For_Video()
     {
         var layout = new ScreenLayout
         {
@@ -128,6 +177,51 @@ public class ScreenLayoutEngineTests
                 new()
                 {
                     Id = 2,
+                    Name = "Animated Lower Third Bug",
+                    ElementType = ScreenLayoutElementType.Video,
+                    ContentPath = "/media/animations/lower_third.webm",
+                    X = 0.05,
+                    Y = 0.85,
+                    Opacity = 1.0
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-5).UtcDateTime,
+            Finish = now.AddMinutes(25).UtcDateTime
+        };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(
+            layout,
+            playoutItem,
+            now,
+            1920,
+            1080);
+
+        result.AdditionalInputs.ShouldContain("/media/animations/lower_third.webm");
+        result.AdditionalInputOptions.ShouldNotBeNull();
+        result.AdditionalInputOptions.ShouldContain("-stream_loop -1");
+        result.FilterComplexSteps.Count.ShouldBe(1);
+
+        // 0.05 * 1920 = 96; 0.85 * 1080 = 918
+        result.FilterComplexSteps[0].ShouldContain("overlay=x=96:y=918");
+        result.FilterComplexSteps[0].ShouldContain("eof_action=repeat");
+        result.FilterComplexSteps[0].ShouldContain("shortest=0");
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Generate_DrawText_For_Text()
+    {
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 3,
                     Name = "News Ticker",
                     ElementType = ScreenLayoutElementType.Text,
                     TextContent = "Breaking News: HMCast 3.0 Live",
@@ -155,6 +249,193 @@ public class ScreenLayoutEngineTests
         result.FilterComplexSteps.Count.ShouldBe(1);
         result.FilterComplexSteps[0].ShouldContain("drawtext=text='Breaking News\\: HMCast 3.0 Live'");
         result.FilterComplexSteps[0].ShouldContain("x=50:y=1000");
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Generate_DrawText_For_Clock()
+    {
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 4,
+                    Name = "On-Screen Clock",
+                    ElementType = ScreenLayoutElementType.Text,
+                    TextContent = "{clock}",
+                    X = 0.85,
+                    Y = 0.08,
+                    Opacity = 0.95
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-2).UtcDateTime,
+            Finish = now.AddMinutes(28).UtcDateTime
+        };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(
+            layout,
+            playoutItem,
+            now,
+            1920,
+            1080);
+
+        result.FilterComplexSteps.Count.ShouldBe(1);
+        result.FilterComplexSteps[0].ShouldContain("drawtext=text='%{localtime\\:%H\\\\:%M}'");
+        // 0.85 * 1920 = 1632; 0.08 * 1080 = 86 (ou 86.4 -> 86)
+        result.FilterComplexSteps[0].ShouldContain("x=1632:y=86");
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Calculate_Same_Relative_Position_In_1080p_And_480p()
+    {
+        // Posição relativa: 25% horizontal (0.25) e 10% vertical (0.10)
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 5,
+                    Name = "Relative Position Element",
+                    ElementType = ScreenLayoutElementType.Image,
+                    ContentPath = "/media/badge.png",
+                    X = 0.25,
+                    Y = 0.10,
+                    Opacity = 1.0
+                },
+                new()
+                {
+                    Id = 6,
+                    Name = "Relative Text",
+                    ElementType = ScreenLayoutElementType.Text,
+                    TextContent = "Fixed Text",
+                    X = 0.50,
+                    Y = 0.80,
+                    Opacity = 1.0
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-1).UtcDateTime,
+            Finish = now.AddMinutes(29).UtcDateTime
+        };
+
+        // 1080p: 1920 x 1080
+        ScreenLayoutFilterResult result1080p = _engine.GenerateFilterSteps(layout, playoutItem, now, 1920, 1080);
+
+        // 480p: 640 x 480
+        ScreenLayoutFilterResult result480p = _engine.GenerateFilterSteps(layout, playoutItem, now, 640, 480);
+
+        // Em 1080p:
+        // Imagem: 0.25 * 1920 = 480, 0.10 * 1080 = 108
+        // Texto: 0.50 * 1920 = 960, 0.80 * 1080 = 864
+        result1080p.FilterComplexSteps[0].ShouldContain("overlay=x=480:y=108");
+        result1080p.FilterComplexSteps[1].ShouldContain("x=960:y=864");
+
+        // Em 480p:
+        // Imagem: 0.25 * 640 = 160, 0.10 * 480 = 48
+        // Texto: 0.50 * 640 = 320, 0.80 * 480 = 384
+        result480p.FilterComplexSteps[0].ShouldContain("overlay=x=160:y=48");
+        result480p.FilterComplexSteps[1].ShouldContain("x=320:y=384");
+
+        // Verificação matemática da mesma posição relativa (480/1920 == 160/640 == 0.25)
+        double ratioX1080 = 480.0 / 1920.0;
+        double ratioX480 = 160.0 / 640.0;
+        ratioX1080.ShouldBe(ratioX480);
+
+        double ratioY1080 = 108.0 / 1080.0;
+        double ratioY480 = 48.0 / 480.0;
+        ratioY1080.ShouldBe(ratioY480);
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Respect_ZIndex_Ordering()
+    {
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 10,
+                    Name = "Top Layer",
+                    ElementType = ScreenLayoutElementType.Text,
+                    TextContent = "Layer Top",
+                    ZIndex = 5,
+                    X = 10,
+                    Y = 10
+                },
+                new()
+                {
+                    Id = 11,
+                    Name = "Bottom Layer",
+                    ElementType = ScreenLayoutElementType.Image,
+                    ContentPath = "/media/bg.png",
+                    ZIndex = 1,
+                    X = 0,
+                    Y = 0
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-1).UtcDateTime,
+            Finish = now.AddMinutes(29).UtcDateTime
+        };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(layout, playoutItem, now, 1920, 1080);
+
+        result.FilterComplexSteps.Count.ShouldBe(2);
+        // O elemento com ZIndex 1 deve ser o primeiro da lista
+        result.FilterComplexSteps[0].ShouldContain("overlay=x=0:y=0");
+        // O elemento com ZIndex 5 deve vir depois
+        result.FilterComplexSteps[1].ShouldContain("Layer Top");
+    }
+
+    [Test]
+    public void GenerateFilterSteps_Should_Respect_Fade_And_Opacity()
+    {
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 20,
+                    Name = "Fading Text",
+                    ElementType = ScreenLayoutElementType.Text,
+                    TextContent = "Fade In Text",
+                    Opacity = 0.8,
+                    FadeInMs = 2000,
+                    X = 100,
+                    Y = 100
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-1).UtcDateTime,
+            Finish = now.AddMinutes(29).UtcDateTime
+        };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(layout, playoutItem, now, 1920, 1080);
+
+        result.FilterComplexSteps.Count.ShouldBe(1);
+        result.FilterComplexSteps[0].ShouldContain("alpha='if(lt(t,2.0)");
+        result.FilterComplexSteps[0].ShouldContain("*0.80");
     }
 
     [Test]

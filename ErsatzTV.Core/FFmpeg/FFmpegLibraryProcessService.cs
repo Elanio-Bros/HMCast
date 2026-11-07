@@ -38,6 +38,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
     private readonly ILogger<FFmpegLibraryProcessService> _logger;
     private readonly IPipelineBuilderFactory _pipelineBuilderFactory;
     private readonly ITempFilePool _tempFilePool;
+    private readonly IScreenLayoutEngine _screenLayoutEngine;
 
     public FFmpegLibraryProcessService(
         FFmpegProcessService ffmpegProcessService,
@@ -52,6 +53,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         ILocalStatisticsProvider localStatisticsProvider,
         IMediaItemRepository mediaItemRepository,
         ILocalFileSystem localFileSystem,
+        IScreenLayoutEngine screenLayoutEngine,
         ILogger<FFmpegLibraryProcessService> logger)
     {
         _ffmpegProcessService = ffmpegProcessService;
@@ -66,6 +68,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         _localStatisticsProvider = localStatisticsProvider;
         _mediaItemRepository = mediaItemRepository;
         _localFileSystem = localFileSystem;
+        _screenLayoutEngine = screenLayoutEngine;
         _logger = logger;
     }
 
@@ -304,6 +307,30 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             _logger.LogDebug("Channel {Channel} is in Radio Mode — replacing video with static black frame", channel.Number);
             var radioFilter = new ErsatzTV.FFmpeg.Filter.RadioModeVideoFilter();
             videoInputFile.FilterSteps.Add(radioFilter);
+        }
+
+        // ScreenLayout (HMCast 3.0 - T2.5): aplica filtros de overlay (imagem, vídeo em loop, texto/relógio)
+        Option<ScreenLayout> activeLayout = _screenLayoutEngine.ResolveActiveLayout(null, channel);
+        foreach (ScreenLayout layout in activeLayout)
+        {
+            var dummyItem = new PlayoutItem
+            {
+                Start = start.UtcDateTime,
+                Finish = finish.UtcDateTime,
+                FillerKind = fillerKind
+            };
+
+            ScreenLayoutFilterResult layoutFilters = _screenLayoutEngine.GenerateFilterSteps(
+                layout,
+                dummyItem,
+                now,
+                channel.FFmpegProfile.Resolution.Width,
+                channel.FFmpegProfile.Resolution.Height);
+
+            foreach (string filterStep in layoutFilters.FilterComplexSteps)
+            {
+                videoInputFile.FilterSteps.Add(new ErsatzTV.FFmpeg.Filter.ScreenLayoutRawFilter(filterStep));
+            }
         }
 
         OutputFormatKind outputFormat = OutputFormatKind.MpegTs;

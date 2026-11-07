@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Interfaces.Streaming;
+using ErsatzTV.FFmpeg.Filter;
 using LanguageExt;
 using Microsoft.Extensions.Logging;
 
@@ -19,8 +19,14 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
         _logger = logger;
     }
 
-    public Option<ScreenLayout> ResolveActiveLayout(Playout playout, Channel channel)
+    public Option<ScreenLayout> ResolveActiveLayout(ProgramScheduleItem scheduleItem, Playout playout, Channel channel)
     {
+        // Prioridade de resolução de layout: faixa (scheduleItem) > playout > canal
+        if (scheduleItem?.ScreenLayout != null)
+        {
+            return Option<ScreenLayout>.Some(scheduleItem.ScreenLayout);
+        }
+
         if (playout?.ScreenLayout != null)
         {
             return Option<ScreenLayout>.Some(playout.ScreenLayout);
@@ -34,6 +40,9 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
         return Option<ScreenLayout>.None;
     }
 
+    public Option<ScreenLayout> ResolveActiveLayout(Playout playout, Channel channel) =>
+        ResolveActiveLayout(null, playout, channel);
+
     public ScreenLayoutFilterResult GenerateFilterSteps(
         ScreenLayout layout,
         PlayoutItem playoutItem,
@@ -43,10 +52,11 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
     {
         var filterSteps = new List<string>();
         var inputs = new List<string>();
+        var inputOptions = new List<string>();
 
         if (layout == null || layout.Elements == null || layout.Elements.Count == 0)
         {
-            return new ScreenLayoutFilterResult(filterSteps, inputs);
+            return new ScreenLayoutFilterResult(filterSteps, inputs, inputOptions);
         }
 
         TimeSpan itemOffset = now > playoutItem.Start ? now - playoutItem.Start : TimeSpan.Zero;
@@ -120,58 +130,78 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
                 continue;
             }
 
-            // Normalizar coordenadas para a resolução de saída
-            int posX = element.X <= 1.0 && element.X > 0 ? (int)(element.X * videoWidth) : (int)element.X;
-            int posY = element.Y <= 1.0 && element.Y > 0 ? (int)(element.Y * videoHeight) : (int)element.Y;
-            int width = element.Width <= 1.0 && element.Width > 0 ? (int)(element.Width * videoWidth) : (int)element.Width;
-            int height = element.Height <= 1.0 && element.Height > 0 ? (int)(element.Height * videoHeight) : (int)element.Height;
-
-            double opacity = Math.Clamp(element.Opacity, 0.0, 1.0);
-            string opacityStr = opacity.ToString("F2", CultureInfo.InvariantCulture);
+            // Normalizar coordenadas para a resolução de saída (0.0-1.0 viram pixels)
+            int posX = element.X <= 1.0 && element.X >= 0.0 ? (int)Math.Round(element.X * videoWidth) : (int)element.X;
+            int posY = element.Y <= 1.0 && element.Y >= 0.0 ? (int)Math.Round(element.Y * videoHeight) : (int)element.Y;
 
             switch (element.ElementType)
             {
                 case ScreenLayoutElementType.Image:
+                    if (!string.IsNullOrWhiteSpace(element.ContentPath))
+                    {
+                        inputs.Add(element.ContentPath);
+                        inputOptions.Add(string.Empty);
+
+                        var overlayFilter = new ScreenLayoutOverlayFilter(
+                            posX,
+                            posY,
+                            element.Opacity,
+                            timeWindowStart,
+                            timeWindowEnd,
+                            element.FadeInMs,
+                            element.FadeOutMs,
+                            isVideoLoop: false);
+
+                        filterSteps.Add(overlayFilter.Filter);
+                    }
+                    break;
+
                 case ScreenLayoutElementType.Video:
                     if (!string.IsNullOrWhiteSpace(element.ContentPath))
                     {
                         inputs.Add(element.ContentPath);
-                        string filter = $"overlay=x={posX}:y={posY}";
+                        // Clipes curtos tocam em loop pelo tempo todo da faixa, sem encerrar o stream principal
+                        inputOptions.Add("-stream_loop -1");
 
-                        if (timeWindowStart.HasValue && timeWindowEnd.HasValue)
-                        {
-                            string tStart = timeWindowStart.Value.ToString("F1", CultureInfo.InvariantCulture);
-                            string tEnd = timeWindowEnd.Value.ToString("F1", CultureInfo.InvariantCulture);
-                            filter += $":enable='between(t,{tStart},{tEnd})'";
-                        }
+                        var overlayFilter = new ScreenLayoutOverlayFilter(
+                            posX,
+                            posY,
+                            element.Opacity,
+                            timeWindowStart,
+                            timeWindowEnd,
+                            element.FadeInMs,
+                            element.FadeOutMs,
+                            isVideoLoop: true);
 
-                        filterSteps.Add(filter);
+                        filterSteps.Add(overlayFilter.Filter);
                     }
                     break;
 
                 case ScreenLayoutElementType.Text:
                     if (!string.IsNullOrWhiteSpace(element.TextContent))
                     {
-                        string safeText = element.TextContent.Replace("'", "\\'").Replace(":", "\\:");
-                        string drawtext = $"drawtext=text='{safeText}':x={posX}:y={posY}:fontsize=24:fontcolor=white:alpha={opacityStr}";
+                        var drawTextFilter = new ScreenLayoutDrawTextFilter(
+                            element.TextContent,
+                            posX,
+                            posY,
+                            fontSize: 24,
+                            fontColor: "white",
+                            opacity: element.Opacity,
+                            timeWindowStart: timeWindowStart,
+                            timeWindowEnd: timeWindowEnd,
+                            fadeInMs: element.FadeInMs,
+                            fadeOutMs: element.FadeOutMs);
 
-                        if (timeWindowStart.HasValue && timeWindowEnd.HasValue)
-                        {
-                            string tStart = timeWindowStart.Value.ToString("F1", CultureInfo.InvariantCulture);
-                            string tEnd = timeWindowEnd.Value.ToString("F1", CultureInfo.InvariantCulture);
-                            drawtext += $":enable='between(t,{tStart},{tEnd})'";
-                        }
-
-                        filterSteps.Add(drawtext);
+                        filterSteps.Add(drawTextFilter.Filter);
                     }
                     break;
 
                 case ScreenLayoutElementType.CustomPage:
-                    _logger.LogDebug("CustomPage layout element {Name} ignored for direct ffmpeg filter", element.Name);
+                    _logger.LogDebug("CustomPage layout element {Name} aguarda T2.6", element.Name);
                     break;
             }
         }
 
-        return new ScreenLayoutFilterResult(filterSteps, inputs);
+        return new ScreenLayoutFilterResult(filterSteps, inputs, inputOptions);
     }
 }

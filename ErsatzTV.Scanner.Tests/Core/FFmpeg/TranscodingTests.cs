@@ -266,6 +266,7 @@ public class TranscodingTests
             Substitute.For<ILocalStatisticsProvider>(),
             Substitute.For<IMediaItemRepository>(),
             localFileSystem,
+            Substitute.For<IScreenLayoutEngine>(),
             LoggerFactory.CreateLogger<FFmpegLibraryProcessService>());
 
         var songVideoGenerator = new SongVideoGenerator(tempFilePool, mockImageCache, service, localFileSystem);
@@ -871,6 +872,7 @@ public class TranscodingTests
             Substitute.For<ILocalStatisticsProvider>(),
             Substitute.For<IMediaItemRepository>(),
             Substitute.For<ILocalFileSystem>(),
+            Substitute.For<IScreenLayoutEngine>(),
             LoggerFactory.CreateLogger<FFmpegLibraryProcessService>());
 
         return service;
