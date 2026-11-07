@@ -23,19 +23,15 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     private readonly IEntityLocker _entityLocker;
     private readonly IExternalJsonPlayoutBuilder _externalJsonPlayoutBuilder;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
-    private readonly IPlayoutBuilder _playoutBuilder;
     private readonly IPlayoutGapInserter _playoutGapInserter;
     private readonly IPlayoutTimeShifter _playoutTimeShifter;
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
     private readonly ILogger<BuildPlayoutHandler> _logger;
-    private readonly ISequentialPlayoutBuilder _sequentialPlayoutBuilder;
     private readonly IScriptedPlayoutBuilder _scriptedPlayoutBuilder;
     private readonly IUniversalPlayoutRouter _universalPlayoutRouter;
 
     public BuildPlayoutHandler(
         IDbContextFactory<TvContext> dbContextFactory,
-        IPlayoutBuilder playoutBuilder,
-        ISequentialPlayoutBuilder sequentialPlayoutBuilder,
         IScriptedPlayoutBuilder scriptedPlayoutBuilder,
         IExternalJsonPlayoutBuilder externalJsonPlayoutBuilder,
         IUniversalPlayoutRouter universalPlayoutRouter,
@@ -47,8 +43,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         ILogger<BuildPlayoutHandler> logger)
     {
         _dbContextFactory = dbContextFactory;
-        _playoutBuilder = playoutBuilder;
-        _sequentialPlayoutBuilder = sequentialPlayoutBuilder;
         _scriptedPlayoutBuilder = scriptedPlayoutBuilder;
         _externalJsonPlayoutBuilder = externalJsonPlayoutBuilder;
         _universalPlayoutRouter = universalPlayoutRouter;

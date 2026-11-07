@@ -204,4 +204,92 @@ public class DirectSourcePlayoutBuilderTests
             buildResult.AddedItems[0].MediaItemId.ShouldBe(302);
         }
     }
+
+    [Test]
+    public async Task Build_Should_Shuffle_Items_When_DeliveryMode_Is_Shuffle()
+    {
+        var movies = Enumerable.Range(1, 10).Select(i => new Movie
+        {
+            Id = 400 + i,
+            MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(1) } }
+        }).Cast<MediaItem>().ToList();
+
+        _mediaCollectionRepository.GetItems(70).Returns(movies);
+
+        var playout = new Playout
+        {
+            Id = 5,
+            SourceId = 70,
+            SourceKind = ProgramScheduleSourceKind.Collection,
+            DeliveryMode = PlayoutDeliveryMode.Shuffle,
+            Seed = 42,
+            DaysToBuild = 1
+        };
+
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var referenceData = new PlayoutReferenceData(new Channel(Guid.NewGuid()), [], null, [], [], TimeSpan.Zero);
+
+        var result = await _builder.Build(
+            start,
+            playout,
+            referenceData,
+            PlayoutBuildMode.Continue,
+            CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        foreach (PlayoutBuildResult buildResult in result.RightToSeq())
+        {
+            buildResult.AddedItems.Count.ShouldBeGreaterThanOrEqualTo(10);
+            var first10Ids = buildResult.AddedItems.Take(10).Map(i => i.MediaItemId).ToList();
+            var originalIds = movies.Map(m => m.Id).ToList();
+
+            first10Ids.ShouldNotBe(originalIds);
+            first10Ids.OrderBy(id => id).ToList().ShouldBe(originalIds);
+        }
+    }
+
+    [Test]
+    public async Task Build_Should_Generate_Items_For_Library_SourceKind()
+    {
+        var movie1 = new Movie
+        {
+            Id = 601,
+            MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(1) } }
+        };
+        var movie2 = new Movie
+        {
+            Id = 602,
+            MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(1) } }
+        };
+
+        var items = new List<MediaItem> { movie1, movie2 };
+        _mediaCollectionRepository.GetItems(80).Returns(items);
+
+        var playout = new Playout
+        {
+            Id = 6,
+            SourceId = 80,
+            SourceKind = ProgramScheduleSourceKind.Library,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            DaysToBuild = 1
+        };
+
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var referenceData = new PlayoutReferenceData(new Channel(Guid.NewGuid()), [], null, [], [], TimeSpan.Zero);
+
+        var result = await _builder.Build(
+            start,
+            playout,
+            referenceData,
+            PlayoutBuildMode.Continue,
+            CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        foreach (PlayoutBuildResult buildResult in result.RightToSeq())
+        {
+            buildResult.AddedItems.Count.ShouldBeGreaterThan(0);
+            buildResult.AddedItems[0].MediaItemId.ShouldBe(601);
+            buildResult.AddedItems[1].MediaItemId.ShouldBe(602);
+        }
+    }
 }

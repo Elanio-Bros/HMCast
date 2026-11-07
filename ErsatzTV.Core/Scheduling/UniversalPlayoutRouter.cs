@@ -43,6 +43,9 @@ public class UniversalPlayoutRouter : IUniversalPlayoutRouter
         {
             ProgramScheduleSourceKind.Schedule => await _playoutBuilder.Build(start, playout, referenceData, mode, cancellationToken),
             ProgramScheduleSourceKind.Playlist => await _sequentialPlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken),
+            ProgramScheduleSourceKind.Library or
+            ProgramScheduleSourceKind.Collection or
+            ProgramScheduleSourceKind.MediaItem => await _directSourcePlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken),
             _ => await _directSourcePlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken)
         };
     }
