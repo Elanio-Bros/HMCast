@@ -15,6 +15,16 @@ public static class PlayoutItemQueryableExtensions
             .FirstOrDefaultAsync()
             .Map(Optional);
 
+    public static Task<Option<PlayoutItem>> ForPlayoutAndTime(
+        this IQueryable<PlayoutItem> dbSet,
+        int playoutId,
+        DateTimeOffset time) =>
+        dbSet.Filter(pi => pi.PlayoutId == playoutId)
+            .Filter(pi => pi.Start <= time.UtcDateTime && pi.Finish > time.UtcDateTime)
+            .OrderBy(pi => pi.Start)
+            .FirstOrDefaultAsync()
+            .Map(Optional);
+
     /// <summary>
     /// Everything PlayoutItemConverter.ToNext and the graphics selectors need:
     /// item graphics elements, and media versions/streams/metadata for each playable media item type.

@@ -7,6 +7,7 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Streaming;
 using ErsatzTV.FFmpeg;
@@ -30,6 +31,7 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
     private readonly IChannelFallbackSlateService _channelFallbackSlateService;
     private readonly IScreenLayoutEngine _screenLayoutEngine;
     private readonly IChannelPreCacheService _channelPreCacheService;
+    private readonly IPlayoutCalendarEvaluator _playoutCalendarEvaluator;
     private readonly bool _isDebugNoSync;
 
     public GetPlayoutItemProcessByChannelNumberHandler(
@@ -42,6 +44,7 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         IChannelFallbackSlateService channelFallbackSlateService,
         IScreenLayoutEngine screenLayoutEngine,
         IChannelPreCacheService channelPreCacheService,
+        IPlayoutCalendarEvaluator playoutCalendarEvaluator,
         ILogger<GetPlayoutItemProcessByChannelNumberHandler> logger)
         : base(dbContextFactory)
     {
@@ -53,6 +56,7 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         _channelFallbackSlateService = channelFallbackSlateService;
         _screenLayoutEngine = screenLayoutEngine;
         _channelPreCacheService = channelPreCacheService;
+        _playoutCalendarEvaluator = playoutCalendarEvaluator;
         _logger = logger;
 
 #if DEBUG_NO_SYNC
@@ -93,90 +97,112 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
             }
         }
 
-        maybePlayoutItem = await dbContext.PlayoutItems
+        int targetChannelId = channel.MirrorSourceChannelId ?? channel.Id;
+        List<Playout> channelPlayouts = await dbContext.Playouts
             .AsNoTracking()
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Episode).EpisodeMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Episode).Season)
-            .ThenInclude(s => s.Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Movie).MovieMetadata)
-            .ThenInclude(mm => mm.Subtitles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Subtitles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Artists)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Studios)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Directors)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).Artist)
-            .ThenInclude(mv => mv.ArtistMetadata)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as OtherVideo).OtherVideoMetadata)
-            .ThenInclude(ovm => ovm.Subtitles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(ov => ov.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(ov => ov.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Song).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Song).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Song).SongMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Image).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Image).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as Image).ImageMetadata)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as RemoteStream).RemoteStreamMetadata)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => mi.MediaSkips)
-            .ForChannelAndTime(channel.MirrorSourceChannelId ?? channel.Id, now)
-            .Map(o => o.ToEither<BaseError>(new UnableToLocatePlayoutItem()))
-            .BindT(item => _dynamicPlayoutItemService.ValidatePlayoutItemPath(dbContext, item, cancellationToken));
+            .Include(p => p.CalendarRules)
+            .Where(p => p.ChannelId == targetChannelId)
+            .ToListAsync(cancellationToken);
+
+        Option<Playout> activePlayout = _playoutCalendarEvaluator.SelectActivePlayout(channelPlayouts, now);
+
+        if (activePlayout.IsNone)
+        {
+            _logger.LogWarning(
+                "No active playout found for channel {ChannelNumber} at {Now} according to calendar rules",
+                channel.Number,
+                now);
+            maybePlayoutItem = Left<BaseError, PlayoutItemWithPath>(new UnableToLocatePlayoutItem());
+        }
+        else
+        {
+            var playout = (Playout)activePlayout;
+            int activePlayoutId = playout.Id;
+            maybePlayoutItem = await dbContext.PlayoutItems
+                .AsNoTracking()
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Episode).EpisodeMetadata)
+                .ThenInclude(em => em.Subtitles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Episode).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Episode).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Episode).Season)
+                .ThenInclude(s => s.Show)
+                .ThenInclude(s => s.ShowMetadata)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Movie).MovieMetadata)
+                .ThenInclude(mm => mm.Subtitles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Movie).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Movie).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
+                .ThenInclude(mvm => mvm.Subtitles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
+                .ThenInclude(mvm => mvm.Artists)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
+                .ThenInclude(mvm => mvm.Studios)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
+                .ThenInclude(mvm => mvm.Directors)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as MusicVideo).Artist)
+                .ThenInclude(mv => mv.ArtistMetadata)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as OtherVideo).OtherVideoMetadata)
+                .ThenInclude(ovm => ovm.Subtitles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as OtherVideo).MediaVersions)
+                .ThenInclude(ov => ov.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as OtherVideo).MediaVersions)
+                .ThenInclude(ov => ov.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Song).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Song).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Song).SongMetadata)
+                .ThenInclude(sm => sm.Artwork)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Image).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Image).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as Image).ImageMetadata)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
+                .ThenInclude(mv => mv.Streams)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => (mi as RemoteStream).RemoteStreamMetadata)
+                .Include(i => i.MediaItem)
+                .ThenInclude(mi => mi.MediaSkips)
+                .ForPlayoutAndTime(activePlayoutId, now)
+                .Map(o => o.ToEither<BaseError>(new UnableToLocatePlayoutItem()))
+                .BindT(item => _dynamicPlayoutItemService.ValidatePlayoutItemPath(dbContext, item, cancellationToken));
+        }
 
 SkipDbPlayoutItemQuery:
 

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using LanguageExt;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,14 +18,17 @@ public class ChannelPreCacheService : IChannelPreCacheService
 {
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly ILogger<ChannelPreCacheService> _logger;
+    private readonly IPlayoutCalendarEvaluator _playoutCalendarEvaluator;
     private readonly ConcurrentDictionary<string, PreCachedChannelSession> _sessions = new();
 
     public ChannelPreCacheService(
         IServiceScopeFactory serviceScopeFactory,
-        ILogger<ChannelPreCacheService> logger)
+        ILogger<ChannelPreCacheService> logger,
+        IPlayoutCalendarEvaluator playoutCalendarEvaluator = null)
     {
         _serviceScopeFactory = serviceScopeFactory;
         _logger = logger;
+        _playoutCalendarEvaluator = playoutCalendarEvaluator;
     }
 
     public Option<PreCachedChannelSession> GetPreCachedSession(string channelNumber)
@@ -63,7 +67,10 @@ public class ChannelPreCacheService : IChannelPreCacheService
             }
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            Playout activePlayout = channel.Playouts?.FirstOrDefault(p => p.IsEnabled);
+            IPlayoutCalendarEvaluator calendarEvaluator = _playoutCalendarEvaluator ?? scope.ServiceProvider.GetService<IPlayoutCalendarEvaluator>();
+            Playout activePlayout = calendarEvaluator != null && channel.Playouts != null
+                ? calendarEvaluator.SelectActivePlayout(channel.Playouts, now).Match(p => p, () => null)
+                : channel.Playouts?.FirstOrDefault(p => p.IsEnabled);
             if (activePlayout is null || activePlayout.Items is null || activePlayout.Items.Count == 0)
             {
                 return;

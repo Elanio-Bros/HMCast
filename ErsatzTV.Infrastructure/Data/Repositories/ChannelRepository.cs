@@ -25,6 +25,10 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Include(c => c.FFmpegProfile)
             .ThenInclude(p => p.Resolution)
             .Include(c => c.Artwork)
+            .Include(c => c.Playouts)
+            .ThenInclude(p => p.CalendarRules)
+            .Include(c => c.Playouts)
+            .ThenInclude(p => p.Items)
             .OrderBy(c => c.Number)
             .SingleOrDefaultAsync(c => c.Number == number)
             .Map(Optional);
@@ -38,8 +42,10 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Include(c => c.FFmpegProfile)
             .Include(c => c.Artwork)
             .Include(c => c.Playouts)
+            .ThenInclude(p => p.CalendarRules)
             .Include(c => c.MirrorSourceChannel)
             .ThenInclude(mc => mc.Playouts)
+            .ThenInclude(p => p.CalendarRules)
             .ToListAsync(cancellationToken);
     }
 }

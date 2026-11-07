@@ -55,18 +55,35 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             // 3. Faixa sazonal recorrente sem ano
             if (rule.RecurringStartMonth.HasValue && rule.RecurringStartDay.HasValue)
             {
-                var start = new DateTime(currentTime.Year, rule.RecurringStartMonth.Value, rule.RecurringStartDay.Value);
-                int endYear = currentTime.Year;
-                int endMonth = rule.RecurringEndMonth ?? rule.RecurringStartMonth.Value;
-                int endDay = rule.RecurringEndDay ?? rule.RecurringStartDay.Value;
+                int startMonth = rule.RecurringStartMonth.Value;
+                int startDay = rule.RecurringStartDay.Value;
+                int endMonth = rule.RecurringEndMonth ?? startMonth;
+                int endDay = rule.RecurringEndDay ?? startDay;
 
-                if (endMonth < rule.RecurringStartMonth.Value)
+                DateTime start;
+                DateTime end;
+
+                bool wrapsYear = endMonth < startMonth || (endMonth == startMonth && endDay < startDay);
+                if (wrapsYear)
                 {
-                    endYear++;
+                    if (currentTime.Month <= endMonth)
+                    {
+                        start = new DateTime(currentTime.Year - 1, startMonth, startDay, 0, 0, 0);
+                        end = new DateTime(currentTime.Year, endMonth, endDay, 23, 59, 59);
+                    }
+                    else
+                    {
+                        start = new DateTime(currentTime.Year, startMonth, startDay, 0, 0, 0);
+                        end = new DateTime(currentTime.Year + 1, endMonth, endDay, 23, 59, 59);
+                    }
+                }
+                else
+                {
+                    start = new DateTime(currentTime.Year, startMonth, startDay, 0, 0, 0);
+                    end = new DateTime(currentTime.Year, endMonth, endDay, 23, 59, 59);
                 }
 
-                var end = new DateTime(endYear, endMonth, endDay, 23, 59, 59);
-                DateTime currentDt = currentTime.LocalDateTime;
+                DateTime currentDt = currentTime.DateTime;
 
                 if (currentDt < start)
                 {
