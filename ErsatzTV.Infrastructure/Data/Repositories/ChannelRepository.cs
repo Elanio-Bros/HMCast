@@ -25,6 +25,7 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Include(c => c.FFmpegProfile)
             .ThenInclude(p => p.Resolution)
             .Include(c => c.Artwork)
+            .Include(c => c.FallbackSlate)
             .Include(c => c.Playouts)
             .ThenInclude(p => p.CalendarRules)
             .Include(c => c.Playouts)

@@ -13,7 +13,8 @@ public record GetPlayoutItemProcessByChannelNumber(
     TimeSpan PtsOffset,
     Option<FrameRate> TargetFramerate,
     bool IsTroubleshooting,
-    Option<int> FFmpegProfileId) : FFmpegProcessRequest(
+    Option<int> FFmpegProfileId,
+    bool ForceFallback = false) : FFmpegProcessRequest(
     ChannelNumber,
     Mode,
     Now,

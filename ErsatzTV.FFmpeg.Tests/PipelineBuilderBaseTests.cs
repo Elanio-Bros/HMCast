@@ -524,6 +524,106 @@ public class PipelineBuilderBaseTests
             "-nostdin -hide_banner -nostats -loglevel error -i /test/input/file.png -vf scale=-1:200:force_original_aspect_ratio=decrease /test/output/file.jpg");
     }
 
+    [Test]
+    public void Still_Image_Loop_Should_Contain_Loop_And_Anullsrc_Arguments()
+    {
+        var videoInputFile = new VideoInputFile(
+            "/tmp/slate.png",
+            new List<VideoStream>
+            {
+                new(
+                    0,
+                    VideoFormat.GeneratedImage,
+                    VideoProfile.Main,
+                    new PixelFormatYuv420P(),
+                    ColorParams.Default,
+                    new FrameSize(1920, 1080),
+                    "1:1",
+                    "16:9",
+                    FrameRate.DefaultFrameRate,
+                    true,
+                    ScanKind.Progressive)
+            });
+
+        var audioInputFile = new NullAudioInputFile(new AudioState(
+            AudioFormat.Aac,
+            2,
+            192,
+            384,
+            48,
+            false,
+            AudioFilter.None,
+            Option<double>.None));
+
+        var desiredState = new FrameState(
+            true,
+            false,
+            VideoFormat.H264,
+            VideoProfile.High,
+            VideoPreset.Unset,
+            false,
+            new PixelFormatYuv420P(),
+            new FrameSize(1920, 1080),
+            new FrameSize(1920, 1080),
+            Option<FrameSize>.None,
+            FFmpegFilterMode.HardwareIfPossible,
+            false,
+            Option<FrameRate>.None,
+            2000,
+            4000,
+            90_000,
+            false,
+            false);
+
+        var ffmpegState = new FFmpegState(
+            false,
+            HardwareAccelerationMode.None,
+            HardwareAccelerationMode.None,
+            Option<string>.None,
+            Option<string>.None,
+            TimeSpan.Zero,
+            Option<TimeSpan>.None,
+            false,
+            Option<string>.None,
+            Option<string>.None,
+            Option<string>.None,
+            Option<string>.None,
+            Option<string>.None,
+            OutputFormatKind.MpegTs,
+            Option<string>.None,
+            Option<string>.None,
+            Option<string>.None,
+            Option<string>.None,
+            TimeSpan.Zero,
+            Option<int>.None,
+            Option<int>.None,
+            false,
+            false,
+            "slate",
+            false);
+
+        var builder = new SoftwarePipelineBuilder(
+            new DefaultFFmpegCapabilities(),
+            HardwareAccelerationMode.None,
+            videoInputFile,
+            audioInputFile,
+            None,
+            None,
+            Option<GraphicsEngineInput>.None,
+            "",
+            "",
+            _logger);
+
+        FFmpegPipeline result = builder.Build(ffmpegState, desiredState);
+
+        string command = PrintCommand(videoInputFile, audioInputFile, None, None, result);
+
+        // Argumentos com loop de imagem e áudio silencioso
+        command.ShouldContain("-loop 1");
+        command.ShouldContain("loop=-1:1");
+        command.ShouldContain("-f lavfi -i anullsrc");
+    }
+
     private static string PrintCommand(
         Option<VideoInputFile> videoInputFile,
         Option<AudioInputFile> audioInputFile,

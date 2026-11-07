@@ -78,6 +78,13 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
 
         Either<BaseError, PlayoutItemWithPath> maybePlayoutItem;
 
+        if (request.ForceFallback)
+        {
+            _logger.LogInformation("ForceFallback requested for channel {ChannelNumber}", channel.Number);
+            maybePlayoutItem = Left<BaseError, PlayoutItemWithPath>(new UnableToLocatePlayoutItem());
+            goto ResolveFallbackSlateDirect;
+        }
+
         // HMCast 3.0: Sintonia Instantânea Zero-Delay (< 200ms) direto da memória (RAM)
         Option<PreCachedChannelSession> preCached = channel.IdleBehavior == ChannelIdleBehavior.PreCache
             ? _channelPreCacheService.GetPreCachedSession(channel.Number)
@@ -230,8 +237,9 @@ SkipDbPlayoutItemQuery:
                 cancellationToken);
         }
 
-        // HMCast 3.0: Se não encontrou playout item nem fallback filler tradicional, aciona o Fallback Slate do Canal
-        if (maybePlayoutItem.LeftAsEnumerable().Any(e => e is UnableToLocatePlayoutItem))
+ResolveFallbackSlateDirect:
+        // HMCast 3.0: Se não encontrou playout item nem fallback filler tradicional (ou force fallback), aciona o Fallback Slate do Canal
+        if (maybePlayoutItem.LeftAsEnumerable().Any(e => e is UnableToLocatePlayoutItem or PlayoutItemDoesNotExistOnDisk))
         {
             Option<PlayoutItem> fallbackItem = await _channelFallbackSlateService.CreateFallbackPlayoutItem(
                 channel,
@@ -362,6 +370,16 @@ SkipDbPlayoutItemQuery:
             if (playoutItemWithPath.PlayoutItem.MediaItem is Image)
             {
                 audioPath = string.Empty;
+                videoVersion.Streams ??= new List<ErsatzTV.Core.Domain.MediaStream>();
+                if (videoVersion.Streams.Count == 0 || videoVersion.Streams.All(s => s.MediaStreamKind != MediaStreamKind.Video))
+                {
+                    videoVersion.Streams.Add(new ErsatzTV.Core.Domain.MediaStream
+                    {
+                        MediaStreamKind = MediaStreamKind.Video,
+                        Index = 0,
+                        Codec = "mjpeg"
+                    });
+                }
             }
 
             bool saveReports = await dbContext.ConfigElements

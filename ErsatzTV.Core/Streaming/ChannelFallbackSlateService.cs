@@ -86,6 +86,7 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
             var playoutItem = new PlayoutItem
             {
                 MediaItemId = media.Id,
+                MediaItem = media,
                 Start = start.UtcDateTime,
                 Finish = start.Add(duration).UtcDateTime,
                 FillerKind = FillerKind.Fallback
@@ -100,25 +101,25 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
     private async Task<List<MediaItem>> LoadSingleMediaItem(int mediaItemId)
     {
         List<Movie> movies = await _mediaCollectionRepository.GetMovie(mediaItemId);
-        if (movies.Count > 0) return movies.Cast<MediaItem>().ToList();
+        if (movies?.Count > 0) return movies.Cast<MediaItem>().ToList();
 
         List<Episode> episodes = await _mediaCollectionRepository.GetEpisode(mediaItemId);
-        if (episodes.Count > 0) return episodes.Cast<MediaItem>().ToList();
+        if (episodes?.Count > 0) return episodes.Cast<MediaItem>().ToList();
 
         List<MusicVideo> musicVideos = await _mediaCollectionRepository.GetMusicVideo(mediaItemId);
-        if (musicVideos.Count > 0) return musicVideos.Cast<MediaItem>().ToList();
+        if (musicVideos?.Count > 0) return musicVideos.Cast<MediaItem>().ToList();
 
         List<OtherVideo> otherVideos = await _mediaCollectionRepository.GetOtherVideo(mediaItemId);
-        if (otherVideos.Count > 0) return otherVideos.Cast<MediaItem>().ToList();
+        if (otherVideos?.Count > 0) return otherVideos.Cast<MediaItem>().ToList();
 
         List<Song> songs = await _mediaCollectionRepository.GetSong(mediaItemId);
-        if (songs.Count > 0) return songs.Cast<MediaItem>().ToList();
+        if (songs?.Count > 0) return songs.Cast<MediaItem>().ToList();
 
         List<Image> images = await _mediaCollectionRepository.GetImage(mediaItemId);
-        if (images.Count > 0) return images.Cast<MediaItem>().ToList();
+        if (images?.Count > 0) return images.Cast<MediaItem>().ToList();
 
         List<RemoteStream> remoteStreams = await _mediaCollectionRepository.GetRemoteStream(mediaItemId);
-        if (remoteStreams.Count > 0) return remoteStreams.Cast<MediaItem>().ToList();
+        if (remoteStreams?.Count > 0) return remoteStreams.Cast<MediaItem>().ToList();
 
         return new List<MediaItem>();
     }

@@ -643,7 +643,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
             videoStreamPixelFormat = Some(targetFormat);
         }
 
-        //SetStillImageInfiniteLoop(videoInputFile, videoStream, ffmpegState);
         SetRealtimeInput(videoInputFile, desiredState);
         SetInfiniteLoop(videoInputFile, videoStream, ffmpegState, desiredState);
         SetFrameRateOutput(desiredState, pipelineSteps);
@@ -858,6 +857,11 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
     {
         if (videoStream.StillImage)
         {
+            if (!videoInputFile.InputOptions.OfType<InfiniteLoopInputOption>().Any())
+            {
+                videoInputFile.AddOption(new InfiniteLoopInputOption(ffmpegState.EncoderHardwareAccelerationMode));
+            }
+
             if (ffmpegState.IsSongWithProgress)
             {
                 videoInputFile.FilterSteps.Add(
@@ -872,8 +876,6 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
             {
                 videoInputFile.FilterSteps.Add(new RealtimeFilter());
             }
-
-            //pipelineSteps.Add(new ShortestOutputOption());
         }
     }
 

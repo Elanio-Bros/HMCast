@@ -38,6 +38,8 @@ public class HlsSessionWorker : IHlsSessionWorker
     private readonly ILogger<HlsSessionWorker> _logger;
     private readonly IMediator _mediator;
     private readonly IChannelPreCacheService _channelPreCacheService;
+    private readonly IChannelFallbackSlateService _channelFallbackSlateService;
+    private readonly IChannelRepository _channelRepository;
     private bool _isPreCacheChannel;
     private readonly SemaphoreSlim _slim = new(1, 1);
     private readonly Lock _sync = new();
@@ -72,6 +74,8 @@ public class HlsSessionWorker : IHlsSessionWorker
         _serviceScope = serviceScopeFactory.CreateScope();
         _mediator = _serviceScope.ServiceProvider.GetRequiredService<IMediator>();
         _channelPreCacheService = _serviceScope.ServiceProvider.GetService<IChannelPreCacheService>();
+        _channelFallbackSlateService = _serviceScope.ServiceProvider.GetService<IChannelFallbackSlateService>();
+        _channelRepository = _serviceScope.ServiceProvider.GetService<IChannelRepository>();
         _graphicsEngine = graphicsEngine;
         _outputFormatKind = outputFormatKind;
         _hlsInitSegmentCache = hlsInitSegmentCache;
@@ -635,6 +639,65 @@ public class HlsSessionWorker : IHlsSessionWorker
                             _channelNumber,
                             commandResult.ExitCode,
                             stdErrBuffer.ToString());
+
+                        // HMCast 3.0 (T2.4): Se o transcode falhar de forma irrecuperável, trocar para o fallback do canal.
+                        // Modos: SingleMedia (vídeo ou imagem), Collection, Playlist. Disabled mantém o comportamento atual.
+                        if (_channelFallbackSlateService != null && _channelRepository != null)
+                        {
+                            Option<Channel> maybeChannel = await _channelRepository.GetByNumber(_channelNumber);
+
+                            foreach (Channel channel in maybeChannel)
+                            {
+                                Option<MediaItem> maybeFallbackMedia = await _channelFallbackSlateService.GetFallbackMediaItem(
+                                    channel,
+                                    cancellationToken);
+
+                                if (maybeFallbackMedia.IsSome)
+                                {
+                                    _logger.LogInformation(
+                                        "Transcode failed for channel {Channel}; switching to Fallback Slate ({Mode})",
+                                        _channelNumber,
+                                        channel.FallbackSlate.Mode);
+
+                                    Either<BaseError, PlayoutItemProcessModel> maybeFallbackProcess = await _mediator.Send(
+                                        new GetPlayoutItemProcessByChannelNumber(
+                                            _channelNumber,
+                                            StreamingMode.HttpLiveStreamingSegmenter,
+                                            DateTimeOffset.Now,
+                                            StartAtZero: true,
+                                            HlsRealtime: realtime,
+                                            ChannelStart: _channelStart,
+                                            PtsOffset: ptsOffset,
+                                            TargetFramerate: _targetFramerate,
+                                            IsTroubleshooting: false,
+                                            FFmpegProfileId: Option<int>.None,
+                                            ForceFallback: true),
+                                        cancellationToken);
+
+                                    foreach (PlayoutItemProcessModel fallbackProcessModel in maybeFallbackProcess.RightAsEnumerable())
+                                    {
+                                        Command fallbackProcess = fallbackProcessModel.Process;
+
+                                        _logger.LogDebug(
+                                            "ffmpeg hls fallback arguments {FFmpegArguments}",
+                                            fallbackProcess.Arguments);
+
+                                        commandResult = await fallbackProcess
+                                            .WithWorkingDirectory(_workingDirectory)
+                                            .WithValidation(CommandResultValidation.None)
+                                            .ExecuteBufferedAsync(Encoding.UTF8, cancellationToken);
+
+                                        if (commandResult.ExitCode == 0)
+                                        {
+                                            _transcodedUntil = fallbackProcessModel.Until;
+                                            _state = NextState(_state, fallbackProcessModel);
+                                            _hasWrittenSegments = true;
+                                            return true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         Either<BaseError, PlayoutItemProcessModel> maybeOfflineProcess = await _mediator.Send(
                             new GetErrorProcess(

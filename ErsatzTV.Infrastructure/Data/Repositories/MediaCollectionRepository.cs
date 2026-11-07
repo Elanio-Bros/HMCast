@@ -1055,6 +1055,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => imageIds.Contains(m.Id))
             .ToListAsync();
 
