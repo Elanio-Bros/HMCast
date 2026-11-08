@@ -26,6 +26,8 @@ public class DeleteScreenLayoutHandler(IDbContextFactory<TvContext> dbContextFac
 
         if (layout != null)
         {
+            dbContext.ScreenLayoutRules.RemoveRange(layout.Rules);
+            dbContext.ScreenLayoutElements.RemoveRange(layout.Elements);
             dbContext.ScreenLayouts.Remove(layout);
             await dbContext.SaveChangesAsync(cancellationToken);
         }

@@ -92,13 +92,19 @@ public class SaveScreenLayoutHandler(
 
             layout.Name = request.Name.Trim();
             layout.AspectRatio = request.AspectRatio ?? "16:9";
-            layout.Elements.Clear();
+
+            dbContext.ScreenLayoutRules.RemoveRange(layout.Rules);
+            dbContext.ScreenLayoutElements.RemoveRange(layout.Elements);
             layout.Rules.Clear();
+            layout.Elements.Clear();
         }
+
+        var elementLookup = new Dictionary<int, ScreenLayoutElement>();
+        var newElements = new List<ScreenLayoutElement>();
 
         foreach (var elDto in request.Elements ?? new List<ScreenLayoutElementDto>())
         {
-            layout.Elements.Add(new ScreenLayoutElement
+            var element = new ScreenLayoutElement
             {
                 Name = elDto.Name,
                 ElementType = elDto.ElementType,
@@ -115,19 +121,48 @@ public class SaveScreenLayoutHandler(
                 FadeInMs = elDto.FadeInMs,
                 FadeOutMs = elDto.FadeOutMs,
                 AnimationDurationSeconds = elDto.AnimationDurationSeconds,
-                AnimationFps = elDto.AnimationFps
-            });
+                AnimationFps = elDto.AnimationFps > 0 ? elDto.AnimationFps : 30
+            };
+
+            layout.Elements.Add(element);
+            newElements.Add(element);
+
+            if (elDto.Id > 0)
+            {
+                elementLookup[elDto.Id] = element;
+            }
         }
 
         foreach (var ruleDto in request.Rules ?? new List<ScreenLayoutRuleDto>())
         {
-            layout.Rules.Add(new ScreenLayoutRule
+            ScreenLayoutElement targetElement = null;
+            if (ruleDto.ElementId > 0 && elementLookup.TryGetValue(ruleDto.ElementId, out ScreenLayoutElement mappedEl))
+            {
+                targetElement = mappedEl;
+            }
+            else if (newElements.Count > 0)
+            {
+                targetElement = newElements.FirstOrDefault();
+            }
+
+            var rule = new ScreenLayoutRule
             {
                 Trigger = ruleDto.Trigger,
                 Action = ruleDto.Action,
                 OffsetSeconds = ruleDto.OffsetSeconds,
                 DurationSeconds = ruleDto.DurationSeconds
-            });
+            };
+
+            if (targetElement != null)
+            {
+                rule.Element = targetElement;
+            }
+            else if (ruleDto.ElementId > 0)
+            {
+                rule.ElementId = ruleDto.ElementId;
+            }
+
+            layout.Rules.Add(rule);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
