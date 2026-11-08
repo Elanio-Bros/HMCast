@@ -1,0 +1,404 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_Settings" xml:space="preserve">
+        <value>Settings</value>
+    </data>
+    <data name="Desc_Settings" xml:space="preserve">
+        <value>Manage global system configurations, media distribution, transcoding and diagnostics.</value>
+    </data>
+    <data name="Tab_FFmpeg" xml:space="preserve">
+        <value>FFmpeg</value>
+    </data>
+    <data name="Tab_Logging" xml:space="preserve">
+        <value>Logging</value>
+    </data>
+    <data name="Tab_HDHR" xml:space="preserve">
+        <value>HDHomeRun</value>
+    </data>
+    <data name="Tab_PlayoutScanner" xml:space="preserve">
+        <value>Playout &amp; Scanner</value>
+    </data>
+    <data name="Tab_InterfaceGuide" xml:space="preserve">
+        <value>Interface &amp; Guide</value>
+    </data>
+    <data name="Tab_SupportAbout" xml:space="preserve">
+        <value>Support &amp; About</value>
+    </data>
+    <data name="Section_FFmpegPaths" xml:space="preserve">
+        <value>FFmpeg &amp; Transcoding Configuration</value>
+    </data>
+    <data name="Label_FFmpegPath" xml:space="preserve">
+        <value>FFmpeg Path</value>
+    </data>
+    <data name="Helper_FFmpegPath" xml:space="preserve">
+        <value>The full path to the ffmpeg executable file</value>
+    </data>
+    <data name="Error_FFmpegPathRequired" xml:space="preserve">
+        <value>FFmpeg path is required!</value>
+    </data>
+    <data name="Error_PathDoesNotExist" xml:space="preserve">
+        <value>Path does not exist</value>
+    </data>
+    <data name="Label_FFprobePath" xml:space="preserve">
+        <value>FFprobe Path</value>
+    </data>
+    <data name="Helper_FFprobePath" xml:space="preserve">
+        <value>The full path to the ffprobe executable file</value>
+    </data>
+    <data name="Error_FFprobePathRequired" xml:space="preserve">
+        <value>FFprobe path is required!</value>
+    </data>
+    <data name="Label_DefaultFFmpegProfile" xml:space="preserve">
+        <value>Default FFmpeg Profile</value>
+    </data>
+    <data name="Helper_DefaultFFmpegProfile" xml:space="preserve">
+        <value>The FFmpeg Profile to use when creating new channels</value>
+    </data>
+    <data name="Label_PreferredAudioLanguage" xml:space="preserve">
+        <value>Preferred Audio Language</value>
+    </data>
+    <data name="Error_PreferredAudioLanguageRequired" xml:space="preserve">
+        <value>Preferred Language Code is required!</value>
+    </data>
+    <data name="Label_UseEmbeddedSubtitles" xml:space="preserve">
+        <value>Use Embedded Subtitles</value>
+    </data>
+    <data name="Label_ExtractEmbeddedSubtitles" xml:space="preserve">
+        <value>Extract Embedded (Text) Subtitles</value>
+    </data>
+    <data name="Label_ProbeForInterlacedFrames" xml:space="preserve">
+        <value>Probe For Interlaced Frames</value>
+    </data>
+    <data name="Label_SaveReports" xml:space="preserve">
+        <value>Save Troubleshooting Reports To Disk</value>
+    </data>
+    <data name="Label_HlsSegmenterIdleTimeout" xml:space="preserve">
+        <value>HLS Segmenter Idle Timeout</value>
+    </data>
+    <data name="Helper_HlsSegmenterIdleTimeout" xml:space="preserve">
+        <value>The number of seconds to continue transcoding a channel while no requests have been received from any client</value>
+    </data>
+    <data name="Error_HlsSegmenterIdleTimeoutRequired" xml:space="preserve">
+        <value>HLS Segmenter idle timeout is required!</value>
+    </data>
+    <data name="Error_HlsSegmenterIdleTimeoutMin" xml:space="preserve">
+        <value>HLS Segmenter idle timeout must be greater than or equal to 30</value>
+    </data>
+    <data name="Label_WorkAheadSegmenterLimit" xml:space="preserve">
+        <value>Work-Ahead HLS Segmenter Limit</value>
+    </data>
+    <data name="Helper_WorkAheadSegmenterLimit" xml:space="preserve">
+        <value>The number of segmenters (channels) that will work-ahead (transcode at maximum speed) simultaneously, if multiple channels are being watched</value>
+    </data>
+    <data name="Error_WorkAheadSegmenterLimitRequired" xml:space="preserve">
+        <value>Work-ahead HLS Segmenter limit is required!</value>
+    </data>
+    <data name="Error_WorkAheadSegmenterLimitMin" xml:space="preserve">
+        <value>Work-Ahead HLS Segmenter limit must be greater than or equal to 0</value>
+    </data>
+    <data name="Label_InitialSegmentCount" xml:space="preserve">
+        <value>HLS Segmenter Initial Segment Count</value>
+    </data>
+    <data name="Helper_InitialSegmentCount" xml:space="preserve">
+        <value>Delays stream start until the specified number of (4-second) segments have been transcoded; a larger number will mean slower initial playback, but potentially less buffering</value>
+    </data>
+    <data name="Error_InitialSegmentCountRequired" xml:space="preserve">
+        <value>HLS Segmenter initial segment count is required!</value>
+    </data>
+    <data name="Error_InitialSegmentCountMin" xml:space="preserve">
+        <value>HLS Segmenter initial segment count must be greater than or equal to 1</value>
+    </data>
+    <data name="Label_HlsDirectOutputFormat" xml:space="preserve">
+        <value>HLS Direct Output Format</value>
+    </data>
+    <data name="Format_MpegTs" xml:space="preserve">
+        <value>MPEG-TS</value>
+    </data>
+    <data name="Format_Mp4" xml:space="preserve">
+        <value>MP4</value>
+    </data>
+    <data name="Format_Mkv" xml:space="preserve">
+        <value>MKV</value>
+    </data>
+    <data name="Label_DefaultMpegTsScript" xml:space="preserve">
+        <value>Default MPEG-TS Script</value>
+    </data>
+    <data name="Helper_DefaultMpegTsScript" xml:space="preserve">
+        <value>The MPEG-TS script to use when streaming</value>
+    </data>
+    <data name="Button_SaveFFmpegSettings" xml:space="preserve">
+        <value>Save FFmpeg Settings</value>
+    </data>
+    <data name="Success_SaveFFmpeg" xml:space="preserve">
+        <value>Successfully saved FFmpeg settings</value>
+    </data>
+    <data name="Title_CustomResolutions" xml:space="preserve">
+        <value>Custom Resolutions</value>
+    </data>
+    <data name="Button_AddCustomResolution" xml:space="preserve">
+        <value>Add Custom Resolution</value>
+    </data>
+    <data name="Column_Resolution" xml:space="preserve">
+        <value>Resolution</value>
+    </data>
+    <data name="Column_Actions" xml:space="preserve">
+        <value>Actions</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Dialog_AddCustomResolution" xml:space="preserve">
+        <value>Add Custom Resolution</value>
+    </data>
+    <data name="Section_Logging" xml:space="preserve">
+        <value>System Logging Levels</value>
+    </data>
+    <data name="Label_DefaultLogLevel" xml:space="preserve">
+        <value>Default Minimum Log Level</value>
+    </data>
+    <data name="Label_ScanningLogLevel" xml:space="preserve">
+        <value>Scanning Minimum Log Level</value>
+    </data>
+    <data name="Label_SchedulingLogLevel" xml:space="preserve">
+        <value>Scheduling Minimum Log Level</value>
+    </data>
+    <data name="Label_SearchingLogLevel" xml:space="preserve">
+        <value>Searching Minimum Log Level</value>
+    </data>
+    <data name="Label_StreamingLogLevel" xml:space="preserve">
+        <value>Streaming Minimum Log Level</value>
+    </data>
+    <data name="Label_HttpLogLevel" xml:space="preserve">
+        <value>Request Logging Minimum Log Level</value>
+    </data>
+    <data name="LogLevel_Debug" xml:space="preserve">
+        <value>Debug</value>
+    </data>
+    <data name="LogLevel_Information" xml:space="preserve">
+        <value>Information</value>
+    </data>
+    <data name="LogLevel_Warning" xml:space="preserve">
+        <value>Warning</value>
+    </data>
+    <data name="LogLevel_Error" xml:space="preserve">
+        <value>Error</value>
+    </data>
+    <data name="Button_SaveLoggingSettings" xml:space="preserve">
+        <value>Save Logging Settings</value>
+    </data>
+    <data name="Success_SaveLogging" xml:space="preserve">
+        <value>Successfully saved logging settings</value>
+    </data>
+    <data name="Section_HDHR" xml:space="preserve">
+        <value>HDHomeRun Tuner &amp; Distribution</value>
+    </data>
+    <data name="Alert_HDHRDisabledDueToJwt" xml:space="preserve">
+        <value>HDHomeRun endpoints are disabled because JWT is used. These settings have no effect.</value>
+    </data>
+    <data name="Label_HDHR_UUID" xml:space="preserve">
+        <value>UUID</value>
+    </data>
+    <data name="Label_HDHR_TunerCount" xml:space="preserve">
+        <value>Tuner Count</value>
+    </data>
+    <data name="Error_HDHR_TunerCountRequired" xml:space="preserve">
+        <value>Tuner count is required!</value>
+    </data>
+    <data name="Error_HDHR_TunerCountMin" xml:space="preserve">
+        <value>Tuner count must be greater than zero</value>
+    </data>
+    <data name="Button_SaveHDHRSettings" xml:space="preserve">
+        <value>Save HDHomeRun Settings</value>
+    </data>
+    <data name="Success_SaveHDHR" xml:space="preserve">
+        <value>Successfully saved HDHomeRun settings</value>
+    </data>
+    <data name="Title_PlayoutSettings" xml:space="preserve">
+        <value>Playout Generation</value>
+    </data>
+    <data name="Label_PlayoutDaysToBuild" xml:space="preserve">
+        <value>Days To Build</value>
+    </data>
+    <data name="Helper_Days" xml:space="preserve">
+        <value>days</value>
+    </data>
+    <data name="Error_PlayoutDaysToBuildRequired" xml:space="preserve">
+        <value>Playout days to build is required!</value>
+    </data>
+    <data name="Error_PlayoutDaysToBuildMin" xml:space="preserve">
+        <value>Playout days to build must be greater than zero</value>
+    </data>
+    <data name="Label_SkipMissingItems" xml:space="preserve">
+        <value>Skip Missing Items</value>
+    </data>
+    <data name="Desc_SkipMissingItems" xml:space="preserve">
+        <value>Controls whether file-not-found or unavailable items should be included in playouts</value>
+    </data>
+    <data name="Label_ScriptedScheduleTimeout" xml:space="preserve">
+        <value>Scripted Schedule Timeout</value>
+    </data>
+    <data name="Helper_Seconds" xml:space="preserve">
+        <value>seconds</value>
+    </data>
+    <data name="Error_ScriptedScheduleTimeoutRequired" xml:space="preserve">
+        <value>Scripted schedule timeout is required!</value>
+    </data>
+    <data name="Error_ScriptedScheduleTimeoutMin" xml:space="preserve">
+        <value>Scripted schedule timeout seconds must be at least 10</value>
+    </data>
+    <data name="Button_SavePlayoutSettings" xml:space="preserve">
+        <value>Save Playout Settings</value>
+    </data>
+    <data name="Success_SavePlayout" xml:space="preserve">
+        <value>Successfully saved playout settings</value>
+    </data>
+    <data name="Title_ScannerSettings" xml:space="preserve">
+        <value>Library Scanner</value>
+    </data>
+    <data name="Label_LibraryRefreshInterval" xml:space="preserve">
+        <value>Library Refresh Interval</value>
+    </data>
+    <data name="Helper_Hours" xml:space="preserve">
+        <value>hours</value>
+    </data>
+    <data name="Error_LibraryRefreshIntervalRequired" xml:space="preserve">
+        <value>Library refresh interval is required!</value>
+    </data>
+    <data name="Error_LibraryRefreshIntervalMin" xml:space="preserve">
+        <value>Library refresh interval must be 0 (do not refresh) or greater than zero</value>
+    </data>
+    <data name="Error_LibraryRefreshIntervalMax" xml:space="preserve">
+        <value>Library refresh interval must be less than 1,000,000. Use 0 to disable automatic refresh</value>
+    </data>
+    <data name="Button_SaveScannerSettings" xml:space="preserve">
+        <value>Save Scanner Settings</value>
+    </data>
+    <data name="Success_SaveScanner" xml:space="preserve">
+        <value>Successfully saved scanner settings</value>
+    </data>
+    <data name="Title_UiSettings" xml:space="preserve">
+        <value>Interface (UI)</value>
+    </data>
+    <data name="Label_UiTheme" xml:space="preserve">
+        <value>Theme</value>
+    </data>
+    <data name="Theme_Dark" xml:space="preserve">
+        <value>Dark</value>
+    </data>
+    <data name="Theme_Light" xml:space="preserve">
+        <value>Light</value>
+    </data>
+    <data name="Label_UiLanguage" xml:space="preserve">
+        <value>Language</value>
+    </data>
+    <data name="Button_SaveUiSettings" xml:space="preserve">
+        <value>Save UI Settings</value>
+    </data>
+    <data name="Success_SaveUi" xml:space="preserve">
+        <value>Successfully saved UI settings</value>
+    </data>
+    <data name="Title_XmltvSettings" xml:space="preserve">
+        <value>Electronic Program Guide (XMLTV)</value>
+    </data>
+    <data name="Label_XmltvDaysToBuild" xml:space="preserve">
+        <value>Days To Build</value>
+    </data>
+    <data name="Error_XmltvDaysToBuildRequired" xml:space="preserve">
+        <value>XMLTV days to build is required!</value>
+    </data>
+    <data name="Error_XmltvDaysToBuildMin" xml:space="preserve">
+        <value>XMLTV days to build must be greater than zero</value>
+    </data>
+    <data name="Label_XmltvTimeZone" xml:space="preserve">
+        <value>XMLTV Time Zone</value>
+    </data>
+    <data name="TimeZone_Local" xml:space="preserve">
+        <value>Local</value>
+    </data>
+    <data name="TimeZone_Utc" xml:space="preserve">
+        <value>UTC</value>
+    </data>
+    <data name="Label_XmltvBlockBehavior" xml:space="preserve">
+        <value>XMLTV Block Behavior</value>
+    </data>
+    <data name="BlockBehavior_SplitTimeEvenly" xml:space="preserve">
+        <value>Split Time Evenly</value>
+    </data>
+    <data name="BlockBehavior_UseActualTimes" xml:space="preserve">
+        <value>Use Actual Times</value>
+    </data>
+    <data name="Button_SaveXmltvSettings" xml:space="preserve">
+        <value>Save XMLTV Settings</value>
+    </data>
+    <data name="Success_SaveXmltv" xml:space="preserve">
+        <value>Successfully saved XMLTV settings</value>
+    </data>
+    <data name="Title_SupportAbout" xml:space="preserve">
+        <value>System Information &amp; Support</value>
+    </data>
+    <data name="Card_AboutHMCast" xml:space="preserve">
+        <value>About HMCast 3.0</value>
+    </data>
+    <data name="Label_AppTitle" xml:space="preserve">
+        <value>Product</value>
+    </data>
+    <data name="Value_AppTitle" xml:space="preserve">
+        <value>HMCast 3.0 — Broadcast Playout &amp; Channel Automation</value>
+    </data>
+    <data name="Label_DotNetVersion" xml:space="preserve">
+        <value>.NET Runtime</value>
+    </data>
+    <data name="Label_OperatingSystem" xml:space="preserve">
+        <value>Operating System</value>
+    </data>
+    <data name="Label_Architecture" xml:space="preserve">
+        <value>Architecture</value>
+    </data>
+    <data name="Label_MachineName" xml:space="preserve">
+        <value>Host Machine</value>
+    </data>
+    <data name="Label_FFmpegVersion" xml:space="preserve">
+        <value>FFmpeg Version</value>
+    </data>
+    <data name="Card_HardwareCapabilities" xml:space="preserve">
+        <value>Hardware &amp; Encoders</value>
+    </data>
+    <data name="Label_CPUs" xml:space="preserve">
+        <value>Processors / CPUs</value>
+    </data>
+    <data name="Label_VideoControllers" xml:space="preserve">
+        <value>Video Controllers</value>
+    </data>
+    <data name="Card_SystemDiagnostics" xml:space="preserve">
+        <value>Diagnostics &amp; Health</value>
+    </data>
+    <data name="Desc_SystemDiagnostics" xml:space="preserve">
+        <value>View detailed health checks or export raw diagnostic payload for support.</value>
+    </data>
+    <data name="Button_HealthChecks" xml:space="preserve">
+        <value>System Health Checks</value>
+    </data>
+    <data name="Button_Troubleshooting" xml:space="preserve">
+        <value>Advanced Troubleshooting</value>
+    </data>
+    <data name="Button_CopyDiagnostics" xml:space="preserve">
+        <value>Copy Diagnostics JSON</value>
+    </data>
+    <data name="Success_CopiedToClipboard" xml:space="preserve">
+        <value>Diagnostics copied to clipboard!</value>
+    </data>
+    <data name="NoHardwareInfo" xml:space="preserve">
+        <value>No hardware information available</value>
+    </data>
+</root>

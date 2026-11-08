@@ -1,0 +1,896 @@
+@page "/settings"
+@using System.Reflection
+@using System.Runtime.InteropServices
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@using ErsatzTV.Annotations
+@using ErsatzTV.Application.Configuration
+@using ErsatzTV.Application.FFmpegProfiles
+@using ErsatzTV.Application.HDHR
+@using ErsatzTV.Application.MediaItems
+@using ErsatzTV.Application.Resolutions
+@using ErsatzTV.Application.Troubleshooting
+@using ErsatzTV.Application.Troubleshooting.Queries
+@using ErsatzTV.Core
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Core.FFmpeg
+@using ErsatzTV.FFmpeg.OutputFormat
+@using Serilog.Events
+@implements IDisposable
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject ILogger<Settings> Logger
+@inject IDialogService Dialog
+@inject IJSRuntime JsRuntime
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.Settings> Loc
+
+<div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
+    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8">
+        <MudText Typo="Typo.h4" Class="mb-1">@Loc["Title_Settings"]</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@Loc["Desc_Settings"]</MudText>
+        <MudDivider Class="mb-6"/>
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="_activeTab">
+            <!-- ABA 1: FFMPEG GERAL -->
+            <MudTabPanel Text="@Loc["Tab_FFmpeg"]" Icon="@Icons.Material.Filled.Movie">
+                <div class="pt-4">
+                    <MudForm @ref="_ffmpegForm" @bind-IsValid="@_ffmpegSuccess">
+                        <MudText Typo="Typo.h6" Class="mb-4">@Loc["Section_FFmpegPaths"]</MudText>
+                        
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_FFmpegPath"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.FFmpegPath" HelperText="@Loc["Helper_FFmpegPath"]" Validation="@(new Func<string, string>(ValidateFFmpegPath))" Required="true" RequiredError="@Loc["Error_FFmpegPathRequired"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_FFprobePath"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.FFprobePath" HelperText="@Loc["Helper_FFprobePath"]" Validation="@(new Func<string, string>(ValidateFFprobePath))" Required="true" RequiredError="@Loc["Error_FFprobePathRequired"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_DefaultFFmpegProfile"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_ffmpegSettings.DefaultFFmpegProfileId" HelperText="@Loc["Helper_DefaultFFmpegProfile"]">
+                                @foreach (FFmpegProfileViewModel profile in _ffmpegProfiles)
+                                {
+                                    <MudSelectItem Value="@profile.Id">@profile.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_PreferredAudioLanguage"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_ffmpegSettings.PreferredAudioLanguageCode" Required="true" RequiredError="@Loc["Error_PreferredAudioLanguageRequired"]">
+                                @foreach (LanguageCodeViewModel culture in _availableCultures)
+                                {
+                                    <MudSelectItem Value="@culture.ThreeLetterISOLanguageName">@culture.EnglishName</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_UseEmbeddedSubtitles"]</MudText>
+                            </div>
+                            <MudCheckBox @bind-Value="_ffmpegSettings.UseEmbeddedSubtitles" Dense="true"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_ExtractEmbeddedSubtitles"]</MudText>
+                            </div>
+                            <MudCheckBox @bind-Value="_ffmpegSettings.ExtractEmbeddedSubtitles" Disabled="@(_ffmpegSettings.UseEmbeddedSubtitles == false)" Dense="true"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_ProbeForInterlacedFrames"]</MudText>
+                            </div>
+                            <MudCheckBox @bind-Value="_ffmpegSettings.ProbeForInterlacedFrames" Dense="true"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_SaveReports"]</MudText>
+                            </div>
+                            <MudCheckBox @bind-Value="_ffmpegSettings.SaveReports" Dense="true"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_HlsSegmenterIdleTimeout"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.HlsSegmenterIdleTimeout" Validation="@(new Func<int, string>(ValidateHlsSegmenterIdleTimeout))" Required="true" RequiredError="@Loc["Error_HlsSegmenterIdleTimeoutRequired"]" Adornment="Adornment.End" AdornmentText="@Loc["Helper_Seconds"]" HelperText="@Loc["Helper_HlsSegmenterIdleTimeout"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_WorkAheadSegmenterLimit"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.WorkAheadSegmenterLimit" Validation="@(new Func<int, string>(ValidateWorkAheadSegmenterLimit))" Required="true" RequiredError="@Loc["Error_WorkAheadSegmenterLimitRequired"]" HelperText="@Loc["Helper_WorkAheadSegmenterLimit"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_InitialSegmentCount"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.InitialSegmentCount" Validation="@(new Func<int, string>(ValidateInitialSegmentCount))" Required="true" RequiredError="@Loc["Error_InitialSegmentCountRequired"]" HelperText="@Loc["Helper_InitialSegmentCount"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_HlsDirectOutputFormat"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_ffmpegSettings.HlsDirectOutputFormat" Clearable="true">
+                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.MpegTs">@Loc["Format_MpegTs"]</MudSelectItem>
+                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.Mp4">@Loc["Format_Mp4"]</MudSelectItem>
+                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.Mkv">@Loc["Format_Mkv"]</MudSelectItem>
+                            </MudSelect>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_DefaultMpegTsScript"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_ffmpegSettings.DefaultMpegTsScript" HelperText="@Loc["Helper_DefaultMpegTsScript"]">
+                                @foreach (MpegTsScript script in _mpegTsScripts)
+                                {
+                                    <MudSelectItem Value="@script.Id">@script.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudStack>
+
+                        <div class="d-flex my-6">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveFFmpegSettings())" StartIcon="@Icons.Material.Filled.Save">
+                                @Loc["Button_SaveFFmpegSettings"]
+                            </MudButton>
+                        </div>
+                    </MudForm>
+
+                    <MudDivider Class="my-8"/>
+
+                    <MudText Typo="Typo.h6" Class="mb-4">@Loc["Title_CustomResolutions"]</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => AddCustomResolution())" StartIcon="@Icons.Material.Filled.Add">
+                        @Loc["Button_AddCustomResolution"]
+                    </MudButton>
+                    <MudTable Hover="true" Items="_customResolutions" Dense="true" Class="mt-4 mb-8" Style="max-width: 800px">
+                        <ColGroup>
+                            <col/>
+                            <col style="width: 80px;"/>
+                        </ColGroup>
+                        <HeaderContent>
+                            <MudTh>@Loc["Column_Resolution"]</MudTh>
+                            <MudTh>@Loc["Column_Actions"]</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="@Loc["Column_Resolution"]">@context.Name</MudTd>
+                            <MudTd DataLabel="@Loc["Column_Actions"]">
+                                <MudTooltip Text="@Loc["Tooltip_Delete"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteCustomResolution(context))"/>
+                                </MudTooltip>
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </div>
+            </MudTabPanel>
+
+            <!-- ABA 2: LOGGING -->
+            <MudTabPanel Text="@Loc["Tab_Logging"]" Icon="@Icons.Material.Filled.TextSnippet">
+                <div class="pt-4">
+                    <MudText Typo="Typo.h6" Class="mb-4">@Loc["Section_Logging"]</MudText>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_DefaultLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.DefaultMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_ScanningLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.ScanningMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_SchedulingLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.SchedulingMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_SearchingLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.SearchingMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_StreamingLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.StreamingMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_HttpLogLevel"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_loggingSettings.HttpMinimumLogLevel">
+                            <MudSelectItem Value="@LogEventLevel.Debug">@Loc["LogLevel_Debug"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Information">@Loc["LogLevel_Information"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Warning">@Loc["LogLevel_Warning"]</MudSelectItem>
+                            <MudSelectItem Value="@LogEventLevel.Error">@Loc["LogLevel_Error"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <div class="d-flex my-6">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveLoggingSettings())" StartIcon="@Icons.Material.Filled.Save">
+                            @Loc["Button_SaveLoggingSettings"]
+                        </MudButton>
+                    </div>
+                </div>
+            </MudTabPanel>
+
+            <!-- ABA 3: HDHOMERUN / DISTRIBUIÇÃO -->
+            <MudTabPanel Text="@Loc["Tab_HDHR"]" Icon="@Icons.Material.Filled.CellTower">
+                <div class="pt-4">
+                    <MudForm @ref="_hdhrForm" @bind-IsValid="@_hdhrSuccess">
+                        <MudText Typo="Typo.h6" Class="mb-4">@Loc["Section_HDHR"]</MudText>
+
+                        @if (JwtHelper.IsEnabled)
+                        {
+                            <MudAlert Severity="Severity.Warning" Class="mb-6">
+                                @Loc["Alert_HDHRDisabledDueToJwt"]
+                            </MudAlert>
+                        }
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_HDHR_UUID"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_hdhrUuid" Disabled="true"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_HDHR_TunerCount"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_tunerCount" Validation="@(new Func<int, string>(ValidateTunerCount))" Required="true" RequiredError="@Loc["Error_HDHR_TunerCountRequired"]" Disabled="@JwtHelper.IsEnabled"/>
+                        </MudStack>
+
+                        <div class="d-flex my-6">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveHDHRSettings())" StartIcon="@Icons.Material.Filled.Save" Disabled="@JwtHelper.IsEnabled">
+                                @Loc["Button_SaveHDHRSettings"]
+                            </MudButton>
+                        </div>
+                    </MudForm>
+                </div>
+            </MudTabPanel>
+
+            <!-- ABA 4: PLAYOUT & SCANNER -->
+            <MudTabPanel Text="@Loc["Tab_PlayoutScanner"]" Icon="@Icons.Material.Filled.Sync">
+                <div class="pt-4">
+                    <!-- SEÇÃO PLAYOUT -->
+                    <MudForm @ref="_playoutForm" @bind-IsValid="@_playoutSuccess">
+                        <MudText Typo="Typo.h6" Class="mb-4">@Loc["Title_PlayoutSettings"]</MudText>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_PlayoutDaysToBuild"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_playoutSettings.DaysToBuild" Validation="@(new Func<int, string>(ValidatePlayoutDaysToBuild))" Required="true" RequiredError="@Loc["Error_PlayoutDaysToBuildRequired"]" Adornment="Adornment.End" AdornmentText="@Loc["Helper_Days"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_SkipMissingItems"]</MudText>
+                            </div>
+                            <MudCheckBox @bind-Value="_playoutSettings.SkipMissingItems" Dense="true">
+                                <MudText Typo="Typo.caption" Style="font-weight: normal">@Loc["Desc_SkipMissingItems"]</MudText>
+                            </MudCheckBox>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_ScriptedScheduleTimeout"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_playoutSettings.ScriptedScheduleTimeoutSeconds" Validation="@(new Func<int, string>(ValidateScriptedScheduleTimeoutSeconds))" Required="true" RequiredError="@Loc["Error_ScriptedScheduleTimeoutRequired"]" Adornment="Adornment.End" AdornmentText="@Loc["Helper_Seconds"]"/>
+                        </MudStack>
+
+                        <div class="d-flex my-6">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SavePlayoutSettings())" StartIcon="@Icons.Material.Filled.Save">
+                                @Loc["Button_SavePlayoutSettings"]
+                            </MudButton>
+                        </div>
+                    </MudForm>
+
+                    <MudDivider Class="my-8"/>
+
+                    <!-- SEÇÃO SCANNER -->
+                    <MudForm @ref="_scannerForm" @bind-IsValid="@_scannerSuccess">
+                        <MudText Typo="Typo.h6" Class="mb-4">@Loc["Title_ScannerSettings"]</MudText>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_LibraryRefreshInterval"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_libraryRefreshInterval" Validation="@(new Func<int, string>(ValidateLibraryRefreshInterval))" Required="true" RequiredError="@Loc["Error_LibraryRefreshIntervalRequired"]" Adornment="Adornment.End" AdornmentText="@Loc["Helper_Hours"]"/>
+                        </MudStack>
+
+                        <div class="d-flex my-6">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveScannerSettings())" StartIcon="@Icons.Material.Filled.Save">
+                                @Loc["Button_SaveScannerSettings"]
+                            </MudButton>
+                        </div>
+                    </MudForm>
+                </div>
+            </MudTabPanel>
+
+            <!-- ABA 5: INTERFACE & GUIA -->
+            <MudTabPanel Text="@Loc["Tab_InterfaceGuide"]" Icon="@Icons.Material.Filled.Palette">
+                <div class="pt-4">
+                    <!-- SEÇÃO UI -->
+                    <MudText Typo="Typo.h6" Class="mb-4">@Loc["Title_UiSettings"]</MudText>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_UiTheme"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_uiSettings.IsDarkMode">
+                            <MudSelectItem Value="@true">@Loc["Theme_Dark"]</MudSelectItem>
+                            <MudSelectItem Value="@false">@Loc["Theme_Light"]</MudSelectItem>
+                        </MudSelect>
+                    </MudStack>
+
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText>@Loc["Label_UiLanguage"]</MudText>
+                        </div>
+                        <MudSelect @bind-Value="_uiSettings.Language">
+                            @foreach (Localization.CultureLanguage cultureLanguage in Localization.SupportedLanguages)
+                            {
+                                <MudSelectItem Value="@cultureLanguage.Culture">@cultureLanguage.Language</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+
+                    <div class="d-flex my-6">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveUiSettings())" StartIcon="@Icons.Material.Filled.Save">
+                            @Loc["Button_SaveUiSettings"]
+                        </MudButton>
+                    </div>
+
+                    <MudDivider Class="my-8"/>
+
+                    <!-- SEÇÃO XMLTV -->
+                    <MudForm @ref="_xmltvForm" @bind-IsValid="@_xmltvSuccess">
+                        <MudText Typo="Typo.h6" Class="mb-4">@Loc["Title_XmltvSettings"]</MudText>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_XmltvDaysToBuild"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_xmltvSettings.DaysToBuild" Validation="@(new Func<int, string>(ValidateXmltvDaysToBuild))" Required="true" RequiredError="@Loc["Error_XmltvDaysToBuildRequired"]" Adornment="Adornment.End" AdornmentText="@Loc["Helper_Days"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_XmltvTimeZone"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_xmltvSettings.TimeZone">
+                                <MudSelectItem Value="@XmltvTimeZone.Local">@Loc["TimeZone_Local"]</MudSelectItem>
+                                <MudSelectItem Value="@XmltvTimeZone.Utc">@Loc["TimeZone_Utc"]</MudSelectItem>
+                            </MudSelect>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_XmltvBlockBehavior"]</MudText>
+                            </div>
+                            <MudSelect @bind-Value="_xmltvSettings.BlockBehavior">
+                                <MudSelectItem Value="@XmltvBlockBehavior.SplitTimeEvenly">@Loc["BlockBehavior_SplitTimeEvenly"]</MudSelectItem>
+                                <MudSelectItem Value="@XmltvBlockBehavior.UseActualTimes">@Loc["BlockBehavior_UseActualTimes"]</MudSelectItem>
+                            </MudSelect>
+                        </MudStack>
+
+                        <div class="d-flex my-6">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveXmltvSettings())" StartIcon="@Icons.Material.Filled.Save">
+                                @Loc["Button_SaveXmltvSettings"]
+                            </MudButton>
+                        </div>
+                    </MudForm>
+                </div>
+            </MudTabPanel>
+
+            <!-- ABA 6: SUPORTE / SOBRE -->
+            <MudTabPanel Text="@Loc["Tab_SupportAbout"]" Icon="@Icons.Material.Filled.Info">
+                <div class="pt-4">
+                    <MudGrid>
+                        <MudItem xs="12" md="6">
+                            <MudCard Elevation="2" Class="pa-4 mb-4">
+                                <MudCardHeader>
+                                    <CardHeaderContent>
+                                        <MudText Typo="Typo.h6">@Loc["Card_AboutHMCast"]</MudText>
+                                    </CardHeaderContent>
+                                </MudCardHeader>
+                                <MudCardContent>
+                                    <MudStack Spacing="2">
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_AppTitle"]</MudText>
+                                            <MudText Typo="Typo.body2" Style="font-weight: 600">@Loc["Value_AppTitle"]</MudText>
+                                        </div>
+                                        <MudDivider />
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_DotNetVersion"]</MudText>
+                                            <MudText Typo="Typo.body2">@RuntimeInformation.FrameworkDescription</MudText>
+                                        </div>
+                                        <MudDivider />
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_OperatingSystem"]</MudText>
+                                            <MudText Typo="Typo.body2">@RuntimeInformation.OSDescription</MudText>
+                                        </div>
+                                        <MudDivider />
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_Architecture"]</MudText>
+                                            <MudText Typo="Typo.body2">@RuntimeInformation.ProcessArchitecture.ToString()</MudText>
+                                        </div>
+                                        <MudDivider />
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_MachineName"]</MudText>
+                                            <MudText Typo="Typo.body2">@Environment.MachineName</MudText>
+                                        </div>
+                                        <MudDivider />
+                                        <div class="d-flex justify-space-between">
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Label_FFmpegVersion"]</MudText>
+                                            <MudText Typo="Typo.body2">@(_troubleshootingInfo?.FFmpegVersion ?? "N/A")</MudText>
+                                        </div>
+                                    </MudStack>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6">
+                            <MudCard Elevation="2" Class="pa-4 mb-4">
+                                <MudCardHeader>
+                                    <CardHeaderContent>
+                                        <MudText Typo="Typo.h6">@Loc["Card_HardwareCapabilities"]</MudText>
+                                    </CardHeaderContent>
+                                </MudCardHeader>
+                                <MudCardContent>
+                                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-1">@Loc["Label_CPUs"]</MudText>
+                                    @if (_troubleshootingInfo?.Cpus?.Any() == true)
+                                    {
+                                        @foreach (var cpu in _troubleshootingInfo.Cpus)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mb-1">• @cpu.Manufacturer @cpu.Name</MudText>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@Loc["NoHardwareInfo"]</MudText>
+                                    }
+
+                                    <MudDivider Class="my-3" />
+
+                                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-1">@Loc["Label_VideoControllers"]</MudText>
+                                    @if (_troubleshootingInfo?.VideoControllers?.Any() == true)
+                                    {
+                                        @foreach (var gpu in _troubleshootingInfo.VideoControllers)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mb-1">• @gpu.Manufacturer @gpu.Name</MudText>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["NoHardwareInfo"]</MudText>
+                                    }
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <MudCard Elevation="2" Class="pa-4 mb-6">
+                                <MudCardHeader>
+                                    <CardHeaderContent>
+                                        <MudText Typo="Typo.h6">@Loc["Card_SystemDiagnostics"]</MudText>
+                                    </CardHeaderContent>
+                                    <CardHeaderActions>
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Href="system/health" StartIcon="@Icons.Material.Filled.HealthAndSafety" Class="mr-2">
+                                            @Loc["Button_HealthChecks"]
+                                        </MudButton>
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Href="system/troubleshooting" StartIcon="@Icons.Material.Filled.Troubleshoot" Class="mr-2">
+                                            @Loc["Button_Troubleshooting"]
+                                        </MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@CopyDiagnostics" StartIcon="@Icons.Material.Filled.ContentCopy">
+                                            @Loc["Button_CopyDiagnostics"]
+                                        </MudButton>
+                                    </CardHeaderActions>
+                                </MudCardHeader>
+                                <MudCardContent>
+                                    <MudText Typo="Typo.body2" Class="mb-3">@Loc["Desc_SystemDiagnostics"]</MudText>
+                                    <div class="overflow-y-scroll" style="max-height: 250px; background-color: var(--mud-palette-background-grey); border-radius: 4px; padding: 12px">
+                                        <pre class="wrap-pre" style="margin: 0"><code @ref="_diagnosticsView">@_diagnosticsJson</code></pre>
+                                    </div>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+                    </MudGrid>
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    </MudContainer>
+</div>
+
+@code {
+    private CancellationTokenSource _cts;
+    private int _activeTab;
+
+    // Aba 1: FFmpeg
+    private MudForm _ffmpegForm;
+    private bool _ffmpegSuccess;
+    private FFmpegSettingsViewModel _ffmpegSettings = new();
+    private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
+    private List<LanguageCodeViewModel> _availableCultures = [];
+    private List<ResolutionViewModel> _customResolutions = [];
+    private readonly List<MpegTsScript> _mpegTsScripts = [];
+
+    // Aba 2: Logging
+    private LoggingSettingsViewModel _loggingSettings = new();
+
+    // Aba 3: HDHomeRun
+    private MudForm _hdhrForm;
+    private bool _hdhrSuccess;
+    private int _tunerCount;
+    [UsedImplicitly]
+    private Guid _hdhrUuid;
+
+    // Aba 4: Playout & Scanner
+    private MudForm _playoutForm;
+    private bool _playoutSuccess;
+    private PlayoutSettingsViewModel _playoutSettings = new();
+
+    private MudForm _scannerForm;
+    private bool _scannerSuccess;
+    private int _libraryRefreshInterval;
+
+    // Aba 5: Interface & Guia
+    private UiSettingsViewModel _uiSettings = new();
+
+    private MudForm _xmltvForm;
+    private bool _xmltvSuccess;
+    private XmltvSettingsViewModel _xmltvSettings = new();
+
+    // Aba 6: Suporte / Sobre
+    private TroubleshootingInfo _troubleshootingInfo;
+    private string _diagnosticsJson;
+    private ElementReference _diagnosticsView;
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+
+        try
+        {
+            // Aba 1: FFmpeg
+            _ffmpegProfiles = await Mediator.Send(new GetAllFFmpegProfiles(), token);
+            _ffmpegSettings = await Mediator.Send(new GetFFmpegSettings(), token);
+            _ffmpegSuccess = File.Exists(_ffmpegSettings.FFmpegPath) && File.Exists(_ffmpegSettings.FFprobePath);
+            _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
+
+            _mpegTsScripts.Clear();
+            _mpegTsScripts.AddRange(await Mediator.Send(new GetMpegTsScripts(), token));
+            if (_mpegTsScripts.All(s => s.Id != _ffmpegSettings.DefaultMpegTsScript) && _mpegTsScripts.Any())
+            {
+                _ffmpegSettings.DefaultMpegTsScript =
+                    _mpegTsScripts.Find(s => string.Equals(s.Id, "default", StringComparison.OrdinalIgnoreCase))?.Id
+                    ?? _mpegTsScripts[0].Id;
+            }
+
+            await RefreshCustomResolutions(token);
+
+            // Aba 2: Logging
+            _loggingSettings = await Mediator.Send(new GetLoggingSettings(), token);
+
+            // Aba 3: HDHomeRun
+            _tunerCount = await Mediator.Send(new GetHDHRTunerCount(), token);
+            _hdhrUuid = await Mediator.Send(new GetHDHRUUID(), token);
+            _hdhrSuccess = string.IsNullOrWhiteSpace(ValidateTunerCount(_tunerCount));
+
+            // Aba 4: Playout & Scanner
+            _playoutSettings = await Mediator.Send(new GetPlayoutSettings(), token);
+            _playoutSuccess = _playoutSettings.DaysToBuild > 0 && _playoutSettings.ScriptedScheduleTimeoutSeconds >= 10;
+
+            _libraryRefreshInterval = await Mediator.Send(new GetLibraryRefreshInterval(), token);
+            _scannerSuccess = _libraryRefreshInterval is >= 0 and < 1_000_000;
+
+            // Aba 5: Interface & Guia
+            _uiSettings = await Mediator.Send(new GetUiSettings(), token);
+            _xmltvSettings = await Mediator.Send(new GetXmltvSettings(), token);
+            _xmltvSuccess = _xmltvSettings.DaysToBuild > 0;
+
+            // Aba 6: Suporte & Sobre
+            _troubleshootingInfo = await Mediator.Send(new GetTroubleshootingInfo(NextVersion.Version), token);
+            _diagnosticsJson = JsonSerializer.Serialize(
+                new
+                {
+                    Application = "HMCast 3.0",
+                    DotNet = RuntimeInformation.FrameworkDescription,
+                    OS = RuntimeInformation.OSDescription,
+                    Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+                    MachineName = Environment.MachineName,
+                    FFmpegVersion = _troubleshootingInfo?.FFmpegVersion,
+                    Environment = _troubleshootingInfo?.Environment?.OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Value),
+                    Cpus = _troubleshootingInfo?.Cpus,
+                    VideoControllers = _troubleshootingInfo?.VideoControllers
+                },
+                new JsonSerializerOptions
+                {
+                    Converters = { new JsonStringEnumConverter() },
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+                    WriteIndented = true
+                });
+        }
+        catch (OperationCanceledException)
+        {
+            // do nothing
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error initializing settings page");
+        }
+    }
+
+    // FFmpeg validations and actions
+    private string ValidateFFmpegPath(string path) =>
+        string.IsNullOrWhiteSpace(path)
+            ? Loc["Error_FFmpegPathRequired"]
+            : (!File.Exists(path) ? Loc["Error_PathDoesNotExist"] : null);
+
+    private string ValidateFFprobePath(string path) =>
+        string.IsNullOrWhiteSpace(path)
+            ? Loc["Error_FFprobePathRequired"]
+            : (!File.Exists(path) ? Loc["Error_PathDoesNotExist"] : null);
+
+    private string ValidateHlsSegmenterIdleTimeout(int idleTimeout) =>
+        idleTimeout < 30 ? Loc["Error_HlsSegmenterIdleTimeoutMin"] : null;
+
+    private string ValidateWorkAheadSegmenterLimit(int limit) =>
+        limit < 0 ? Loc["Error_WorkAheadSegmenterLimitMin"] : null;
+
+    private string ValidateInitialSegmentCount(int count) =>
+        count < 1 ? Loc["Error_InitialSegmentCountMin"] : null;
+
+    private async Task SaveFFmpegSettings()
+    {
+        await _ffmpegForm.ValidateAsync();
+        if (_ffmpegSuccess)
+        {
+            Either<BaseError, Unit> result = await Mediator.Send(new UpdateFFmpegSettings(_ffmpegSettings), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    Logger.LogError("Unexpected error saving FFmpeg settings: {Error}", error.Value);
+                },
+                Right: _ => Snackbar.Add(Loc["Success_SaveFFmpeg"], Severity.Success));
+        }
+    }
+
+    private async Task RefreshCustomResolutions(CancellationToken cancellationToken) =>
+        _customResolutions = await Mediator.Send(new GetAllResolutions(), cancellationToken)
+            .Map(list => list.Filter(r => r.IsCustom).ToList());
+
+    private async Task AddCustomResolution()
+    {
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small };
+
+        IDialogReference dialog = await Dialog.ShowAsync<AddCustomResolutionDialog>(Loc["Dialog_AddCustomResolution"], options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false, Data: ResolutionEditViewModel resolution })
+        {
+            Option<BaseError> saveResult = await Mediator.Send(
+                new CreateCustomResolution(resolution.Width, resolution.Height),
+                _cts.Token);
+            foreach (BaseError error in saveResult)
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+                Logger.LogError("Unexpected error adding custom resolution: {Error}", error.Value);
+            }
+
+            if (saveResult.IsNone)
+            {
+                await RefreshCustomResolutions(_cts.Token);
+            }
+        }
+    }
+
+    private async Task DeleteCustomResolution(ResolutionViewModel resolution)
+    {
+        Option<BaseError> result = await Mediator.Send(new DeleteCustomResolution(resolution.Id), _cts.Token);
+        foreach (BaseError error in result)
+        {
+            Snackbar.Add(error.Value, Severity.Error);
+            Logger.LogError("Unexpected error deleting custom resolution: {Error}", error.Value);
+        }
+
+        if (result.IsNone)
+        {
+            await RefreshCustomResolutions(_cts.Token);
+        }
+    }
+
+    // Logging actions
+    private async Task SaveLoggingSettings()
+    {
+        Either<BaseError, Unit> result = await Mediator.Send(new UpdateLoggingSettings(_loggingSettings), _cts.Token);
+        result.Match(
+            Left: error =>
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+                Logger.LogError("Unexpected error saving logging settings: {Error}", error.Value);
+            },
+            Right: _ => Snackbar.Add(Loc["Success_SaveLogging"], Severity.Success));
+    }
+
+    // HDHomeRun actions
+    private string ValidateTunerCount(int tunerCount) =>
+        tunerCount <= 0 ? Loc["Error_HDHR_TunerCountMin"] : null;
+
+    private async Task SaveHDHRSettings()
+    {
+        await _hdhrForm.ValidateAsync();
+        if (_hdhrSuccess)
+        {
+            Either<BaseError, Unit> result = await Mediator.Send(new UpdateHDHRTunerCount(_tunerCount), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    Logger.LogError("Unexpected error saving HDHomeRun settings: {Error}", error.Value);
+                },
+                Right: _ => Snackbar.Add(Loc["Success_SaveHDHR"], Severity.Success));
+        }
+    }
+
+    // Playout & Scanner actions
+    private string ValidatePlayoutDaysToBuild(int daysToBuild) =>
+        daysToBuild <= 0 ? Loc["Error_PlayoutDaysToBuildMin"] : null;
+
+    private string ValidateScriptedScheduleTimeoutSeconds(int seconds) =>
+        seconds < 10 ? Loc["Error_ScriptedScheduleTimeoutMin"] : null;
+
+    private async Task SavePlayoutSettings()
+    {
+        await _playoutForm.ValidateAsync();
+        if (_playoutSuccess)
+        {
+            Either<BaseError, Unit> result = await Mediator.Send(new UpdatePlayoutSettings(_playoutSettings), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    Logger.LogError("Unexpected error saving playout settings: {Error}", error.Value);
+                },
+                Right: _ => Snackbar.Add(Loc["Success_SavePlayout"], Severity.Success));
+        }
+    }
+
+    private string ValidateLibraryRefreshInterval(int libraryRefreshInterval) => libraryRefreshInterval switch
+    {
+        <= -1 => Loc["Error_LibraryRefreshIntervalMin"],
+        >= 1_000_000 => Loc["Error_LibraryRefreshIntervalMax"],
+        _ => null
+    };
+
+    private async Task SaveScannerSettings()
+    {
+        await _scannerForm.ValidateAsync();
+        if (_scannerSuccess)
+        {
+            Either<BaseError, Unit> result = await Mediator.Send(new UpdateLibraryRefreshInterval(_libraryRefreshInterval), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    Logger.LogError("Unexpected error saving scanner settings: {Error}", error.Value);
+                },
+                Right: _ => Snackbar.Add(Loc["Success_SaveScanner"], Severity.Success));
+        }
+    }
+
+    // Interface & XMLTV actions
+    private async Task SaveUiSettings()
+    {
+        Either<BaseError, Unit> result = await Mediator.Send(new UpdateUiSettings(_uiSettings), _cts.Token);
+
+        foreach (var error in result.LeftToSeq())
+        {
+            Snackbar.Add(error.Value, Severity.Error);
+            Logger.LogError("Unexpected error saving UI settings: {Error}", error.Value);
+        }
+
+        if (result.IsRight)
+        {
+            Snackbar.Add(Loc["Success_SaveUi"], Severity.Success);
+            NavigationManager.Refresh(true);
+        }
+    }
+
+    private string ValidateXmltvDaysToBuild(int daysToBuild) =>
+        daysToBuild <= 0 ? Loc["Error_XmltvDaysToBuildMin"] : null;
+
+    private async Task SaveXmltvSettings()
+    {
+        await _xmltvForm.ValidateAsync();
+        if (_xmltvSuccess)
+        {
+            Either<BaseError, Unit> result = await Mediator.Send(new UpdateXmltvSettings(_xmltvSettings), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    Logger.LogError("Unexpected error saving XMLTV settings: {Error}", error.Value);
+                },
+                Right: _ => Snackbar.Add(Loc["Success_SaveXmltv"], Severity.Success));
+        }
+    }
+
+    // Suporte & Sobre actions
+    private async Task CopyDiagnostics()
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("clipboardCopy.copyText", _diagnosticsView);
+            Snackbar.Add(Loc["Success_CopiedToClipboard"], Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error copying diagnostics to clipboard");
+        }
+    }
+}
