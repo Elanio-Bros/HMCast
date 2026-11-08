@@ -1,0 +1,138 @@
+@using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Core
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Locals.Shared
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<CreateExternalCollectionDialog> Loc
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-4 text-muted">
+            @Loc["Desc_Dialog"]
+        </MudText>
+
+        <MudForm @ref="_form" @bind-IsValid="_isValid">
+            <div class="d-flex flex-column gap-3">
+                <MudTextField T="string"
+                              @bind-Value="_name"
+                              Label="@Loc["Label_Name"]"
+                              Placeholder="@Loc["Placeholder_Name"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Required="true"
+                              RequiredError="@Loc["Validation_NameRequired"]"
+                              AutoFocus="true" />
+
+                <MudSelect T="ExternalCollectionProvider"
+                           @bind-Value="_provider"
+                           Label="@Loc["Label_Provider"]"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+                    <MudSelectItem Value="@ExternalCollectionProvider.Trakt">Trakt</MudSelectItem>
+                </MudSelect>
+
+                <MudTextField T="string"
+                              @bind-Value="_url"
+                              Label="@Loc["Label_Url"]"
+                              Placeholder="@Loc["Placeholder_Url"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Required="true"
+                              RequiredError="@Loc["Validation_UrlRequired"]" />
+
+                <MudSelect T="int"
+                           @bind-Value="_syncFrequencyHours"
+                           Label="@Loc["Label_SyncFrequency"]"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+                    <MudSelectItem Value="6">@Loc["Option_6Hours"]</MudSelectItem>
+                    <MudSelectItem Value="12">@Loc["Option_12Hours"]</MudSelectItem>
+                    <MudSelectItem Value="24">@Loc["Option_24Hours"]</MudSelectItem>
+                    <MudSelectItem Value="48">@Loc["Option_48Hours"]</MudSelectItem>
+                    <MudSelectItem Value="168">@Loc["Option_168Hours"]</MudSelectItem>
+                </MudSelect>
+
+                <div>
+                    <MudSwitch @bind-Value="_autoSync"
+                               Color="Color.Primary"
+                               Label="@Loc["Label_AutoSync"]" />
+                    <MudText Typo="Typo.caption" Class="text-muted d-block pl-2">
+                        @Loc["Desc_AutoSync"]
+                    </MudText>
+                </div>
+            </div>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Default" OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Disabled="@(!_isValid || _isSaving || string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_url))"
+                   OnClick="Save">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @Loc["Button_Create"]
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    IMudDialogInstance MudDialog { get; set; }
+
+    private MudForm _form;
+    private bool _isValid;
+    private bool _isSaving;
+
+    private string _name = string.Empty;
+    private ExternalCollectionProvider _provider = ExternalCollectionProvider.Trakt;
+    private string _url = string.Empty;
+    private int _syncFrequencyHours = 24;
+    private bool _autoSync = true;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_url))
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            var command = new CreateExternalCollection(
+                _name.Trim(),
+                _provider,
+                _url.Trim(),
+                SyncFrequencyHours: _syncFrequencyHours,
+                AutoSync: _autoSync);
+
+            Either<BaseError, ExternalCollectionViewModel> result = await Mediator.Send(command);
+
+            result.Match(
+                collection =>
+                {
+                    Snackbar.Add(string.Format(Loc["Message_Success"], collection.Name), Severity.Success);
+                    MudDialog.Close(DialogResult.Ok(collection));
+                },
+                error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

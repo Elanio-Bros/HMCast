@@ -227,14 +227,22 @@
                                                   Variant="Variant.Outlined"
                                                   Style="max-width: 400px;">
                                     </MudTextField>
-                                    <MudButton Variant="Variant.Filled" 
-                                               Color="Color.Primary" 
-                                               StartIcon="@Icons.Material.Filled.Sync" 
-                                               Disabled="@_isSyncingAny"
-                                               OnClick="SyncAllExternalCollections"
-                                               Class="ml-4">
-                                        @Loc["Button_SyncAll"]
-                                    </MudButton>
+                                    <div class="d-flex align-center gap-2">
+                                        <MudButton Variant="Variant.Outlined" 
+                                                   Color="Color.Primary" 
+                                                   StartIcon="@Icons.Material.Filled.Sync" 
+                                                   Disabled="@_isSyncingAny"
+                                                   OnClick="SyncAllExternalCollections">
+                                            @Loc["Button_SyncAll"]
+                                        </MudButton>
+                                        <MudButton Variant="Variant.Filled" 
+                                                   Color="Color.Primary" 
+                                                   StartIcon="@Icons.Material.Filled.Add" 
+                                                   OnClick="OpenAddExternalCollectionDialog"
+                                                   Class="ml-2">
+                                            @Loc["Button_NewExternalCollection"]
+                                        </MudButton>
+                                    </div>
                                 </div>
                             </ToolBarContent>
                             <HeaderContent>
@@ -305,11 +313,18 @@
                                             </MudTooltip>
                                         }
                                         <MudTooltip Text="@Loc["Action_SyncNow"]">
-                                            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                                            <MudIconButton Icon="@Icons.Material.Filled.Sync"
                                                            Size="Size.Small"
                                                            Color="Color.Default"
                                                            Disabled="@_syncingCollectionIds.Contains(context.Id)"
                                                            OnClick="@(() => SyncExternalCollection(context))">
+                                            </MudIconButton>
+                                        </MudTooltip>
+                                        <MudTooltip Text="@Loc["Action_Delete"]">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                           Size="Size.Small"
+                                                           Color="Color.Error"
+                                                           OnClick="@(_ => DeleteExternalCollection(context))">
                                             </MudIconButton>
                                         </MudTooltip>
                                     </div>
@@ -540,6 +555,41 @@
     {
         _searchExternalString = query;
         _externalCollectionsTable?.ReloadServerData();
+    }
+
+    private async Task OpenAddExternalCollectionDialog()
+    {
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        IDialogReference dialog = await Dialog.ShowAsync<CreateExternalCollectionDialog>(Loc["Dialog_Title_NewExternalCollection"], options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false, Data: ExternalCollectionViewModel })
+        {
+            if (_externalCollectionsTable != null)
+            {
+                await _externalCollectionsTable.ReloadServerData();
+            }
+        }
+    }
+
+    private async Task DeleteExternalCollection(ExternalCollectionViewModel collection)
+    {
+        var parameters = new DialogParameters { { "EntityType", Loc["Tab_External"].Value }, { "EntityName", collection.Name } };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+
+        IDialogReference dialog = await Dialog.ShowAsync<DeleteDialog>(Loc["Dialog_Title_DeleteExternalCollection"], parameters, options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            Either<BaseError, Unit> deleteResult = await Mediator.Send(new DeleteExternalCollection(collection.Id), _cts.Token);
+            deleteResult.Match(
+                _ => Snackbar.Add(string.Format(Loc["Message_DeleteExternalSuccess"], collection.Name), Severity.Success),
+                error => Snackbar.Add(error.Value, Severity.Error));
+
+            if (_externalCollectionsTable != null)
+            {
+                await _externalCollectionsTable.ReloadServerData();
+            }
+        }
     }
 
     private async Task SyncExternalCollection(ExternalCollectionViewModel collection)

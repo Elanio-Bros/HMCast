@@ -1,0 +1,74 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Dialog_Title" xml:space="preserve">
+        <value>Nova Coleção Externa</value>
+    </data>
+    <data name="Desc_Dialog" xml:space="preserve">
+        <value>Adicione uma coleção externa do Trakt para sincronizar listas com suas mídias locais.</value>
+    </data>
+    <data name="Label_Name" xml:space="preserve">
+        <value>Nome da Coleção</value>
+    </data>
+    <data name="Placeholder_Name" xml:space="preserve">
+        <value>ex: Melhores Filmes IMDb, Universo Cinematográfico Marvel</value>
+    </data>
+    <data name="Validation_NameRequired" xml:space="preserve">
+        <value>O nome da coleção é obrigatório</value>
+    </data>
+    <data name="Label_Provider" xml:space="preserve">
+        <value>Provedor</value>
+    </data>
+    <data name="Label_Url" xml:space="preserve">
+        <value>URL ou Slug da Lista no Trakt</value>
+    </data>
+    <data name="Placeholder_Url" xml:space="preserve">
+        <value>https://trakt.tv/users/{user}/lists/{list} ou user/list</value>
+    </data>
+    <data name="Validation_UrlRequired" xml:space="preserve">
+        <value>A URL ou slug do Trakt é obrigatório</value>
+    </data>
+    <data name="Label_SyncFrequency" xml:space="preserve">
+        <value>Frequência de Sincronização</value>
+    </data>
+    <data name="Option_6Hours" xml:space="preserve">
+        <value>A cada 6 horas</value>
+    </data>
+    <data name="Option_12Hours" xml:space="preserve">
+        <value>A cada 12 horas</value>
+    </data>
+    <data name="Option_24Hours" xml:space="preserve">
+        <value>A cada 24 horas (Diariamente)</value>
+    </data>
+    <data name="Option_48Hours" xml:space="preserve">
+        <value>A cada 48 horas (A cada 2 dias)</value>
+    </data>
+    <data name="Option_168Hours" xml:space="preserve">
+        <value>A cada 7 dias (Semanalmente)</value>
+    </data>
+    <data name="Label_AutoSync" xml:space="preserve">
+        <value>Habilitar Sincronização Automática</value>
+    </data>
+    <data name="Desc_AutoSync" xml:space="preserve">
+        <value>Sincroniza automaticamente segundo o intervalo configurado.</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Button_Create" xml:space="preserve">
+        <value>Criar Coleção</value>
+    </data>
+    <data name="Message_Success" xml:space="preserve">
+        <value>Coleção externa '{0}' criada com sucesso.</value>
+    </data>
+</root>

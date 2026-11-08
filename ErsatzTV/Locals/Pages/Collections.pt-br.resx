@@ -140,6 +140,18 @@
     <data name="Message_SyncError" xml:space="preserve">
         <value>Erro ao sincronizar '{0}': {1}</value>
     </data>
+    <data name="Button_NewExternalCollection" xml:space="preserve">
+        <value>Nova Coleção Externa</value>
+    </data>
+    <data name="Dialog_Title_NewExternalCollection" xml:space="preserve">
+        <value>Nova Coleção Externa</value>
+    </data>
+    <data name="Dialog_Title_DeleteExternalCollection" xml:space="preserve">
+        <value>Excluir Coleção Externa</value>
+    </data>
+    <data name="Message_DeleteExternalSuccess" xml:space="preserve">
+        <value>Coleção externa '{0}' excluída com sucesso.</value>
+    </data>
     <data name="Message_SyncAllStarted" xml:space="preserve">
         <value>Iniciando sincronização de todas as coleções externas...</value>
     </data>

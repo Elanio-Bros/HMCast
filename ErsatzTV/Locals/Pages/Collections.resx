@@ -140,6 +140,18 @@
     <data name="Message_SyncError" xml:space="preserve">
         <value>Error synchronizing '{0}': {1}</value>
     </data>
+    <data name="Button_NewExternalCollection" xml:space="preserve">
+        <value>New External Collection</value>
+    </data>
+    <data name="Dialog_Title_NewExternalCollection" xml:space="preserve">
+        <value>New External Collection</value>
+    </data>
+    <data name="Dialog_Title_DeleteExternalCollection" xml:space="preserve">
+        <value>Delete External Collection</value>
+    </data>
+    <data name="Message_DeleteExternalSuccess" xml:space="preserve">
+        <value>External collection '{0}' deleted successfully.</value>
+    </data>
     <data name="Message_SyncAllStarted" xml:space="preserve">
         <value>Starting synchronization for all external collections...</value>
     </data>
