@@ -378,6 +378,63 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         return result.Distinct().OrderBy(GetItemOrder).ToList();
     }
 
+    public async Task<List<MediaItem>> GetItemsFromLibrary(int libraryId)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+        var result = new List<MediaItem>();
+
+        IEnumerable<int> movieIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT m.Id FROM Movie m
+            INNER JOIN MediaItem mi ON mi.Id = m.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetMovieItems(dbContext, movieIds));
+
+        IEnumerable<int> episodeIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT e.Id FROM Episode e
+            INNER JOIN MediaItem mi ON mi.Id = e.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetEpisodeItems(dbContext, episodeIds));
+
+        IEnumerable<int> musicVideoIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT mv.Id FROM MusicVideo mv
+            INNER JOIN MediaItem mi ON mi.Id = mv.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetMusicVideoItems(dbContext, musicVideoIds));
+
+        IEnumerable<int> otherVideoIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT ov.Id FROM OtherVideo ov
+            INNER JOIN MediaItem mi ON mi.Id = ov.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetOtherVideoItems(dbContext, otherVideoIds));
+
+        IEnumerable<int> songIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT s.Id FROM Song s
+            INNER JOIN MediaItem mi ON mi.Id = s.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetSongItems(dbContext, songIds));
+
+        IEnumerable<int> imageIds = await dbContext.Connection.QueryAsync<int>(
+            @"SELECT i.Id FROM Image i
+            INNER JOIN MediaItem mi ON mi.Id = i.Id
+            INNER JOIN LibraryPath lp ON lp.Id = mi.LibraryPathId
+            WHERE lp.LibraryId = @LibraryId",
+            new { LibraryId = libraryId });
+        result.AddRange(await GetImageItems(dbContext, imageIds));
+
+        return result.Distinct().ToList();
+    }
+
     public async Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken)
     {
         await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);

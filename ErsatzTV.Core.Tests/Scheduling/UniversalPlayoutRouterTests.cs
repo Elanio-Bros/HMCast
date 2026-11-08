@@ -150,7 +150,7 @@ public class UniversalPlayoutRouterTests
             MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(2) } }
         };
 
-        _mediaCollectionRepository.GetItems(77).Returns(new List<MediaItem> { movie1, movie2 });
+        _mediaCollectionRepository.GetItemsFromLibrary(77).Returns(new List<MediaItem> { movie1, movie2 });
 
         var playout = new Playout
         {

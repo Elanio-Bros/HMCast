@@ -1,5 +1,6 @@
 @using System.Globalization
 @using ErsatzTV.Application.Channels
+@using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.Playouts
 @using ErsatzTV.Application.ProgramSchedules
@@ -7,11 +8,15 @@
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Core.Domain.Scheduling
 @implements IDisposable
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.UniversalPlayoutDialog> Loc
 @inject ILogger<UniversalPlayoutDialog> Logger
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
 
 <MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(IsEdit ? Loc["Title_EditPlayout"] : Loc["Title_CreatePlayout"])</MudText>
+    </TitleContent>
     <DialogContent>
         @if (_isLoading)
         {
@@ -24,15 +29,15 @@
             <MudForm @ref="_form">
                 <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="mud-tabs-rounded">
                     <!-- ABA 1: CANAL & FONTE -->
-                    <MudTabPanel Text="Canal &amp; Fonte" Icon="@Icons.Material.Filled.Tv">
+                    <MudTabPanel Text="@Loc["Tab_ChannelAndSource"]" Icon="@Icons.Material.Filled.Tv">
                         <div class="pt-4">
                             @if (!IsEdit)
                             {
-                                <MudSelect T="ChannelViewModel" @bind-Value="_selectedChannel" Label="Canal de Transmissão" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="O canal é obrigatório" Class="mb-4">
+                                <MudSelect T="ChannelViewModel" @bind-Value="_selectedChannel" Label="@Loc["Label_Channel"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Channel"]" Class="mb-4">
                                     @foreach (ChannelViewModel channel in _channels)
                                     {
                                         <MudSelectItem Value="@channel">
-                                            @($"{channel.Number} - {channel.Name} ({(channel.Mode == ChannelMode.Radio ? "Rádio" : "TV")})")
+                                            @($"{channel.Number} - {channel.Name} ({(channel.Mode == ChannelMode.Radio ? Loc["Radio_Channel"] : Loc["TV_Channel"])})")
                                         </MudSelectItem>
                                     }
                                 </MudSelect>
@@ -40,20 +45,20 @@
                             else
                             {
                                 <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-4">
-                                    Canal Vinculado: <b>@_channelName (@_channelNumber)</b>
+                                    @Loc["Label_LinkedChannel"] <b>@_channelName (@_channelNumber)</b>
                                 </MudAlert>
                             }
 
-                            <MudSelect T="ProgramScheduleSourceKind" @bind-Value="_sourceKind" Label="Fonte de Programação" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-4">
-                                <MudSelectItem Value="ProgramScheduleSourceKind.Schedule">Grade de Programação (Program Schedule 24h)</MudSelectItem>
-                                <MudSelectItem Value="ProgramScheduleSourceKind.Playlist">Playlist Linear / Rotativa</MudSelectItem>
-                                <MudSelectItem Value="ProgramScheduleSourceKind.Collection">Coleção de Mídia (Automática / Manual)</MudSelectItem>
-                                <MudSelectItem Value="ProgramScheduleSourceKind.ExternalJson">Arquivo JSON Externo (dizqueTV)</MudSelectItem>
+                            <MudSelect T="ProgramScheduleSourceKind" @bind-Value="_sourceKind" Label="@Loc["Label_SourceKind"]" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-4">
+                                <MudSelectItem Value="ProgramScheduleSourceKind.Schedule">@Loc["Source_Schedule"]</MudSelectItem>
+                                <MudSelectItem Value="ProgramScheduleSourceKind.Playlist">@Loc["Source_Playlist"]</MudSelectItem>
+                                <MudSelectItem Value="ProgramScheduleSourceKind.Library">@Loc["Source_Library"]</MudSelectItem>
+                                <MudSelectItem Value="ProgramScheduleSourceKind.Collection">@Loc["Source_Collection"]</MudSelectItem>
                             </MudSelect>
 
                             @if (_sourceKind == ProgramScheduleSourceKind.Schedule)
                             {
-                                <MudSelect T="ProgramScheduleViewModel" @bind-Value="_selectedSchedule" Label="Grade de Programação 24h" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" Class="mb-4">
+                                <MudSelect T="ProgramScheduleViewModel" @bind-Value="_selectedSchedule" Label="@Loc["Label_Schedule"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Schedule"]" Class="mb-4">
                                     @foreach (ProgramScheduleViewModel schedule in _programSchedules)
                                     {
                                         <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
@@ -62,53 +67,58 @@
                             }
                             else if (_sourceKind == ProgramScheduleSourceKind.Playlist)
                             {
-                                <MudSelect T="PlaylistViewModel" @bind-Value="_selectedPlaylist" Label="Playlist de Mídia" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" Class="mb-4">
+                                <MudSelect T="PlaylistViewModel" @bind-Value="_selectedPlaylist" Label="@Loc["Label_Playlist"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Playlist"]" Class="mb-4">
                                     @foreach (PlaylistViewModel playlist in _playlists)
                                     {
                                         <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
                                     }
                                 </MudSelect>
                             }
+                            else if (_sourceKind == ProgramScheduleSourceKind.Library)
+                            {
+                                <MudSelect T="LocalLibraryViewModel" @bind-Value="_selectedLibrary" Label="@Loc["Label_Library"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Library"]" Class="mb-4">
+                                    @foreach (LocalLibraryViewModel library in _localLibraries)
+                                    {
+                                        <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
                             else if (_sourceKind == ProgramScheduleSourceKind.Collection)
                             {
-                                <MudSelect T="MediaCollectionViewModel" @bind-Value="_selectedCollection" Label="Coleção de Mídia" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" Class="mb-4">
+                                <MudSelect T="MediaCollectionViewModel" @bind-Value="_selectedCollection" Label="@Loc["Label_Collection"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Collection"]" Class="mb-4">
                                     @foreach (MediaCollectionViewModel collection in _mediaCollections)
                                     {
                                         <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
                                     }
                                 </MudSelect>
                             }
-                            else if (_sourceKind == ProgramScheduleSourceKind.ExternalJson)
-                            {
-                                <MudTextField @bind-Value="_scheduleFile" Label="Caminho Completo do Arquivo JSON" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" Class="mb-4" />
-                            }
 
-                            <MudCheckBox @bind-Value="_isEnabled" Color="Color.Primary" Label="Playout Ativo na Emissora" Dense="true" />
+                            <MudCheckBox @bind-Value="_isEnabled" Color="Color.Primary" Label="@Loc["Label_PlayoutEnabled"]" Dense="true" />
                         </div>
                     </MudTabPanel>
 
                     <!-- ABA 2: ENTREGA & HORIZONTE -->
-                    <MudTabPanel Text="Configurações de Entrega" Icon="@Icons.Material.Filled.Tune">
+                    <MudTabPanel Text="@Loc["Tab_DeliverySettings"]" Icon="@Icons.Material.Filled.Tune">
                         <div class="pt-4">
                             <MudGrid Spacing="2">
                                 @if (_sourceKind != ProgramScheduleSourceKind.Schedule)
                                 {
                                     <MudItem xs="12" sm="6">
-                                        <MudSelect T="PlayoutDeliveryMode" @bind-Value="_deliveryMode" Label="Modo de Entrega" Margin="Margin.Dense" Variant="Variant.Outlined">
-                                            <MudSelectItem Value="PlayoutDeliveryMode.Loop">Repetição Sequencial (Loop)</MudSelectItem>
-                                            <MudSelectItem Value="PlayoutDeliveryMode.Shuffle">Aleatório Dinâmico (Shuffle)</MudSelectItem>
-                                            <MudSelectItem Value="PlayoutDeliveryMode.PlayOnce">Tocar Uma Vez (PlayOnce)</MudSelectItem>
-                                            <MudSelectItem Value="PlayoutDeliveryMode.Conseguinte">Em Sequência (Conseguinte)</MudSelectItem>
+                                        <MudSelect T="PlayoutDeliveryMode" @bind-Value="_deliveryMode" Label="@Loc["Label_DeliveryMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
+                                            <MudSelectItem Value="PlayoutDeliveryMode.Loop">@Loc["Delivery_Loop"]</MudSelectItem>
+                                            <MudSelectItem Value="PlayoutDeliveryMode.Shuffle">@Loc["Delivery_Shuffle"]</MudSelectItem>
+                                            <MudSelectItem Value="PlayoutDeliveryMode.PlayOnce">@Loc["Delivery_PlayOnce"]</MudSelectItem>
+                                            <MudSelectItem Value="PlayoutDeliveryMode.Conseguinte">@Loc["Delivery_Conseguinte"]</MudSelectItem>
                                         </MudSelect>
                                     </MudItem>
                                 }
                                 <MudItem xs="12" sm="6">
-                                    <MudNumericField T="int" @bind-Value="_daysToBuild" Label="Dias para Gerar Antecipadamente" Margin="Margin.Dense" Variant="Variant.Outlined" Min="1" Max="7" />
+                                    <MudNumericField T="int" @bind-Value="_daysToBuild" Label="@Loc["Label_DaysToBuild"]" Margin="Margin.Dense" Variant="Variant.Outlined" Min="1" Max="7" />
                                 </MudItem>
                                 <MudItem xs="12" sm="6">
-                                    <MudSelect T="int?" @bind-Value="_selectedScreenLayoutId" Label="Layout de Tela (ScreenLayout)" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
-                                        <MudSelectItem T="int?" Value="@((int?)null)">(Padrão do Canal / Sem Overlay)</MudSelectItem>
-                                        @foreach (var itemLayout in _screenLayouts)
+                                    <MudSelect T="int?" @bind-Value="_selectedScreenLayoutId" Label="@Loc["Label_ScreenLayout"]" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
+                                        <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Option_DefaultLayout"]</MudSelectItem>
+                                        @foreach (ScreenLayoutViewModel itemLayout in _screenLayouts)
                                         {
                                             <MudSelectItem T="int?" Value="@itemLayout.Id">@itemLayout.Name</MudSelectItem>
                                         }
@@ -119,51 +129,55 @@
                     </MudTabPanel>
 
                     <!-- ABA 3: CALENDÁRIO & HORÁRIOS -->
-                    <MudTabPanel Text="Calendário &amp; Vigência" Icon="@Icons.Material.Filled.CalendarMonth">
+                    <MudTabPanel Text="@Loc["Tab_Calendar"]" Icon="@Icons.Material.Filled.CalendarMonth">
                         <div class="pt-4">
-                            <MudSelect T="PlayoutCalendarMode" @bind-Value="_calendarMode" Label="Modo de Vigência" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
-                                <MudSelectItem Value="PlayoutCalendarMode.AlwaysActive">Sempre Ativo (24/7)</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.SpecificDaysOfWeek">Dias da Semana Específicos</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.DateRange">Período de Datas (Início e Término)</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.RecurringAnnual">Evento Recorrente Anual (ex: Especial de Natal)</MudSelectItem>
+                            <MudSelect T="PlayoutCalendarMode" @bind-Value="_calendarMode" Label="@Loc["Label_CalendarMode"]" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
+                                <MudSelectItem Value="PlayoutCalendarMode.AlwaysActive">@Loc["Calendar_AlwaysActive"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.SpecificDaysOfWeek">@Loc["Calendar_SpecificDaysOfWeek"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.DateRange">@Loc["Calendar_DateRange"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.RecurringAnnual">@Loc["Calendar_RecurringAnnual"]</MudSelectItem>
                             </MudSelect>
 
                             @if (_calendarMode != PlayoutCalendarMode.AlwaysActive)
                             {
                                 <div class="d-flex justify-space-between align-center mb-3">
-                                    <MudText Typo="Typo.subtitle2" Class="fw-bold">Regras de Horário e Vigência</MudText>
+                                    <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_CalendarRules"]</MudText>
                                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddCalendarRule">
-                                        Adicionar Regra
+                                        @Loc["Button_AddRule"]
                                     </MudButton>
                                 </div>
 
                                 @if (_calendarRules.Count == 0)
                                 {
-                                    <MudAlert Severity="Severity.Info" Dense="true">Nenhuma regra definida. Clique em "Adicionar Regra" acima.</MudAlert>
+                                    <MudAlert Severity="Severity.Info" Dense="true">@Loc["Alert_NoRules"]</MudAlert>
                                 }
                                 else
                                 {
                                     @for (int i = 0; i < _calendarRules.Count; i++)
                                     {
                                         int index = i;
-                                        var rule = _calendarRules[index];
+                                        PlayoutCalendarRuleDto rule = _calendarRules[index];
                                         <MudCard Class="pa-3 mb-2" Elevation="0" Outlined="true">
                                             <div class="d-flex justify-space-between align-center mb-2">
-                                                <MudText Typo="Typo.caption" Class="fw-bold">Regra #@(index + 1)</MudText>
+                                                <MudText Typo="Typo.caption" Class="fw-bold">@string.Format(Loc["Rule_Header"], index + 1)</MudText>
                                                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => _calendarRules.RemoveAt(index))" />
                                             </div>
                                             <div class="d-flex flex-wrap gap-2 mb-2">
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Sunday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Sunday, v))" Label="Dom" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Monday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Monday, v))" Label="Seg" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Tuesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Tuesday, v))" Label="Ter" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Wednesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Wednesday, v))" Label="Qua" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Thursday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Thursday, v))" Label="Qui" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Friday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Friday, v))" Label="Sex" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Saturday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Saturday, v))" Label="Sáb" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Sunday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Sunday, v))" Label="@Loc["Day_Sunday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Monday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Monday, v))" Label="@Loc["Day_Monday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Tuesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Tuesday, v))" Label="@Loc["Day_Tuesday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Wednesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Wednesday, v))" Label="@Loc["Day_Wednesday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Thursday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Thursday, v))" Label="@Loc["Day_Thursday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Friday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Friday, v))" Label="@Loc["Day_Friday"]" Dense="true" Color="Color.Primary" />
+                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Saturday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Saturday, v))" Label="@Loc["Day_Saturday"]" Dense="true" Color="Color.Primary" />
                                             </div>
                                             <div class="d-flex flex-wrap gap-4 mt-2">
-                                                <MudTimePicker Label="Horário Inicial" @bind-Time="_calendarRules[index].DailyStartTime" Clearable="true" Margin="Margin.Dense" />
-                                                <MudTimePicker Label="Horário Final" @bind-Time="_calendarRules[index].DailyEndTime" Clearable="true" Margin="Margin.Dense" />
+                                                <MudDatePicker Label="@Loc["Label_StartDate"]" Date="@GetRuleStartDate(rule)" DateChanged="@(d => SetRuleStartDate(rule, d))" Clearable="true" Margin="Margin.Dense" />
+                                                <MudDatePicker Label="@Loc["Label_EndDate"]" Date="@GetRuleEndDate(rule)" DateChanged="@(d => SetRuleEndDate(rule, d))" Clearable="true" Margin="Margin.Dense" />
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-4 mt-2">
+                                                <MudTimePicker Label="@Loc["Label_DailyStartTime"]" @bind-Time="_calendarRules[index].DailyStartTime" Clearable="true" Margin="Margin.Dense" />
+                                                <MudTimePicker Label="@Loc["Label_DailyEndTime"]" @bind-Time="_calendarRules[index].DailyEndTime" Clearable="true" Margin="Margin.Dense" />
                                             </div>
                                         </MudCard>
                                     }
@@ -176,7 +190,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Color="Color.Default" OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Color="Color.Default" OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
         <MudButton Color="Color.Primary" 
                    Variant="Variant.Filled" 
                    Disabled="@(_isSaving || _isLoading)" 
@@ -185,7 +199,7 @@
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
             }
-            @(IsEdit ? "Salvar Alterações" : "Criar Playout")
+            @(IsEdit ? Loc["Button_SaveChanges"] : Loc["Button_CreatePlayout"])
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -206,8 +220,8 @@
     private ProgramScheduleSourceKind _sourceKind = ProgramScheduleSourceKind.Schedule;
     private ProgramScheduleViewModel _selectedSchedule;
     private PlaylistViewModel _selectedPlaylist;
+    private LocalLibraryViewModel _selectedLibrary;
     private MediaCollectionViewModel _selectedCollection;
-    private string _scheduleFile;
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
     private int _daysToBuild = 2;
     private int? _selectedScreenLayoutId;
@@ -218,6 +232,7 @@
     private List<ChannelViewModel> _channels = [];
     private List<ProgramScheduleViewModel> _programSchedules = [];
     private List<PlaylistViewModel> _playlists = [];
+    private List<LocalLibraryViewModel> _localLibraries = [];
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<ScreenLayoutViewModel> _screenLayouts = [];
 
@@ -251,6 +266,9 @@
             _playlists = await Mediator.Send(new GetAllPlaylists(), token)
                 .Map(list => list.OrderBy(p => p.Name).ToList());
 
+            _localLibraries = await Mediator.Send(new GetAllLocalLibraries(), token)
+                .Map(list => list.OrderBy(l => l.Name).ToList());
+
             _mediaCollections = await Mediator.Send(new GetAllCollections(), token)
                 .Map(list => list.OrderBy(vm => vm.Name).ToList());
 
@@ -266,7 +284,6 @@
                         _channelNumber = vm.ChannelNumber;
                         _selectedChannel = _channels.FirstOrDefault(c => c.Id == vm.ChannelId);
                         _sourceKind = vm.SourceKind;
-                        _scheduleFile = vm.ScheduleFile;
                         _deliveryMode = vm.DeliveryMode;
                         _daysToBuild = vm.DaysToBuild;
                         _selectedScreenLayoutId = vm.ScreenLayoutId;
@@ -278,12 +295,13 @@
                         {
                             _selectedSchedule = _programSchedules.FirstOrDefault(s => s.Id == vm.SourceId.Value);
                             _selectedPlaylist = _playlists.FirstOrDefault(p => p.Id == vm.SourceId.Value);
+                            _selectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == vm.SourceId.Value);
                             _selectedCollection = _mediaCollections.FirstOrDefault(c => c.Id == vm.SourceId.Value);
                         }
                     },
                     () =>
                     {
-                        Snackbar.Add("Playout não encontrado", Severity.Error);
+                        Snackbar.Add(Loc["Message_PlayoutNotFound"], Severity.Error);
                         MudDialog.Cancel();
                     });
             }
@@ -292,6 +310,7 @@
                 _selectedChannel = _channels.FirstOrDefault();
                 _selectedSchedule = _programSchedules.FirstOrDefault();
                 _selectedPlaylist = _playlists.FirstOrDefault();
+                _selectedLibrary = _localLibraries.FirstOrDefault();
                 _selectedCollection = _mediaCollections.FirstOrDefault();
             }
         }
@@ -326,6 +345,12 @@
         }
     }
 
+    private static DateTime? GetRuleStartDate(PlayoutCalendarRuleDto rule) => rule.StartDate?.DateTime;
+    private static void SetRuleStartDate(PlayoutCalendarRuleDto rule, DateTime? date) => rule.StartDate = date.HasValue ? new DateTimeOffset(date.Value) : null;
+
+    private static DateTime? GetRuleEndDate(PlayoutCalendarRuleDto rule) => rule.EndDate?.DateTime;
+    private static void SetRuleEndDate(PlayoutCalendarRuleDto rule, DateTime? date) => rule.EndDate = date.HasValue ? new DateTimeOffset(date.Value) : null;
+
     private async Task HandleSubmitAsync()
     {
         if (_form != null)
@@ -336,7 +361,7 @@
 
         if (!IsEdit && _selectedChannel == null)
         {
-            Snackbar.Add("Selecione um canal para o playout.", Severity.Error);
+            Snackbar.Add(Loc["Message_SelectChannel"], Severity.Error);
             return;
         }
 
@@ -344,13 +369,14 @@
         {
             ProgramScheduleSourceKind.Schedule => _selectedSchedule?.Id,
             ProgramScheduleSourceKind.Playlist => _selectedPlaylist?.Id,
+            ProgramScheduleSourceKind.Library => _selectedLibrary?.Id,
             ProgramScheduleSourceKind.Collection => _selectedCollection?.Id,
             _ => null
         };
 
-        if (_sourceKind != ProgramScheduleSourceKind.ExternalJson && !sourceId.HasValue)
+        if (!sourceId.HasValue)
         {
-            Snackbar.Add("Selecione a fonte de programação correspondente.", Severity.Error);
+            Snackbar.Add(Loc["Message_SelectSource"], Severity.Error);
             return;
         }
 
@@ -364,7 +390,7 @@
                     Id.Value,
                     _sourceKind,
                     sourceId,
-                    _scheduleFile,
+                    string.Empty,
                     _deliveryMode,
                     _daysToBuild,
                     _selectedScreenLayoutId,
@@ -377,7 +403,7 @@
                 result.Match(
                     _ =>
                     {
-                        Snackbar.Add("Playout atualizado com sucesso!", Severity.Success);
+                        Snackbar.Add(Loc["Message_PlayoutUpdated"], Severity.Success);
                         MudDialog.Close(DialogResult.Ok(true));
                     },
                     error =>
@@ -392,7 +418,7 @@
                     _selectedChannel.Id,
                     _sourceKind,
                     sourceId,
-                    _scheduleFile,
+                    string.Empty,
                     _deliveryMode,
                     _daysToBuild,
                     _selectedScreenLayoutId,
@@ -405,7 +431,7 @@
                 result.Match(
                     _ =>
                     {
-                        Snackbar.Add("Playout criado com sucesso!", Severity.Success);
+                        Snackbar.Add(Loc["Message_PlayoutCreated"], Severity.Success);
                         MudDialog.Close(DialogResult.Ok(true));
                     },
                     error =>

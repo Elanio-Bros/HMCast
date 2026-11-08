@@ -19,6 +19,7 @@ public interface IMediaCollectionRepository
 
     Task<Option<Collection>> GetCollectionWithCollectionItemsUntracked(int id);
     Task<List<MediaItem>> GetItems(int id);
+    Task<List<MediaItem>> GetItemsFromLibrary(int libraryId);
     Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken);
     Task<List<MediaItem>> GetSmartCollectionItems(int id, CancellationToken cancellationToken);
     Task<List<MediaItem>> GetSmartCollectionItemsByName(string name, CancellationToken cancellationToken);

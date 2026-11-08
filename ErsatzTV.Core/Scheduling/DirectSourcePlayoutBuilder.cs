@@ -41,7 +41,7 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
 
         List<MediaItem> mediaItems = playout.SourceKind switch
         {
-            ProgramScheduleSourceKind.Library => await _mediaCollectionRepository.GetItems(playout.SourceId.Value),
+            ProgramScheduleSourceKind.Library => await _mediaCollectionRepository.GetItemsFromLibrary(playout.SourceId.Value),
             ProgramScheduleSourceKind.Collection => await _mediaCollectionRepository.GetItems(playout.SourceId.Value),
             ProgramScheduleSourceKind.MediaItem => await LoadSingleMediaItem(playout.SourceId.Value),
             _ => await _mediaCollectionRepository.GetItems(playout.SourceId.Value)

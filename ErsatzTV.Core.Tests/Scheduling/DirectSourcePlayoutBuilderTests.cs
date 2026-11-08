@@ -263,7 +263,7 @@ public class DirectSourcePlayoutBuilderTests
         };
 
         var items = new List<MediaItem> { movie1, movie2 };
-        _mediaCollectionRepository.GetItems(80).Returns(items);
+        _mediaCollectionRepository.GetItemsFromLibrary(80).Returns(items);
 
         var playout = new Playout
         {

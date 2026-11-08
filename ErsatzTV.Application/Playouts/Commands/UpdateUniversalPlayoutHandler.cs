@@ -34,7 +34,6 @@ public class UpdateUniversalPlayoutHandler(
         {
             ProgramScheduleSourceKind.Schedule => PlayoutScheduleKind.Classic,
             ProgramScheduleSourceKind.Playlist => PlayoutScheduleKind.Sequential,
-            ProgramScheduleSourceKind.ExternalJson => PlayoutScheduleKind.ExternalJson,
             _ => PlayoutScheduleKind.Classic
         };
 

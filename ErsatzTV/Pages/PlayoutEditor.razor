@@ -1,6 +1,7 @@
 @* Replaced by shared UniversalPlayoutDialog modal *@
 @using System.Globalization
 @using ErsatzTV.Application.Channels
+@using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.Playouts
 @using ErsatzTV.Application.ProgramSchedules
@@ -26,7 +27,7 @@
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8 pb-12">
             <MudText Typo="Typo.h5" Class="mb-1" Style="font-weight: 700;">Novo Playout Universal (HMCast 3.0)</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Conecte qualquer fonte de mídia (Grade 24h, Playlist, Coleção ou JSON) a um canal de transmissão.</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Conecte qualquer fonte de mídia (Grade 24h, Playlist, Biblioteca ou Coleção) a um canal de transmissão.</MudText>
             <MudDivider Class="mb-6"/>
 
             <!-- Canal de Transmissão -->
@@ -55,8 +56,8 @@
                 <MudSelect T="ProgramScheduleSourceKind" @bind-Value="_sourceKind">
                     <MudSelectItem Value="ProgramScheduleSourceKind.Schedule">Grade de Programação (Program Schedule 24h)</MudSelectItem>
                     <MudSelectItem Value="ProgramScheduleSourceKind.Playlist">Playlist Linear / Rotativa</MudSelectItem>
+                    <MudSelectItem Value="ProgramScheduleSourceKind.Library">Biblioteca Local de Mídia</MudSelectItem>
                     <MudSelectItem Value="ProgramScheduleSourceKind.Collection">Coleção de Mídia (Automática / Manual)</MudSelectItem>
-                    <MudSelectItem Value="ProgramScheduleSourceKind.ExternalJson">Arquivo JSON Externo (dizqueTV)</MudSelectItem>
                 </MudSelect>
             </MudStack>
 
@@ -89,6 +90,20 @@
                     </MudSelect>
                 </MudStack>
             }
+            else if (_sourceKind == ProgramScheduleSourceKind.Library)
+            {
+                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                    <div class="d-flex">
+                        <MudText Style="font-weight: 600;">Biblioteca de Mídia</MudText>
+                    </div>
+                    <MudSelect T="LocalLibraryViewModel" @bind-Value="_selectedLibrary" Label="Selecione a biblioteca" Required="true" RequiredError="A biblioteca é obrigatória">
+                        @foreach (LocalLibraryViewModel lib in _localLibraries)
+                        {
+                            <MudSelectItem Value="@lib">@lib.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudStack>
+            }
             else if (_sourceKind == ProgramScheduleSourceKind.Collection)
             {
                 <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
@@ -101,15 +116,6 @@
                             <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
                         }
                     </MudSelect>
-                </MudStack>
-            }
-            else if (_sourceKind == ProgramScheduleSourceKind.ExternalJson)
-            {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText Style="font-weight: 600;">Caminho do Arquivo JSON</MudText>
-                    </div>
-                    <MudTextField @bind-Value="_scheduleFile" Label="Caminho completo no disco" Required="true" RequiredError="O caminho do arquivo é obrigatório" Placeholder="/config/playout.json" />
                 </MudStack>
             }
 
@@ -234,8 +240,8 @@
     private ProgramScheduleSourceKind _sourceKind = ProgramScheduleSourceKind.Schedule;
     private ProgramScheduleViewModel _selectedSchedule;
     private PlaylistViewModel _selectedPlaylist;
+    private LocalLibraryViewModel _selectedLibrary;
     private MediaCollectionViewModel _selectedCollection;
-    private string _scheduleFile;
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
     private int _daysToBuild = 2;
     private int? _selectedScreenLayoutId;
@@ -245,6 +251,7 @@
     private List<ChannelViewModel> _channels = [];
     private List<ProgramScheduleViewModel> _programSchedules = [];
     private List<PlaylistViewModel> _playlists = [];
+    private List<LocalLibraryViewModel> _localLibraries = [];
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<ScreenLayoutViewModel> _screenLayouts = [];
     private List<PlayoutCalendarRuleDto> _calendarRules = [];
@@ -273,6 +280,9 @@
             _playlists = await Mediator.Send(new GetAllPlaylists(), token)
                 .Map(list => list.OrderBy(p => p.Name).ToList());
 
+            _localLibraries = await Mediator.Send(new GetAllLocalLibraries(), token)
+                .Map(list => list.OrderBy(l => l.Name).ToList());
+
             _mediaCollections = await Mediator.Send(new GetAllCollections(), token)
                 .Map(list => list.OrderBy(vm => vm.Name).ToList());
 
@@ -284,9 +294,9 @@
                 {
                     _sourceKind = ProgramScheduleSourceKind.Playlist;
                 }
-                else if (string.Equals(Kind, PlayoutKind.ExternalJson.ToString(), StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(Kind, "library", StringComparison.OrdinalIgnoreCase))
                 {
-                    _sourceKind = ProgramScheduleSourceKind.ExternalJson;
+                    _sourceKind = ProgramScheduleSourceKind.Library;
                 }
             }
         }
@@ -335,11 +345,12 @@
         {
             ProgramScheduleSourceKind.Schedule => _selectedSchedule?.Id,
             ProgramScheduleSourceKind.Playlist => _selectedPlaylist?.Id,
+            ProgramScheduleSourceKind.Library => _selectedLibrary?.Id,
             ProgramScheduleSourceKind.Collection => _selectedCollection?.Id,
             _ => null
         };
 
-        if (_sourceKind != ProgramScheduleSourceKind.ExternalJson && !sourceId.HasValue)
+        if (!sourceId.HasValue)
         {
             Snackbar.Add("Selecione a fonte de programação correspondente.", Severity.Error);
             return;
@@ -351,7 +362,7 @@
                 _selectedChannel.Id,
                 _sourceKind,
                 sourceId,
-                _scheduleFile,
+                string.Empty,
                 _deliveryMode,
                 _daysToBuild,
                 _selectedScreenLayoutId,

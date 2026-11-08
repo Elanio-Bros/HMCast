@@ -1164,7 +1164,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - `Block Schedules`
     - `Sequential Schedules` (formerly `YAML Schedules` or `YAML Playouts`)
     - `Scripted Schedules`
-    - `JSON (dizqueTV) Schedules` (formerly `External JSON Playouts`)
+    - `JSON Schedules` (formerly `External JSON Playouts`)
 - Allow multiple watermarks in playback troubleshooting
 - Classic schedules: allow selecting multiple watermarks on schedule items
 - Block schedules: allow selecting multiple watermarks on decos
@@ -1827,11 +1827,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - `Ordered Groups`: each time this item is scheduled, the entire `Duration` or `Multiple` will be filled with a single group, and the groups will rotate in a fixed order
     - `Shuffled Groups`: each time this item is scheduled, the entire `Duration` or `Multiple` will be filled with a single group, and the groups will rotate in a shuffled order
 - Add new playout type `External Json`
-  - Use this playout type when you want to manage the channel schedule using DizqueTV
-  - You must point ErsatzTV to the channel number json file from DizqueTV, e.g. `channels/1.json`
+  - Use this playout type when you want to manage the channel schedule using external tools
+  - You must point ErsatzTV to the channel number json file from the external tool, e.g. `channels/1.json`
   - For playback, ErsatzTV will first check for the appropriate media file file locally
     - If found, ErsatzTV will run ffprobe to get statistics immediately before streaming from disk
-  - When local files are unavailable, ErsatzTV must be logged into the same Plex server as DizqueTV
+  - When local files are unavailable, ErsatzTV must be logged into the same Plex server
     - ErsatzTV will ask Plex for statistics immediately before streaming from Plex
 - Add new *experimental* playout type `Block`
   - **This playout type is under active development and updates may reset or delete related playout data**

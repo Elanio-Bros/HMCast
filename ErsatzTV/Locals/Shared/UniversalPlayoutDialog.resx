@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_CreatePlayout" xml:space="preserve">
+        <value>Create Universal Playout</value>
+    </data>
+    <data name="Title_EditPlayout" xml:space="preserve">
+        <value>Edit Universal Playout</value>
+    </data>
+    <data name="Tab_ChannelAndSource" xml:space="preserve">
+        <value>Channel &amp; Source</value>
+    </data>
+    <data name="Tab_DeliverySettings" xml:space="preserve">
+        <value>Delivery Settings</value>
+    </data>
+    <data name="Tab_Calendar" xml:space="preserve">
+        <value>Calendar &amp; Validity</value>
+    </data>
+    <data name="Label_Channel" xml:space="preserve">
+        <value>Broadcast Channel</value>
+    </data>
+    <data name="Required_Channel" xml:space="preserve">
+        <value>Channel is required</value>
+    </data>
+    <data name="Label_LinkedChannel" xml:space="preserve">
+        <value>Linked Channel:</value>
+    </data>
+    <data name="Label_SourceKind" xml:space="preserve">
+        <value>Programming Source</value>
+    </data>
+    <data name="Source_Schedule" xml:space="preserve">
+        <value>Program Schedule (24h Grid)</value>
+    </data>
+    <data name="Source_Playlist" xml:space="preserve">
+        <value>Media Playlist (Linear / Rotating)</value>
+    </data>
+    <data name="Source_Library" xml:space="preserve">
+        <value>Local Media Library</value>
+    </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Media Collection (Smart / Manual)</value>
+    </data>
+    <data name="Label_Schedule" xml:space="preserve">
+        <value>24h Program Schedule</value>
+    </data>
+    <data name="Required_Schedule" xml:space="preserve">
+        <value>Schedule is required</value>
+    </data>
+    <data name="Label_Playlist" xml:space="preserve">
+        <value>Media Playlist</value>
+    </data>
+    <data name="Required_Playlist" xml:space="preserve">
+        <value>Playlist is required</value>
+    </data>
+    <data name="Label_Library" xml:space="preserve">
+        <value>Local Media Library</value>
+    </data>
+    <data name="Required_Library" xml:space="preserve">
+        <value>Library is required</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>Media Collection</value>
+    </data>
+    <data name="Required_Collection" xml:space="preserve">
+        <value>Collection is required</value>
+    </data>
+    <data name="Label_PlayoutEnabled" xml:space="preserve">
+        <value>Playout Active on Broadcast</value>
+    </data>
+    <data name="Radio_Channel" xml:space="preserve">
+        <value>Radio</value>
+    </data>
+    <data name="TV_Channel" xml:space="preserve">
+        <value>TV</value>
+    </data>
+    <data name="Label_DeliveryMode" xml:space="preserve">
+        <value>Delivery Mode</value>
+    </data>
+    <data name="Delivery_Loop" xml:space="preserve">
+        <value>Sequential Loop</value>
+    </data>
+    <data name="Delivery_Shuffle" xml:space="preserve">
+        <value>Dynamic Shuffle</value>
+    </data>
+    <data name="Delivery_PlayOnce" xml:space="preserve">
+        <value>Play Once</value>
+    </data>
+    <data name="Delivery_Conseguinte" xml:space="preserve">
+        <value>Consequent (Resume)</value>
+    </data>
+    <data name="Label_DaysToBuild" xml:space="preserve">
+        <value>Days to Pre-Build</value>
+    </data>
+    <data name="Label_ScreenLayout" xml:space="preserve">
+        <value>Screen Layout (ScreenLayout)</value>
+    </data>
+    <data name="Option_DefaultLayout" xml:space="preserve">
+        <value>(Channel Default / No Overlay)</value>
+    </data>
+    <data name="Label_CalendarMode" xml:space="preserve">
+        <value>Validity Mode</value>
+    </data>
+    <data name="Calendar_AlwaysActive" xml:space="preserve">
+        <value>Always Active (24/7)</value>
+    </data>
+    <data name="Calendar_SpecificDaysOfWeek" xml:space="preserve">
+        <value>Specific Days of Week</value>
+    </data>
+    <data name="Calendar_DateRange" xml:space="preserve">
+        <value>Date Range (Start and End)</value>
+    </data>
+    <data name="Calendar_RecurringAnnual" xml:space="preserve">
+        <value>Recurring Annual Event</value>
+    </data>
+    <data name="Title_CalendarRules" xml:space="preserve">
+        <value>Schedule &amp; Validity Rules</value>
+    </data>
+    <data name="Button_AddRule" xml:space="preserve">
+        <value>Add Rule</value>
+    </data>
+    <data name="Alert_NoRules" xml:space="preserve">
+        <value>No rules defined. Click "Add Rule" above.</value>
+    </data>
+    <data name="Rule_Header" xml:space="preserve">
+        <value>Rule #{0}</value>
+    </data>
+    <data name="Day_Sunday" xml:space="preserve">
+        <value>Sun</value>
+    </data>
+    <data name="Day_Monday" xml:space="preserve">
+        <value>Mon</value>
+    </data>
+    <data name="Day_Tuesday" xml:space="preserve">
+        <value>Tue</value>
+    </data>
+    <data name="Day_Wednesday" xml:space="preserve">
+        <value>Wed</value>
+    </data>
+    <data name="Day_Thursday" xml:space="preserve">
+        <value>Thu</value>
+    </data>
+    <data name="Day_Friday" xml:space="preserve">
+        <value>Fri</value>
+    </data>
+    <data name="Day_Saturday" xml:space="preserve">
+        <value>Sat</value>
+    </data>
+    <data name="Label_StartDate" xml:space="preserve">
+        <value>Start Date</value>
+    </data>
+    <data name="Label_EndDate" xml:space="preserve">
+        <value>End Date</value>
+    </data>
+    <data name="Label_DailyStartTime" xml:space="preserve">
+        <value>Daily Start Time</value>
+    </data>
+    <data name="Label_DailyEndTime" xml:space="preserve">
+        <value>Daily End Time</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Button_CreatePlayout" xml:space="preserve">
+        <value>Create Playout</value>
+    </data>
+    <data name="Button_SaveChanges" xml:space="preserve">
+        <value>Save Changes</value>
+    </data>
+    <data name="Message_PlayoutNotFound" xml:space="preserve">
+        <value>Playout not found</value>
+    </data>
+    <data name="Message_SelectChannel" xml:space="preserve">
+        <value>Please select a channel for the playout.</value>
+    </data>
+    <data name="Message_SelectSource" xml:space="preserve">
+        <value>Please select the corresponding programming source.</value>
+    </data>
+    <data name="Message_PlayoutCreated" xml:space="preserve">
+        <value>Playout created successfully!</value>
+    </data>
+    <data name="Message_PlayoutUpdated" xml:space="preserve">
+        <value>Playout updated successfully!</value>
+    </data>
+</root>

@@ -49,6 +49,8 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
     }
 
     public Task<List<MediaItem>> GetItems(int id) => _data[id].ToList().AsTask();
+    public Task<List<MediaItem>> GetItemsFromLibrary(int libraryId) =>
+        _data.Find(libraryId).Match(items => items.ToList().AsTask(), () => Task.FromResult(new List<MediaItem>()));
     public Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<List<MediaItem>> GetSmartCollectionItems(int id, CancellationToken cancellationToken) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetSmartCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();

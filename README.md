@@ -31,4 +31,4 @@ Documentation is available at [ersatztv.org](https://ersatztv.org/docs/).
 ## License
 
 This project is inspired by [pseudotv-plex](https://github.com/DEFENDORe/pseudotv) and
-the [dizquetv](https://github.com/vexorian/dizquetv) fork and is released under the [zlib license](LICENSE).
+is released under the [zlib license](LICENSE).
