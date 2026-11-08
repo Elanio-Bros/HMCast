@@ -1,0 +1,149 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Page_Title" xml:space="preserve">
+        <value>Collections</value>
+    </data>
+    <data name="Page_Subtitle" xml:space="preserve">
+        <value>Organize, curate, and synchronize media into manual, smart, and external collections.</value>
+    </data>
+    <data name="Tab_Manual" xml:space="preserve">
+        <value>Manual</value>
+    </data>
+    <data name="Tab_Smart" xml:space="preserve">
+        <value>Smart</value>
+    </data>
+    <data name="Tab_External" xml:space="preserve">
+        <value>External</value>
+    </data>
+    <data name="Desc_ManualCollections" xml:space="preserve">
+        <value>Manually curated collections with individual movies, television shows, episodes, and media items.</value>
+    </data>
+    <data name="Desc_SmartCollections" xml:space="preserve">
+        <value>Dynamic collections automatically generated and kept up-to-date using search query rules (genres, years, tags).</value>
+    </data>
+    <data name="Desc_ExternalCollections" xml:space="preserve">
+        <value>External collections synchronized from third-party services like Trakt.</value>
+    </data>
+    <data name="Search_ManualPlaceholder" xml:space="preserve">
+        <value>Search manual collections...</value>
+    </data>
+    <data name="Search_SmartPlaceholder" xml:space="preserve">
+        <value>Search smart collections...</value>
+    </data>
+    <data name="Search_ExternalPlaceholder" xml:space="preserve">
+        <value>Search external collections...</value>
+    </data>
+    <data name="Button_NewManualCollection" xml:space="preserve">
+        <value>New Manual Collection</value>
+    </data>
+    <data name="Button_NewSmartCollection" xml:space="preserve">
+        <value>New Smart Collection</value>
+    </data>
+    <data name="Button_SyncAll" xml:space="preserve">
+        <value>Sync All Now</value>
+    </data>
+    <data name="Column_Name" xml:space="preserve">
+        <value>Name</value>
+    </data>
+    <data name="Column_Actions" xml:space="preserve">
+        <value>Actions</value>
+    </data>
+    <data name="Column_Provider" xml:space="preserve">
+        <value>Provider</value>
+    </data>
+    <data name="Column_ExternalId" xml:space="preserve">
+        <value>External ID</value>
+    </data>
+    <data name="Column_Items" xml:space="preserve">
+        <value>Items</value>
+    </data>
+    <data name="Column_LastSync" xml:space="preserve">
+        <value>Last Sync</value>
+    </data>
+    <data name="Column_Status" xml:space="preserve">
+        <value>Status</value>
+    </data>
+    <data name="Label_ItemsCount" xml:space="preserve">
+        <value>{0} items</value>
+    </data>
+    <data name="Label_SingleItem" xml:space="preserve">
+        <value>1 item</value>
+    </data>
+    <data name="Label_CustomOrder" xml:space="preserve">
+        <value>Custom playback order</value>
+    </data>
+    <data name="Label_AllItems" xml:space="preserve">
+        <value>All items</value>
+    </data>
+    <data name="Label_Never" xml:space="preserve">
+        <value>Never</value>
+    </data>
+    <data name="Action_Edit" xml:space="preserve">
+        <value>Edit</value>
+    </data>
+    <data name="Action_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Action_Search" xml:space="preserve">
+        <value>Search items in collection</value>
+    </data>
+    <data name="Action_SyncNow" xml:space="preserve">
+        <value>Sync now</value>
+    </data>
+    <data name="Action_ViewCollection" xml:space="preserve">
+        <value>View collection items</value>
+    </data>
+    <data name="Status_Success" xml:space="preserve">
+        <value>Success</value>
+    </data>
+    <data name="Status_Error" xml:space="preserve">
+        <value>Error</value>
+    </data>
+    <data name="Status_Pending" xml:space="preserve">
+        <value>Pending</value>
+    </data>
+    <data name="Dialog_Title_NewCollection" xml:space="preserve">
+        <value>New Collection</value>
+    </data>
+    <data name="Dialog_Title_EditCollection" xml:space="preserve">
+        <value>Edit Collection</value>
+    </data>
+    <data name="Dialog_Title_DeleteCollection" xml:space="preserve">
+        <value>Delete Collection</value>
+    </data>
+    <data name="Dialog_Title_NewSmartCollection" xml:space="preserve">
+        <value>New Smart Collection</value>
+    </data>
+    <data name="Dialog_Title_EditSmartCollection" xml:space="preserve">
+        <value>Edit Smart Collection</value>
+    </data>
+    <data name="Dialog_Title_DeleteSmartCollection" xml:space="preserve">
+        <value>Delete Smart Collection</value>
+    </data>
+    <data name="Message_SyncStarted" xml:space="preserve">
+        <value>Synchronizing '{0}'...</value>
+    </data>
+    <data name="Message_SyncSuccess" xml:space="preserve">
+        <value>Collection '{0}' synchronized successfully.</value>
+    </data>
+    <data name="Message_SyncError" xml:space="preserve">
+        <value>Error synchronizing '{0}': {1}</value>
+    </data>
+    <data name="Message_SyncAllStarted" xml:space="preserve">
+        <value>Starting synchronization for all external collections...</value>
+    </data>
+    <data name="Message_SyncAllFinished" xml:space="preserve">
+        <value>Finished synchronizing all external collections.</value>
+    </data>
+</root>
