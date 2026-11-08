@@ -1,10 +1,33 @@
+using System;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
+using ErsatzTV.Core.Interfaces.Scheduling;
 
 namespace ErsatzTV.Application.Playouts;
 
 internal static class Mapper
 {
+    internal static PlayoutNameViewModel ProjectToViewModel(
+        Playout playout,
+        IPlayoutCalendarEvaluator evaluator,
+        DateTimeOffset currentTime) =>
+        new(
+            playout.Id,
+            playout.ScheduleKind,
+            playout.Channel.Name,
+            playout.Channel.Number,
+            playout.Channel.PlayoutMode,
+            playout.ProgramScheduleId == null ? string.Empty : playout.ProgramSchedule.Name,
+            playout.ScheduleFile,
+            playout.DailyRebuildTime,
+            playout.BuildStatus,
+            playout.SourceKind,
+            playout.IsEnabled,
+            playout.CalendarMode,
+            playout.DeliveryMode,
+            evaluator.GetPlayoutStatus(playout, currentTime),
+            playout.Channel.Mode);
+
     internal static PlayoutNameViewModel ProjectToViewModel(Playout playout) =>
         new(
             playout.Id,

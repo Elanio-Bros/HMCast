@@ -22,4 +22,6 @@ public record PlayoutNameViewModel(
     public Option<TimeSpan> DailyRebuildTime => Optional(DbDailyRebuildTime);
 
     public string ScheduleFile { get; set; } = ScheduleFile;
+    public bool IsEnabled { get; set; } = IsEnabled;
+    public PlayoutRuntimeStatus RuntimeStatus { get; set; } = RuntimeStatus;
 }

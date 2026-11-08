@@ -14,6 +14,12 @@
     <data name="Title_Playouts" xml:space="preserve">
         <value>Hub de Playouts &amp; Transmissão</value>
     </data>
+    <data name="Subtitle_Playouts" xml:space="preserve">
+        <value>Gerencie a programação contínua, playlists e agendamentos agrupados por canal de transmissão.</value>
+    </data>
+    <data name="Alert_NoPlayouts" xml:space="preserve">
+        <value>Nenhum playout encontrado. Clique no botão "Novo Playout" acima para vincular uma grade a um canal.</value>
+    </data>
     <data name="Button_AddPlayout" xml:space="preserve">
         <value>Novo Playout</value>
     </data>
@@ -28,6 +34,12 @@
     </data>
     <data name="Status_Scheduled" xml:space="preserve">
         <value>Agendado</value>
+    </data>
+    <data name="Status_ActiveInTransmission" xml:space="preserve">
+        <value>Em Transmissão</value>
+    </data>
+    <data name="Status_ScheduledFuture" xml:space="preserve">
+        <value>Programado</value>
     </data>
     <data name="Status_OutOfPeriod" xml:space="preserve">
         <value>Fora de Vigência</value>
@@ -70,5 +82,74 @@
     </data>
     <data name="Header_Actions" xml:space="preserve">
         <value>Ações</value>
+    </data>
+    <data name="Label_WebRadio" xml:space="preserve">
+        <value>Web Rádio</value>
+    </data>
+    <data name="Label_TvChannel" xml:space="preserve">
+        <value>Canal TV</value>
+    </data>
+    <data name="Label_PlayoutsCount" xml:space="preserve">
+        <value>{0} Playout(s)</value>
+    </data>
+    <data name="Label_UndefinedSchedule" xml:space="preserve">
+        <value>Roteiro Indefinido</value>
+    </data>
+    <data name="Tooltip_Timeline" xml:space="preserve">
+        <value>Ver Linha do Tempo / Programação</value>
+    </data>
+    <data name="Tooltip_Edit" xml:space="preserve">
+        <value>Editar Playout</value>
+    </data>
+    <data name="Action_RebuildPlayout" xml:space="preserve">
+        <value>Reconstruir Playout</value>
+    </data>
+    <data name="Action_ScheduleReset" xml:space="preserve">
+        <value>Agendar Reset Diário</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Excluir Playout</value>
+    </data>
+    <data name="Label_FutureItemsSubtitle" xml:space="preserve">
+        <value>Itens futuros ordenados por horário de exibição linear</value>
+    </data>
+    <data name="Switch_ShowFillers" xml:space="preserve">
+        <value>Exibir Fillers / Intervalos</value>
+    </data>
+    <data name="Header_Start" xml:space="preserve">
+        <value>Início</value>
+    </data>
+    <data name="Header_Finish" xml:space="preserve">
+        <value>Término</value>
+    </data>
+    <data name="Header_MediaItem" xml:space="preserve">
+        <value>Item de Mídia / Episódio</value>
+    </data>
+    <data name="Header_Duration" xml:space="preserve">
+        <value>Duração</value>
+    </data>
+    <data name="Tooltip_SchedulingDiagnostics" xml:space="preserve">
+        <value>Diagnóstico de Agendamento</value>
+    </data>
+    <data name="Label_RowsPerPage" xml:space="preserve">
+        <value>Itens por página:</value>
+    </data>
+    <data name="DialogTitle_EditUniversal" xml:space="preserve">
+        <value>Editar Playout Universal</value>
+    </data>
+    <data name="DialogTitle_NewUniversal" xml:space="preserve">
+        <value>Novo Playout Universal</value>
+    </data>
+    <data name="DialogTitle_DeletePlayout" xml:space="preserve">
+        <value>Excluir Playout</value>
+    </data>
+    <data name="Msg_ResetAllSuccess" xml:space="preserve">
+        <value>Todos os playouts foram reiniciados.</value>
+    </data>
+    <data name="Msg_RebuildStarted" xml:space="preserve">
+        <value>Reconstrução iniciada para {0} - {1}.</value>
+    </data>
+    <data name="DialogTitle_ScheduleReset" xml:space="preserve">
+        <value>Agendar Reset do Playout</value>
     </data>
 </root>

@@ -14,8 +14,7 @@ namespace ErsatzTV.Application.Playouts;
 public class CreateUniversalPlayoutHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
     IDbContextFactory<TvContext> dbContextFactory)
-    : IRequestHandler<CreateUniversalPlayout, Either<BaseError, CreatePlayoutResponse>>,
-      IRequestHandler<TogglePlayoutEnabled, Either<BaseError, Unit>>
+    : IRequestHandler<CreateUniversalPlayout, Either<BaseError, CreatePlayoutResponse>>
 {
     public async Task<Either<BaseError, CreatePlayoutResponse>> Handle(
         CreateUniversalPlayout request,
@@ -82,32 +81,5 @@ public class CreateUniversalPlayoutHandler(
         await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
 
         return new CreatePlayoutResponse(playout.Id);
-    }
-
-    public async Task<Either<BaseError, Unit>> Handle(
-        TogglePlayoutEnabled request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Playout playout = await dbContext.Playouts
-            .FirstOrDefaultAsync(p => p.Id == request.PlayoutId, cancellationToken);
-
-        if (playout == null)
-        {
-            return BaseError.New($"Playout with ID {request.PlayoutId} not found.");
-        }
-
-        playout.IsEnabled = request.IsEnabled;
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        if (playout.IsEnabled)
-        {
-            await workerChannel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Refresh), cancellationToken);
-        }
-
-        await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
-
-        return Unit.Default;
     }
 }
