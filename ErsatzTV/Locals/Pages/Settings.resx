@@ -401,4 +401,43 @@
     <data name="NoHardwareInfo" xml:space="preserve">
         <value>No hardware information available</value>
     </data>
+    <data name="Section_HDHR_ChannelFilter" xml:space="preserve">
+        <value>HDHomeRun Channel Filter</value>
+    </data>
+    <data name="Desc_HDHR_ChannelFilter" xml:space="preserve">
+        <value>Select which channels will be exposed by the emulated HDHomeRun tuner. By default, all enabled channels are included.</value>
+    </data>
+    <data name="Button_SelectAllChannels" xml:space="preserve">
+        <value>Select All</value>
+    </data>
+    <data name="Button_DeselectAllChannels" xml:space="preserve">
+        <value>Deselect All</value>
+    </data>
+    <data name="Placeholder_SearchChannels" xml:space="preserve">
+        <value>Filter channels by number, name, or group...</value>
+    </data>
+    <data name="Column_ChannelNumber" xml:space="preserve">
+        <value>Number</value>
+    </data>
+    <data name="Column_ChannelName" xml:space="preserve">
+        <value>Name</value>
+    </data>
+    <data name="Column_ChannelGroup" xml:space="preserve">
+        <value>Group</value>
+    </data>
+    <data name="Column_ChannelStatus" xml:space="preserve">
+        <value>Status</value>
+    </data>
+    <data name="Status_Enabled" xml:space="preserve">
+        <value>Enabled</value>
+    </data>
+    <data name="Status_Disabled" xml:space="preserve">
+        <value>Disabled</value>
+    </data>
+    <data name="NoChannelsFound" xml:space="preserve">
+        <value>No channels found</value>
+    </data>
+    <data name="Label_SelectedChannelsCount" xml:space="preserve">
+        <value>{0} of {1} channels selected</value>
+    </data>
 </root>

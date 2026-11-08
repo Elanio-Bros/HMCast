@@ -401,4 +401,43 @@
     <data name="NoHardwareInfo" xml:space="preserve">
         <value>Nenhuma informação de hardware detectada</value>
     </data>
+    <data name="Section_HDHR_ChannelFilter" xml:space="preserve">
+        <value>Filtro de Canais do HDHomeRun</value>
+    </data>
+    <data name="Desc_HDHR_ChannelFilter" xml:space="preserve">
+        <value>Selecione quais canais serão disponibilizados pelo sintonizador emulado HDHomeRun. Por padrão, todos os canais habilitados são incluídos.</value>
+    </data>
+    <data name="Button_SelectAllChannels" xml:space="preserve">
+        <value>Selecionar Todos</value>
+    </data>
+    <data name="Button_DeselectAllChannels" xml:space="preserve">
+        <value>Desmarcar Todos</value>
+    </data>
+    <data name="Placeholder_SearchChannels" xml:space="preserve">
+        <value>Filtrar canais por número, nome ou grupo...</value>
+    </data>
+    <data name="Column_ChannelNumber" xml:space="preserve">
+        <value>Número</value>
+    </data>
+    <data name="Column_ChannelName" xml:space="preserve">
+        <value>Nome</value>
+    </data>
+    <data name="Column_ChannelGroup" xml:space="preserve">
+        <value>Grupo</value>
+    </data>
+    <data name="Column_ChannelStatus" xml:space="preserve">
+        <value>Status</value>
+    </data>
+    <data name="Status_Enabled" xml:space="preserve">
+        <value>Habilitado</value>
+    </data>
+    <data name="Status_Disabled" xml:space="preserve">
+        <value>Desabilitado</value>
+    </data>
+    <data name="NoChannelsFound" xml:space="preserve">
+        <value>Nenhum canal encontrado</value>
+    </data>
+    <data name="Label_SelectedChannelsCount" xml:space="preserve">
+        <value>{0} de {1} canais selecionados</value>
+    </data>
 </root>

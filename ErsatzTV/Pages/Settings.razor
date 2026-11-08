@@ -4,6 +4,8 @@
 @using System.Text.Json
 @using System.Text.Json.Serialization
 @using ErsatzTV.Annotations
+@using ChannelViewModel = ErsatzTV.Application.Channels.ChannelViewModel
+@using GetAllChannels = ErsatzTV.Application.Channels.GetAllChannels
 @using ErsatzTV.Application.Configuration
 @using ErsatzTV.Application.FFmpegProfiles
 @using ErsatzTV.Application.HDHR
@@ -294,6 +296,89 @@
                             <MudTextField @bind-Value="_tunerCount" Validation="@(new Func<int, string>(ValidateTunerCount))" Required="true" RequiredError="@Loc["Error_HDHR_TunerCountRequired"]" Disabled="@JwtHelper.IsEnabled"/>
                         </MudStack>
 
+                        <MudDivider Class="my-6"/>
+
+                        <MudText Typo="Typo.h6" Class="mb-1">@Loc["Section_HDHR_ChannelFilter"]</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@Loc["Desc_HDHR_ChannelFilter"]</MudText>
+
+                        <div class="d-flex flex-wrap align-center justify-space-between gap-4 mb-4">
+                            <div class="d-flex gap-2">
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           StartIcon="@Icons.Material.Filled.SelectAll"
+                                           OnClick="@SelectAllChannels"
+                                           Disabled="@JwtHelper.IsEnabled">
+                                    @Loc["Button_SelectAllChannels"]
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Secondary"
+                                           Size="Size.Small"
+                                           StartIcon="@Icons.Material.Filled.Deselect"
+                                           OnClick="@DeselectAllChannels"
+                                           Disabled="@JwtHelper.IsEnabled">
+                                    @Loc["Button_DeselectAllChannels"]
+                                </MudButton>
+                            </div>
+                            <div class="d-flex align-center gap-4">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    @string.Format(Loc["Label_SelectedChannelsCount"], _selectedChannels.Count, _availableChannels.Count)
+                                </MudText>
+                                <MudTextField @bind-Value="_channelSearchString"
+                                              Placeholder="@Loc["Placeholder_SearchChannels"]"
+                                              Adornment="Adornment.Start"
+                                              AdornmentIcon="@Icons.Material.Filled.Search"
+                                              IconSize="Size.Small"
+                                              Class="mt-0"
+                                              Immediate="true"
+                                              Clearable="true"
+                                              Style="min-width: 250px"
+                                              Disabled="@JwtHelper.IsEnabled"/>
+                            </div>
+                        </div>
+
+                        <MudTable Items="_availableChannels"
+                                  MultiSelection="true"
+                                  @bind-SelectedItems="_selectedChannels"
+                                  Dense="true"
+                                  Hover="true"
+                                  Elevation="0"
+                                  Outlined="true"
+                                  Filter="new Func<ChannelViewModel, bool>(FilterChannels)"
+                                  Class="mb-6">
+                            <HeaderContent>
+                                <MudTh>@Loc["Column_ChannelNumber"]</MudTh>
+                                <MudTh>@Loc["Column_ChannelName"]</MudTh>
+                                <MudTh>@Loc["Column_ChannelGroup"]</MudTh>
+                                <MudTh>@Loc["Column_ChannelStatus"]</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="@Loc["Column_ChannelNumber"]">@context.Number</MudTd>
+                                <MudTd DataLabel="@Loc["Column_ChannelName"]">@context.Name</MudTd>
+                                <MudTd DataLabel="@Loc["Column_ChannelGroup"]">@context.Group</MudTd>
+                                <MudTd DataLabel="@Loc["Column_ChannelStatus"]">
+                                    @if (context.IsEnabled)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">
+                                            @Loc["Status_Enabled"]
+                                        </MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
+                                            @Loc["Status_Disabled"]
+                                        </MudChip>
+                                    }
+                                </MudTd>
+                            </RowTemplate>
+                            <NoRecordsContent>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">@Loc["NoChannelsFound"]</MudText>
+                            </NoRecordsContent>
+                            <PagerContent>
+                                <MudTablePager PageSizeOptions="new int[]{10, 25, 50, 100}" />
+                            </PagerContent>
+                        </MudTable>
+
                         <div class="d-flex my-6">
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(_ => SaveHDHRSettings())" StartIcon="@Icons.Material.Filled.Save" Disabled="@JwtHelper.IsEnabled">
                                 @Loc["Button_SaveHDHRSettings"]
@@ -579,6 +664,9 @@
     private int _tunerCount;
     [UsedImplicitly]
     private Guid _hdhrUuid;
+    private List<ChannelViewModel> _availableChannels = [];
+    private System.Collections.Generic.HashSet<ChannelViewModel> _selectedChannels = [];
+    private string _channelSearchString = string.Empty;
 
     // Aba 4: Playout & Scanner
     private MudForm _playoutForm;
@@ -640,6 +728,18 @@
             _tunerCount = await Mediator.Send(new GetHDHRTunerCount(), token);
             _hdhrUuid = await Mediator.Send(new GetHDHRUUID(), token);
             _hdhrSuccess = string.IsNullOrWhiteSpace(ValidateTunerCount(_tunerCount));
+
+            _availableChannels = await Mediator.Send(new GetAllChannels(true), token);
+            List<int> channelFilter = await Mediator.Send(new GetHDHRChannelFilter(), token);
+            if (channelFilter.Count > 0)
+            {
+                var filterSet = new System.Collections.Generic.HashSet<int>(channelFilter);
+                _selectedChannels = new System.Collections.Generic.HashSet<ChannelViewModel>(_availableChannels.Where(c => filterSet.Contains(c.Id)));
+            }
+            else
+            {
+                _selectedChannels = new System.Collections.Generic.HashSet<ChannelViewModel>(_availableChannels);
+            }
 
             // Aba 4: Playout & Scanner
             _playoutSettings = await Mediator.Send(new GetPlayoutSettings(), token);
@@ -781,17 +881,44 @@
     private string ValidateTunerCount(int tunerCount) =>
         tunerCount <= 0 ? Loc["Error_HDHR_TunerCountMin"] : null;
 
+    private void SelectAllChannels() =>
+        _selectedChannels = new System.Collections.Generic.HashSet<ChannelViewModel>(_availableChannels);
+
+    private void DeselectAllChannels() =>
+        _selectedChannels.Clear();
+
+    private bool FilterChannels(ChannelViewModel channel)
+    {
+        if (string.IsNullOrWhiteSpace(_channelSearchString))
+        {
+            return true;
+        }
+
+        return (channel.Number?.Contains(_channelSearchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (channel.Name?.Contains(_channelSearchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+               (channel.Group?.Contains(_channelSearchString, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
     private async Task SaveHDHRSettings()
     {
         await _hdhrForm.ValidateAsync();
         if (_hdhrSuccess)
         {
-            Either<BaseError, Unit> result = await Mediator.Send(new UpdateHDHRTunerCount(_tunerCount), _cts.Token);
-            result.Match(
+            Either<BaseError, Unit> tunerResult = await Mediator.Send(new UpdateHDHRTunerCount(_tunerCount), _cts.Token);
+            foreach (BaseError error in tunerResult.LeftToSeq())
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+                Logger.LogError("Unexpected error saving HDHomeRun tuner count: {Error}", error.Value);
+                return;
+            }
+
+            List<int> selectedChannelIds = _selectedChannels.Select(c => c.Id).ToList();
+            Either<BaseError, Unit> filterResult = await Mediator.Send(new UpdateHDHRChannelFilter(selectedChannelIds), _cts.Token);
+            filterResult.Match(
                 Left: error =>
                 {
                     Snackbar.Add(error.Value, Severity.Error);
-                    Logger.LogError("Unexpected error saving HDHomeRun settings: {Error}", error.Value);
+                    Logger.LogError("Unexpected error saving HDHomeRun channel filter: {Error}", error.Value);
                 },
                 Right: _ => Snackbar.Add(Loc["Success_SaveHDHR"], Severity.Success));
         }
