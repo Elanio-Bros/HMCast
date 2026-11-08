@@ -1,14 +1,17 @@
 @page "/media/collections/{Id:int}"
 @using ErsatzTV.Application.MediaCards
 @using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Core
 @using ErsatzTV.Core.Domain
 @using LanguageExt
+@using Microsoft.Extensions.Localization
 @implements IDisposable
 @inject NavigationManager NavigationManager
 @inject IMediator Mediator
 @inject IDialogService Dialog
 @inject ISnackbar Snackbar
 @inject ILogger<CollectionItems> Logger
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.CollectionItems> Loc
 
 <MudForm Style="max-height: 100%">
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
@@ -17,7 +20,7 @@
             @* Top Navigation & Collection Header *@
             <div class="d-flex align-center justify-space-between mb-2">
                 <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="media/collections" Class="mb-1">
-                    Back to Collections
+                    @Loc["Button_BackToCollections"]
                 </MudButton>
 
                 <div class="d-flex align-center gap-3">
@@ -26,16 +29,16 @@
                         <MudSwitch T="bool"
                                    Value="@(_data?.UseCustomPlaybackOrder == true)"
                                    Color="Color.Primary"
-                                   ValueChanged="@OnUseCustomOrderChanged"
+                                   ValueChanged="@(async (bool val) => await OnUseCustomOrderChanged(val))"
                                    Disabled="@_savingOrder"
-                                   Label="Custom Playback Order" />
+                                   Label="@Loc["Switch_CustomPlaybackOrder"]" />
                     }
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Default"
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.Edit"
                                OnClick="OpenEditDialog">
-                        Edit Collection
+                        @Loc["Button_EditCollection"]
                     </MudButton>
                 </div>
             </div>
@@ -43,10 +46,10 @@
             <div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-4">
                 <div>
                     <MudText Typo="Typo.h5">
-                        @(_data?.Name ?? "Loading Collection...")
+                        @(_data?.Name ?? Loc["Label_LoadingCollection"])
                     </MudText>
                     <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        @_allItems.Count total items in collection
+                        @string.Format(Loc["Label_TotalItems"], _allItems.Count)
                     </MudText>
                 </div>
             </div>
@@ -60,7 +63,7 @@
                              Variant="@(_selectedFilterKind == "All" ? Variant.Filled : Variant.Outlined)"
                              Size="Size.Small"
                              OnClick="@(() => _selectedFilterKind = "All")">
-                        All (@_allItems.Count)
+                        @Loc["Filter_All"] (@_allItems.Count)
                     </MudChip>
 
                     @foreach (var kind in AvailableKinds)
@@ -71,18 +74,49 @@
                                  Variant="@(_selectedFilterKind == kind ? Variant.Filled : Variant.Outlined)"
                                  Size="Size.Small"
                                  OnClick="@(() => _selectedFilterKind = kind)">
-                            @kind (@count)
+                            @GetLocalizedKindName(kind) (@count)
                         </MudChip>
                     }
                 </div>
             }
+
+            @* Toolbar & Search *@
+            <div class="d-flex align-center justify-space-between mb-3 flex-wrap gap-3">
+                <MudText Typo="Typo.h6">
+                    @if (!string.IsNullOrWhiteSpace(_searchString))
+                    {
+                        @string.Format(Loc["Heading_SearchResults"], FilteredItems.Count)
+                    }
+                    else if (_selectedFilterKind != "All")
+                    {
+                        @string.Format(Loc["Heading_FilteredItems"], GetLocalizedKindName(_selectedFilterKind), FilteredItems.Count)
+                    }
+                    else
+                    {
+                        @string.Format(Loc["Heading_CollectionItems"], FilteredItems.Count)
+                    }
+                </MudText>
+                <MudSpacer />
+                <MudTextField @bind-Value="_searchString"
+                              Placeholder="@Loc["Search_Placeholder"]"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              IconSize="Size.Small"
+                              Margin="Margin.Dense"
+                              Variant="Variant.Outlined"
+                              Immediate="true"
+                              Clearable="true"
+                              Style="max-width: 280px;" />
+            </div>
 
             @* Selection Banner *@
             @if (_selectedItems.Count > 0)
             {
                 <MudPaper Class="pa-2 px-4 mb-4 d-flex align-center gap-3" Elevation="0" Outlined="true" Style="border-radius: 4px;">
                     <MudText Typo="Typo.subtitle2">
-                        @_selectedItems.Count @(_selectedItems.Count == 1 ? "item selected" : "items selected")
+                        @(_selectedItems.Count == 1
+                            ? string.Format(Loc["Banner_ItemSelected"], _selectedItems.Count)
+                            : string.Format(Loc["Banner_ItemsSelected"], _selectedItems.Count))
                     </MudText>
 
                     <div class="flex-grow-1"></div>
@@ -92,14 +126,14 @@
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.Delete"
                                OnClick="@RemoveSelectedFromCollection">
-                        Remove From Collection
+                        @Loc["Button_RemoveSelected"]
                     </MudButton>
 
                     <MudButton Variant="Variant.Text"
                                Color="Color.Default"
                                Size="Size.Small"
                                OnClick="@ClearSelection">
-                        Clear Selection
+                        @Loc["Button_ClearSelection"]
                     </MudButton>
                 </MudPaper>
             }
@@ -111,152 +145,123 @@
                     <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
                 </div>
             }
-            else if (FilteredItems.Any())
+            else if (FilteredItems.Count > 0)
             {
-                var displayItems = FilteredItems;
+                <MudDropContainer T="MediaCardViewModel"
+                                  Items="FilteredItems"
+                                  ItemsSelector="@((item, zone) => zone == "collection-items-zone")"
+                                  ItemDropped="OnItemDropped"
+                                  @ref="_dropContainer"
+                                  Class="d-flex flex-column gap-2 mb-6">
+                    <ChildContent>
+                        <MudDropZone T="MediaCardViewModel"
+                                     Identifier="collection-items-zone"
+                                     Class="d-flex flex-column gap-2"
+                                     Style="min-height: 150px;" />
+                    </ChildContent>
+                    <ItemRenderer>
+                        <MudPaper Elevation="1"
+                                  Outlined="true"
+                                  Class="d-flex align-center pa-3 gap-3 rounded mud-drop-item"
+                                  Style="border-color: var(--mud-palette-lines-default); background-color: var(--mud-palette-surface);">
+                            @* Alça de Arraste (:::) *@
+                            <div class="d-flex align-center cursor-grab" style="cursor: grab;" title="@Loc["DragHandle_Tooltip"]">
+                                <MudTooltip Text="@Loc["DragHandle_Tooltip"]">
+                                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator"
+                                             Size="Size.Medium"
+                                             Color="Color.Default"
+                                             Class="mr-1" />
+                                </MudTooltip>
+                                <MudText Typo="Typo.caption" Class="font-weight-bold" Style="min-width: 32px;">
+                                    #@(GetItemNumber(context))
+                                </MudText>
+                            </div>
 
-                <MudTable Items="displayItems"
-                          MultiSelection="true"
-                          @bind-SelectedItems="_selectedItems"
-                          Hover="true"
-                          Dense="false"
-                          Class="mb-5"
-                          Elevation="0"
-                          Outlined="true">
-                    <ToolBarContent>
-                        <MudText Typo="Typo.h6">
-                            @if (!string.IsNullOrWhiteSpace(_searchString))
-                            {
-                                @:Search Results (@displayItems.Count)
-                            }
-                            else if (_selectedFilterKind != "All")
-                            {
-                                @:@_selectedFilterKind Items (@displayItems.Count)
-                            }
-                            else
-                            {
-                                @:Collection Items (@displayItems.Count)
-                            }
-                        </MudText>
-                        <MudSpacer />
-                        <MudTextField @bind-Value="_searchString"
-                                      Placeholder="Search in collection..."
-                                      Adornment="Adornment.Start"
-                                      AdornmentIcon="@Icons.Material.Filled.Search"
-                                      IconSize="Size.Small"
-                                      Margin="Margin.Dense"
-                                      Variant="Variant.Outlined"
-                                      Immediate="true"
-                                      Clearable="true"
-                                      Style="max-width: 280px;" />
-                    </ToolBarContent>
-                    <HeaderContent>
-                        <MudTh Style="width: 70px;">Poster</MudTh>
-                        <MudTh>Title</MudTh>
-                        <MudTh>Subtitle / Details</MudTh>
-                        <MudTh Style="width: 120px;">Type</MudTh>
-                        @if (_data?.UseCustomPlaybackOrder == true)
-                        {
-                            <MudTh Style="width: 150px; text-align: center;">
-                                <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Title="Alça de Arraste / Ordem Manual" /> Ordem
-                            </MudTh>
-                        }
-                        <MudTh Style="width: 200px; text-align: right;">Actions</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="Poster" Class="py-3">
+                            @* Checkbox de Seleção *@
+                            <MudCheckBox T="bool"
+                                         Value="@_selectedItems.Contains(context)"
+                                         ValueChanged="@(selected => ToggleItemSelection(context, selected))"
+                                         Color="Color.Primary"
+                                         Dense="true" />
+
+                            @* Poster / Thumbnail *@
                             @if (!string.IsNullOrWhiteSpace(context.Poster))
                             {
-                                <div style="width: 48px; height: 68px; background-image: url('@($"/iptv/artwork/posters/{context.Poster}")'); background-size: cover; background-position: center; border-radius: 4px;"></div>
+                                <div style="width: 44px; height: 64px; background-image: url('@($"/iptv/artwork/posters/{context.Poster}")'); background-size: cover; background-position: center; border-radius: 4px; flex-shrink: 0;"></div>
                             }
                             else
                             {
-                                <div class="d-flex align-center justify-center" style="width: 48px; height: 68px; background-color: var(--mud-palette-background-grey); border-radius: 4px;">
+                                <div class="d-flex align-center justify-center" style="width: 44px; height: 64px; background-color: var(--mud-palette-background-grey); border-radius: 4px; flex-shrink: 0;">
                                     <MudIcon Icon="@Icons.Material.Filled.Movie" Color="Color.Secondary" Size="Size.Small" />
                                 </div>
                             }
-                        </MudTd>
-                        <MudTd DataLabel="Title" Class="py-3">
-                            <MudText Typo="Typo.subtitle2">@context.Title</MudText>
-                        </MudTd>
-                        <MudTd DataLabel="Subtitle" Class="py-3">
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">@context.Subtitle</MudText>
-                        </MudTd>
-                        <MudTd DataLabel="Type" Class="py-3">
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">@GetItemType(context)</MudText>
-                        </MudTd>
-                        @if (_data?.UseCustomPlaybackOrder == true)
-                        {
-                            <MudTd DataLabel="Order" Style="text-align: center;">
-                                <div class="d-inline-flex align-center gap-1"
-                                     draggable="true"
-                                     @ondragstart="@(() => _draggedCard = context)"
-                                     @ondragover:preventDefault
-                                     @ondrop="@(() => HandleCardDrop(context))"
-                                     style="cursor: grab;">
-                                    <MudTooltip Text="Alça de Reordenação Manual (Arraste diretamente ou use as setas)">
-                                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Color="Color.Default" Class="mr-1" />
-                                    </MudTooltip>
-                                    @if (context is MovieCardViewModel movie)
-                                    {
-                                        <MudText Typo="Typo.caption" Class="font-weight-bold mr-1">#@(movie.CustomIndex + 1)</MudText>
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
-                                                       Size="Size.Small"
-                                                       Disabled="@(_orderedMovies.IndexOf(movie) <= 0 || _savingOrder)"
-                                                       OnClick="@(() => MoveMovieUp(movie))" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
-                                                       Size="Size.Small"
-                                                       Disabled="@(_orderedMovies.IndexOf(movie) >= _orderedMovies.Count - 1 || _savingOrder)"
-                                                       OnClick="@(() => MoveMovieDown(movie))" />
-                                    }
-                                    else
-                                    {
-                                        <MudText Typo="Typo.caption" Class="font-weight-bold mr-1">#@(_allItems.IndexOf(context) + 1)</MudText>
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
-                                                       Size="Size.Small"
-                                                       Disabled="@(_allItems.IndexOf(context) <= 0 || _savingOrder)"
-                                                       OnClick="@(() => MoveItemUpGeneric(context))" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
-                                                       Size="Size.Small"
-                                                       Disabled="@(_allItems.IndexOf(context) >= _allItems.Count - 1 || _savingOrder)"
-                                                       OnClick="@(() => MoveItemDownGeneric(context))" />
-                                    }
+
+                            @* Metadados *@
+                            <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+                                <div class="d-flex align-center gap-2">
+                                    <MudText Typo="Typo.subtitle2" Class="text-truncate">
+                                        @context.Title
+                                    </MudText>
+                                    <MudChip T="string"
+                                             Size="Size.Small"
+                                             Variant="Variant.Outlined"
+                                             Color="@GetItemTypeColor(context)"
+                                             Class="px-2 py-0"
+                                             Style="height: 20px; font-size: 0.75rem;">
+                                        @GetItemTypeLocalized(context)
+                                    </MudChip>
                                 </div>
-                            </MudTd>
-                        }
-                        <MudTd DataLabel="Actions" Style="text-align: right;">
-                            <div class="d-inline-flex align-center gap-1">
+                                @if (!string.IsNullOrWhiteSpace(context.Subtitle))
+                                {
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="text-truncate">
+                                        @context.Subtitle
+                                    </MudText>
+                                }
+                            </div>
+
+                            @* Ações do Item *@
+                            <div class="d-flex align-center gap-1 flex-shrink-0">
+                                <MudTooltip Text="@Loc["Action_MoveUp"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
+                                                   Size="Size.Small"
+                                                   Disabled="@(_allItems.IndexOf(context) <= 0 || _savingOrder)"
+                                                   OnClick="@(() => MoveItemUp(context))" />
+                                </MudTooltip>
+                                <MudTooltip Text="@Loc["Action_MoveDown"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
+                                                   Size="Size.Small"
+                                                   Disabled="@(_allItems.IndexOf(context) >= _allItems.Count - 1 || _savingOrder)"
+                                                   OnClick="@(() => MoveItemDown(context))" />
+                                </MudTooltip>
+
                                 @if (context is MovieCardViewModel || context is TelevisionShowCardViewModel || context is TelevisionSeasonCardViewModel || context is TelevisionEpisodeCardViewModel || context is ArtistCardViewModel)
                                 {
-                                    <MudTooltip Text="View Details">
+                                    <MudTooltip Text="@Loc["Action_ViewDetails"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Default" OnClick="@(() => NavigateToDetails(context))" />
                                     </MudTooltip>
                                 }
 
-                                <MudTooltip Text="Manage Cutouts">
+                                <MudTooltip Text="@Loc["Action_ManageCutouts"]">
                                     <MudIconButton Icon="@Icons.Material.Filled.ContentCut" Size="Size.Small" Color="Color.Primary" OnClick="@(() => ShowManageCutouts(context))" />
                                 </MudTooltip>
 
                                 @if (context.HasMediaInfo)
                                 {
-                                    <MudTooltip Text="Media Info">
+                                    <MudTooltip Text="@Loc["Action_MediaInfo"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="Color.Info" OnClick="@(() => ShowMediaInfo(context))" />
                                     </MudTooltip>
-                                    <MudTooltip Text="Troubleshoot Playback">
+                                    <MudTooltip Text="@Loc["Action_TroubleshootPlayback"]">
                                         <MudIconButton Icon="@Icons.Material.Filled.Troubleshoot" Size="Size.Small" Color="Color.Warning" OnClick="@(() => TroubleshootPlayback(context))" />
                                     </MudTooltip>
                                 }
 
-                                <MudTooltip Text="Remove From Collection">
+                                <MudTooltip Text="@Loc["Action_RemoveFromCollection"]">
                                     <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveItemFromCollection(context))" />
                                 </MudTooltip>
                             </div>
-                        </MudTd>
-                    </RowTemplate>
-                    <PagerContent>
-                        <MudTablePager RowsPerPageString="Items per page:" />
-                    </PagerContent>
-                </MudTable>
+                        </MudPaper>
+                    </ItemRenderer>
+                </MudDropContainer>
             }
             else
             {
@@ -264,15 +269,15 @@
                     <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
                     @if (!string.IsNullOrWhiteSpace(_searchString))
                     {
-                        <MudText Typo="Typo.h6" Color="Color.Secondary">No items match your search</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">No media items found matching "@_searchString".</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Secondary">@Loc["Empty_NoMatchesTitle"]</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">@string.Format(Loc["Empty_NoMatchesMessage"], _searchString)</MudText>
                     }
                     else
                     {
-                        <MudText Typo="Typo.h6" Color="Color.Secondary">This collection is empty</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">There are no media items in this collection yet. Add items from the Libraries & Media page.</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Secondary">@Loc["Empty_CollectionEmptyTitle"]</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">@Loc["Empty_CollectionEmptyMessage"]</MudText>
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.LibraryBooks" Href="media/libraries">
-                            Go to Libraries & Media
+                            @Loc["Button_GoToLibraries"]
                         </MudButton>
                     }
                 </MudPaper>
@@ -290,11 +295,10 @@
     private readonly CancellationTokenSource _cts = new();
     private CancellationToken CancellationToken => _cts.Token;
 
+    private MudDropContainer<MediaCardViewModel> _dropContainer;
     private CollectionCardResultsViewModel _data;
     private List<MediaCardViewModel> _allItems = new();
-    private List<MovieCardViewModel> _orderedMovies = new();
     private System.Collections.Generic.HashSet<MediaCardViewModel> _selectedItems = new();
-    private MediaCardViewModel _draggedCard;
 
     private bool _isLoading = true;
     private bool _savingOrder;
@@ -341,35 +345,18 @@
                 result =>
                 {
                     _data = result;
-                    _orderedMovies = OrderMovies(_data.MovieCards).ToList();
                     RebuildAllItems();
                 },
                 _ => NavigationManager.NavigateTo("404"));
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error loading collection: {ex.Message}", Severity.Error);
+            Snackbar.Add(string.Format(Loc["Snackbar_LoadError"], ex.Message), Severity.Error);
         }
         finally
         {
             _isLoading = false;
-        }
-    }
-
-    private async Task OpenEditDialog()
-    {
-        var parameters = new DialogParameters
-        {
-            { "Id", Id },
-            { "InitialName", _data?.Name },
-            { "InitialUseCustomOrder", _data?.UseCustomPlaybackOrder == true }
-        };
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
-        var dialog = await Dialog.ShowAsync<CollectionDialog>("Edit Collection", parameters, options);
-        var result = await dialog.Result;
-        if (result is { Canceled: false })
-        {
-            await RefreshData(CancellationToken);
+            StateHasChanged();
         }
     }
 
@@ -382,134 +369,130 @@
         }
 
         var list = new List<MediaCardViewModel>();
-        list.AddRange(_orderedMovies);
-        list.AddRange(_data.ShowCards.OrderBy(s => s.SortTitle));
-        list.AddRange(_data.SeasonCards.OrderBy(s => s.SortTitle));
-        list.AddRange(_data.EpisodeCards.OrderBy(e => e.Aired));
-        list.AddRange(_data.ArtistCards.OrderBy(a => a.SortTitle));
-        list.AddRange(_data.MusicVideoCards.OrderBy(m => m.SortTitle));
-        list.AddRange(_data.OtherVideoCards.OrderBy(o => o.SortTitle));
-        list.AddRange(_data.SongCards.OrderBy(s => s.SortTitle));
-        list.AddRange(_data.ImageCards.OrderBy(i => i.SortTitle));
-        list.AddRange(_data.RemoteStreamCards.OrderBy(r => r.SortTitle));
+        list.AddRange(_data.MovieCards);
+        list.AddRange(_data.ShowCards);
+        list.AddRange(_data.SeasonCards);
+        list.AddRange(_data.EpisodeCards);
+        list.AddRange(_data.ArtistCards);
+        list.AddRange(_data.MusicVideoCards);
+        list.AddRange(_data.OtherVideoCards);
+        list.AddRange(_data.SongCards);
+        list.AddRange(_data.ImageCards);
+        list.AddRange(_data.RemoteStreamCards);
 
-        _allItems = list;
+        _allItems = list.OrderBy(i => i.CustomIndex).ToList();
+        _dropContainer?.Refresh();
     }
 
-    private IOrderedEnumerable<MovieCardViewModel> OrderMovies(List<MovieCardViewModel> movies)
+    private int GetItemNumber(MediaCardViewModel item) => _allItems.IndexOf(item) + 1;
+
+    private async Task OpenEditDialog()
     {
-        if (_data.UseCustomPlaybackOrder)
+        var parameters = new DialogParameters
         {
-            return movies.OrderBy(m => m.CustomIndex);
+            { "Id", Id },
+            { "InitialName", _data?.Name },
+            { "InitialUseCustomOrder", _data?.UseCustomPlaybackOrder == true }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await Dialog.ShowAsync<CollectionDialog>(Loc["Dialog_EditCollection"], parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await RefreshData(CancellationToken);
         }
-
-        return movies.OrderBy(m => m.SortTitle);
     }
 
-    private async Task OnUseCustomOrderChanged()
+    private async Task OnUseCustomOrderChanged(bool value)
     {
-        _data.UseCustomPlaybackOrder = !_data.UseCustomPlaybackOrder;
-        var request = new UpdateCollection(Id, _data.Name) { UseCustomPlaybackOrder = _data.UseCustomPlaybackOrder };
+        if (_data == null) return;
+        _data.UseCustomPlaybackOrder = value;
+        var request = new UpdateCollection(Id, _data.Name) { UseCustomPlaybackOrder = value };
         await Mediator.Send(request, CancellationToken);
-        _orderedMovies = OrderMovies(_data.MovieCards).ToList();
-        RebuildAllItems();
+        Snackbar.Add(Loc["Snackbar_CollectionUpdated"], Severity.Info);
     }
 
-    private async Task MoveMovieUp(MovieCardViewModel movie)
+    // ================= REORDERING ACTIONS =================
+
+    private async Task OnItemDropped(MudItemDropInfo<MediaCardViewModel> dropInfo)
     {
-        int index = _orderedMovies.IndexOf(movie);
-        if (index > 0)
+        if (dropInfo.Item == null)
         {
-            _orderedMovies.RemoveAt(index);
-            _orderedMovies.Insert(index - 1, movie);
-            await SaveMovieOrderInternal();
+            return;
         }
+
+        int oldIndex = _allItems.IndexOf(dropInfo.Item);
+        int newIndex = dropInfo.IndexInZone;
+
+        if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex)
+        {
+            return;
+        }
+
+        _allItems.RemoveAt(oldIndex);
+        if (newIndex >= _allItems.Count)
+        {
+            _allItems.Add(dropInfo.Item);
+        }
+        else
+        {
+            _allItems.Insert(newIndex, dropInfo.Item);
+        }
+
+        for (int i = 0; i < _allItems.Count; i++)
+        {
+            _allItems[i].CustomIndex = i;
+        }
+
+        _dropContainer?.Refresh();
+        await SaveOrder();
     }
 
-    private async Task MoveMovieDown(MovieCardViewModel movie)
-    {
-        int index = _orderedMovies.IndexOf(movie);
-        if (index < _orderedMovies.Count - 1)
-        {
-            _orderedMovies.RemoveAt(index);
-            _orderedMovies.Insert(index + 1, movie);
-            await SaveMovieOrderInternal();
-        }
-    }
-
-    private void MoveItemUpGeneric(MediaCardViewModel item)
+    private async Task MoveItemUp(MediaCardViewModel item)
     {
         int index = _allItems.IndexOf(item);
         if (index > 0)
         {
             _allItems.RemoveAt(index);
             _allItems.Insert(index - 1, item);
-            StateHasChanged();
+            for (int i = 0; i < _allItems.Count; i++)
+            {
+                _allItems[i].CustomIndex = i;
+            }
+            _dropContainer?.Refresh();
+            await SaveOrder();
         }
     }
 
-    private void MoveItemDownGeneric(MediaCardViewModel item)
+    private async Task MoveItemDown(MediaCardViewModel item)
     {
         int index = _allItems.IndexOf(item);
-        if (index < _allItems.Count - 1)
+        if (index >= 0 && index < _allItems.Count - 1)
         {
             _allItems.RemoveAt(index);
             _allItems.Insert(index + 1, item);
-            StateHasChanged();
+            for (int i = 0; i < _allItems.Count; i++)
+            {
+                _allItems[i].CustomIndex = i;
+            }
+            _dropContainer?.Refresh();
+            await SaveOrder();
         }
     }
 
-    private async Task HandleCardDrop(MediaCardViewModel target)
-    {
-        if (_draggedCard is null || _draggedCard == target)
-        {
-            return;
-        }
-
-        if (_draggedCard is MovieCardViewModel draggedMovie && target is MovieCardViewModel targetMovie)
-        {
-            int oldIndex = _orderedMovies.IndexOf(draggedMovie);
-            int newIndex = _orderedMovies.IndexOf(targetMovie);
-            if (oldIndex >= 0 && newIndex >= 0)
-            {
-                _orderedMovies.RemoveAt(oldIndex);
-                _orderedMovies.Insert(newIndex, draggedMovie);
-                await SaveMovieOrderInternal();
-            }
-        }
-        else
-        {
-            int oldIndex = _allItems.IndexOf(_draggedCard);
-            int newIndex = _allItems.IndexOf(target);
-            if (oldIndex >= 0 && newIndex >= 0)
-            {
-                _allItems.RemoveAt(oldIndex);
-                _allItems.Insert(newIndex, _draggedCard);
-                StateHasChanged();
-            }
-        }
-
-        _draggedCard = null;
-    }
-
-    private async Task SaveMovieOrderInternal()
+    private async Task SaveOrder()
     {
         _savingOrder = true;
         try
         {
-            var request = new ReorderCollectionItems(
-                Id,
-                _orderedMovies.Select(movie => movie.MovieId).ToList());
+            var mediaItemIds = _allItems.Select(i => i.MediaItemId).ToList();
+            var request = new ReorderCollectionItems(Id, mediaItemIds);
 
             Either<BaseError, Unit> result = await Mediator.Send(request, CancellationToken);
             result.Match(
                 _ =>
                 {
-                    for (int i = 0; i < _orderedMovies.Count; i++)
-                    {
-                        _orderedMovies[i].CustomIndex = i;
-                    }
-                    RebuildAllItems();
+                    Snackbar.Add(Loc["Snackbar_OrderSaved"], Severity.Success);
                 },
                 error =>
                 {
@@ -518,16 +501,29 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add("Unable to save custom order.", Severity.Error);
-            Logger.LogError(ex, "Unexpected error saving collection custom order");
+            Snackbar.Add(Loc["Snackbar_OrderSaveError"], Severity.Error);
+            Logger.LogError(ex, "Unexpected error saving collection items order");
         }
         finally
         {
             _savingOrder = false;
+            StateHasChanged();
         }
     }
 
     // ================= SELECTION MANAGEMENT =================
+
+    private void ToggleItemSelection(MediaCardViewModel item, bool selected)
+    {
+        if (selected)
+        {
+            _selectedItems.Add(item);
+        }
+        else
+        {
+            _selectedItems.Remove(item);
+        }
+    }
 
     private void ClearSelection() => _selectedItems.Clear();
 
@@ -555,19 +551,19 @@
 
         var parameters = new DialogParameters
         {
-            { "EntityType", "items" },
-            { "EntityName", $"{count} selected items" }
+            { "EntityType", Loc["Dialog_EntityTypeItems"].Value },
+            { "EntityName", string.Format(Loc["Dialog_SelectedItemsEntity"], count) }
         };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
 
-        IDialogReference dialog = await Dialog.ShowAsync<RemoveFromCollectionDialog>("Remove From Collection", parameters, options);
+        IDialogReference dialog = await Dialog.ShowAsync<RemoveFromCollectionDialog>(Loc["Dialog_RemoveFromCollection"], parameters, options);
         DialogResult result = await dialog.Result;
         if (result is { Canceled: false })
         {
             await Mediator.Send(request, CancellationToken);
             _selectedItems.Clear();
             await RefreshData(CancellationToken);
-            Snackbar.Add($"Removed {count} items from collection.", Severity.Success);
+            Snackbar.Add(string.Format(Loc["Snackbar_ItemsRemoved"], count), Severity.Success);
         }
     }
 
@@ -579,18 +575,18 @@
         var parameters = new DialogParameters { { "EntityType", entityType }, { "EntityName", entityName } };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
 
-        IDialogReference dialog = await Dialog.ShowAsync<RemoveFromCollectionDialog>("Remove From Collection", parameters, options);
+        IDialogReference dialog = await Dialog.ShowAsync<RemoveFromCollectionDialog>(Loc["Dialog_RemoveFromCollection"], parameters, options);
         DialogResult result = await dialog.Result;
         if (result is { Canceled: false })
         {
             await Mediator.Send(request, CancellationToken);
             _selectedItems.RemoveWhere(i => request.MediaItemIds.Contains(i.MediaItemId));
             await RefreshData(CancellationToken);
-            Snackbar.Add($"Removed {entityName} from collection.", Severity.Success);
+            Snackbar.Add(string.Format(Loc["Snackbar_ItemsRemoved"], entityName), Severity.Success);
         }
     }
 
-    // ================= EXISTING MEDIA ACTIONS =================
+    // ================= MEDIA ACTIONS =================
 
     private void NavigateToDetails(MediaCardViewModel card)
     {
@@ -642,6 +638,23 @@
         RemoteStreamCardViewModel => "Remote Stream",
         _ => "Media"
     };
+
+    private string GetLocalizedKindName(string kind) => kind switch
+    {
+        "Movie" => Loc["Filter_Movie"],
+        "Show" => Loc["Filter_Show"],
+        "Season" => Loc["Filter_Season"],
+        "Episode" => Loc["Filter_Episode"],
+        "Artist" => Loc["Filter_Artist"],
+        "Music Video" => Loc["Filter_MusicVideo"],
+        "Other Video" => Loc["Filter_OtherVideo"],
+        "Song" => Loc["Filter_Song"],
+        "Image" => Loc["Filter_Image"],
+        "Remote Stream" => Loc["Filter_RemoteStream"],
+        _ => Loc["Filter_Media"]
+    };
+
+    private string GetItemTypeLocalized(MediaCardViewModel item) => GetLocalizedKindName(GetItemType(item));
 
     private Color GetItemTypeColor(MediaCardViewModel item) => GetItemTypeColor(GetItemType(item));
 

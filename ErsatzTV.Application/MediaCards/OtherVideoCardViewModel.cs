@@ -15,7 +15,4 @@ public record OtherVideoCardViewModel(
     SortTitle,
     Poster,
     State,
-    HasMediaInfo: true)
-{
-    public int CustomIndex { get; set; }
-}
+    HasMediaInfo: true);

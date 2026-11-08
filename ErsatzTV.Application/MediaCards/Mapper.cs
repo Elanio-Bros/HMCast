@@ -185,9 +185,15 @@ internal static class Mapper
                         CustomIndex = GetCustomIndex(collection, m.Id)
                     }).ToList(),
                 collection.MediaItems.OfType<Show>()
-                    .Map(s => ProjectToViewModel(s.ShowMetadata.Head(), maybeJellyfin, maybeEmby))
+                    .Map(s => ProjectToViewModel(s.ShowMetadata.Head(), maybeJellyfin, maybeEmby) with
+                    {
+                        CustomIndex = GetCustomIndex(collection, s.Id)
+                    })
                     .ToList(),
-                collection.MediaItems.OfType<Season>().Map(s => ProjectToViewModel(s, maybeJellyfin, maybeEmby))
+                collection.MediaItems.OfType<Season>().Map(s => ProjectToViewModel(s, maybeJellyfin, maybeEmby) with
+                {
+                    CustomIndex = GetCustomIndex(collection, s.Id)
+                })
                     .ToList(),
                 // collection view doesn't use local paths
                 collection.MediaItems.OfType<Episode>()
@@ -196,19 +202,40 @@ internal static class Mapper
                         maybeJellyfin,
                         maybeEmby,
                         true,
-                        string.Empty))
+                        string.Empty) with
+                    {
+                        CustomIndex = GetCustomIndex(collection, e.Id)
+                    })
                     .ToList(),
-                collection.MediaItems.OfType<Artist>().Map(a => ProjectToViewModel(a.ArtistMetadata.Head())).ToList(),
+                collection.MediaItems.OfType<Artist>().Map(a => ProjectToViewModel(a.ArtistMetadata.Head()) with
+                {
+                    CustomIndex = GetCustomIndex(collection, a.Id)
+                }).ToList(),
                 // collection view doesn't use local paths
                 collection.MediaItems.OfType<MusicVideo>()
-                    .Map(mv => ProjectToViewModel(mv.MusicVideoMetadata.Head(), string.Empty))
+                    .Map(mv => ProjectToViewModel(mv.MusicVideoMetadata.Head(), string.Empty) with
+                    {
+                        CustomIndex = GetCustomIndex(collection, mv.Id)
+                    })
                     .ToList(),
-                collection.MediaItems.OfType<OtherVideo>().Map(ov => ProjectToViewModel(ov.OtherVideoMetadata.Head()))
+                collection.MediaItems.OfType<OtherVideo>().Map(ov => ProjectToViewModel(ov.OtherVideoMetadata.Head()) with
+                {
+                    CustomIndex = GetCustomIndex(collection, ov.Id)
+                })
                     .ToList(),
-                collection.MediaItems.OfType<Song>().Map(s => ProjectToViewModel(s.SongMetadata.Head()))
+                collection.MediaItems.OfType<Song>().Map(s => ProjectToViewModel(s.SongMetadata.Head()) with
+                {
+                    CustomIndex = GetCustomIndex(collection, s.Id)
+                })
                     .ToList(),
-                collection.MediaItems.OfType<Image>().Map(i => ProjectToViewModel(i.ImageMetadata.Head())).ToList(),
-                collection.MediaItems.OfType<RemoteStream>().Map(i => ProjectToViewModel(i.RemoteStreamMetadata.Head()))
+                collection.MediaItems.OfType<Image>().Map(i => ProjectToViewModel(i.ImageMetadata.Head()) with
+                {
+                    CustomIndex = GetCustomIndex(collection, i.Id)
+                }).ToList(),
+                collection.MediaItems.OfType<RemoteStream>().Map(i => ProjectToViewModel(i.RemoteStreamMetadata.Head()) with
+                {
+                    CustomIndex = GetCustomIndex(collection, i.Id)
+                })
                     .ToList())
             { UseCustomPlaybackOrder = collection.UseCustomPlaybackOrder };
 

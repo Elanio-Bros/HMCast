@@ -9,4 +9,7 @@ public record MediaCardViewModel(
     string SortTitle,
     string Poster,
     MediaItemState State,
-    bool HasMediaInfo);
+    bool HasMediaInfo)
+{
+    public int CustomIndex { get; set; }
+}

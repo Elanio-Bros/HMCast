@@ -1,0 +1,155 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Button_BackToCollections" xml:space="preserve">
+        <value>Voltar para Coleções</value>
+    </data>
+    <data name="Button_EditCollection" xml:space="preserve">
+        <value>Editar Coleção</value>
+    </data>
+    <data name="Switch_CustomPlaybackOrder" xml:space="preserve">
+        <value>Ordem Personalizada de Reprodução</value>
+    </data>
+    <data name="Label_LoadingCollection" xml:space="preserve">
+        <value>Carregando Coleção...</value>
+    </data>
+    <data name="Label_TotalItems" xml:space="preserve">
+        <value>{0} itens no total na coleção</value>
+    </data>
+    <data name="Filter_All" xml:space="preserve">
+        <value>Todos</value>
+    </data>
+    <data name="Filter_Movie" xml:space="preserve">
+        <value>Filme</value>
+    </data>
+    <data name="Filter_Show" xml:space="preserve">
+        <value>Série</value>
+    </data>
+    <data name="Filter_Season" xml:space="preserve">
+        <value>Temporada</value>
+    </data>
+    <data name="Filter_Episode" xml:space="preserve">
+        <value>Episódio</value>
+    </data>
+    <data name="Filter_Artist" xml:space="preserve">
+        <value>Artista</value>
+    </data>
+    <data name="Filter_MusicVideo" xml:space="preserve">
+        <value>Videoclipe</value>
+    </data>
+    <data name="Filter_OtherVideo" xml:space="preserve">
+        <value>Outro Vídeo</value>
+    </data>
+    <data name="Filter_Song" xml:space="preserve">
+        <value>Música</value>
+    </data>
+    <data name="Filter_Image" xml:space="preserve">
+        <value>Imagem</value>
+    </data>
+    <data name="Filter_RemoteStream" xml:space="preserve">
+        <value>Stream Remoto</value>
+    </data>
+    <data name="Filter_Media" xml:space="preserve">
+        <value>Mídia</value>
+    </data>
+    <data name="Banner_ItemSelected" xml:space="preserve">
+        <value>{0} item selecionado</value>
+    </data>
+    <data name="Banner_ItemsSelected" xml:space="preserve">
+        <value>{0} itens selecionados</value>
+    </data>
+    <data name="Button_RemoveSelected" xml:space="preserve">
+        <value>Remover da Coleção</value>
+    </data>
+    <data name="Button_ClearSelection" xml:space="preserve">
+        <value>Limpar Seleção</value>
+    </data>
+    <data name="Search_Placeholder" xml:space="preserve">
+        <value>Buscar na coleção...</value>
+    </data>
+    <data name="Heading_SearchResults" xml:space="preserve">
+        <value>Resultados da Busca ({0})</value>
+    </data>
+    <data name="Heading_FilteredItems" xml:space="preserve">
+        <value>Itens de {0} ({1})</value>
+    </data>
+    <data name="Heading_CollectionItems" xml:space="preserve">
+        <value>Itens da Coleção ({0})</value>
+    </data>
+    <data name="DragHandle_Tooltip" xml:space="preserve">
+        <value>Alça de reordenação (arraste para alterar a ordem)</value>
+    </data>
+    <data name="Action_MoveUp" xml:space="preserve">
+        <value>Mover para Cima</value>
+    </data>
+    <data name="Action_MoveDown" xml:space="preserve">
+        <value>Mover para Baixo</value>
+    </data>
+    <data name="Action_ViewDetails" xml:space="preserve">
+        <value>Ver Detalhes</value>
+    </data>
+    <data name="Action_ManageCutouts" xml:space="preserve">
+        <value>Gerenciar Recortes</value>
+    </data>
+    <data name="Action_MediaInfo" xml:space="preserve">
+        <value>Informações da Mídia</value>
+    </data>
+    <data name="Action_TroubleshootPlayback" xml:space="preserve">
+        <value>Diagnóstico de Reprodução</value>
+    </data>
+    <data name="Action_RemoveFromCollection" xml:space="preserve">
+        <value>Remover da Coleção</value>
+    </data>
+    <data name="Empty_NoMatchesTitle" xml:space="preserve">
+        <value>Nenhum item corresponde à busca</value>
+    </data>
+    <data name="Empty_NoMatchesMessage" xml:space="preserve">
+        <value>Nenhum item de mídia encontrado para "{0}".</value>
+    </data>
+    <data name="Empty_CollectionEmptyTitle" xml:space="preserve">
+        <value>Esta coleção está vazia</value>
+    </data>
+    <data name="Empty_CollectionEmptyMessage" xml:space="preserve">
+        <value>Ainda não há itens de mídia nesta coleção. Adicione itens pela página de Bibliotecas &amp; Mídia.</value>
+    </data>
+    <data name="Button_GoToLibraries" xml:space="preserve">
+        <value>Ir para Bibliotecas &amp; Mídia</value>
+    </data>
+    <data name="Dialog_EditCollection" xml:space="preserve">
+        <value>Editar Coleção</value>
+    </data>
+    <data name="Dialog_RemoveFromCollection" xml:space="preserve">
+        <value>Remover da Coleção</value>
+    </data>
+    <data name="Dialog_EntityTypeItems" xml:space="preserve">
+        <value>itens</value>
+    </data>
+    <data name="Dialog_SelectedItemsEntity" xml:space="preserve">
+        <value>{0} itens selecionados</value>
+    </data>
+    <data name="Snackbar_ItemsRemoved" xml:space="preserve">
+        <value>Removido {0} da coleção.</value>
+    </data>
+    <data name="Snackbar_OrderSaved" xml:space="preserve">
+        <value>Ordem dos itens salva com sucesso.</value>
+    </data>
+    <data name="Snackbar_OrderSaveError" xml:space="preserve">
+        <value>Não foi possível salvar a nova ordem.</value>
+    </data>
+    <data name="Snackbar_LoadError" xml:space="preserve">
+        <value>Erro ao carregar coleção: {0}</value>
+    </data>
+    <data name="Snackbar_CollectionUpdated" xml:space="preserve">
+        <value>Coleção atualizada.</value>
+    </data>
+</root>

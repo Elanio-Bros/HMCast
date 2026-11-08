@@ -19,7 +19,4 @@ public record MusicVideoCardViewModel(
     SortTitle,
     Poster,
     State,
-    HasMediaInfo: true)
-{
-    public int CustomIndex { get; set; }
-}
+    HasMediaInfo: true);
