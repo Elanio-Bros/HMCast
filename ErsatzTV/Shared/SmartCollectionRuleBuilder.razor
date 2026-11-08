@@ -1,0 +1,236 @@
+@namespace ErsatzTV.Shared
+@using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Locals.Shared
+@inject IStringLocalizer<SmartCollectionRuleBuilder> Loc
+
+<div class="d-flex flex-column gap-3 width-100">
+    <!-- TOOLBAR COM CONTADOR E BOTAO ADICIONAR -->
+    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+        <div class="d-flex align-center gap-2">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Size="Size.Small"
+                       OnClick="AddRule">
+                @Loc["Button_AddRule"]
+            </MudButton>
+
+            @if (IsLoadingCount)
+            {
+                <div class="d-flex align-center gap-1 pl-2">
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="width: 16px; height: 16px;" />
+                    <MudText Typo="Typo.caption" Class="text-muted">@Loc["Label_Counting"]</MudText>
+                </div>
+            }
+            else
+            {
+                <MudChip T="string"
+                         Color="@(MatchedCount > 0 ? Color.Success : Color.Default)"
+                         Variant="Variant.Filled"
+                         Size="Size.Small"
+                         Icon="@(MatchedCount > 0 ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.FilterAlt)">
+                    @(MatchedCount == 1 
+                        ? Loc["Badge_ItemCount_Single", MatchedCount] 
+                        : Loc["Badge_ItemCount_Plural", MatchedCount])
+                </MudChip>
+            }
+        </div>
+    </div>
+
+    <!-- LISTA DE REGRAS -->
+    @if (Rules.Count == 0)
+    {
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 text-center my-2">
+            <MudText Typo="Typo.body2" Class="text-muted">
+                @Loc["Label_NoRules"]
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-2">
+            @for (var index = 0; index < Rules.Count; index++)
+            {
+                var ruleIndex = index;
+                var rule = Rules[ruleIndex];
+
+                <div class="d-flex flex-column gap-1">
+                    @if (ruleIndex > 0)
+                    {
+                        <div class="d-flex align-center my-1 ml-4" style="width: 140px;">
+                            <MudSelect T="SmartCollectionBooleanConnector"
+                                       Value="Rules[ruleIndex - 1].Connector"
+                                       ValueChanged="@(val => OnConnectorChanged(ruleIndex - 1, val))"
+                                       Dense="true"
+                                       Margin="Margin.Dense"
+                                       Variant="Variant.Outlined">
+                                <MudSelectItem Value="SmartCollectionBooleanConnector.And">@Loc["Connector_And"]</MudSelectItem>
+                                <MudSelectItem Value="SmartCollectionBooleanConnector.Or">@Loc["Connector_Or"]</MudSelectItem>
+                            </MudSelect>
+                        </div>
+                    }
+
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-3">
+                        <MudGrid Spacing="2" Class="align-center">
+                            <!-- CAMPO -->
+                            <MudItem xs="12" sm="3">
+                                <MudSelect T="SmartCollectionRuleField"
+                                           Label="@Loc["Header_Field"]"
+                                           Value="rule.Field"
+                                           ValueChanged="@(val => OnFieldChanged(rule, val))"
+                                           Dense="true"
+                                           Margin="Margin.Dense"
+                                           Variant="Variant.Outlined">
+                                    <MudSelectItem Value="SmartCollectionRuleField.Genre">@Loc["Field_Genre"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleField.Year">@Loc["Field_Year"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleField.Tag">@Loc["Field_Tag"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleField.Studio">@Loc["Field_Studio"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleField.Actor">@Loc["Field_Actor"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleField.Resolution">@Loc["Field_Resolution"]</MudSelectItem>
+                                </MudSelect>
+                            </MudItem>
+
+                            <!-- OPERADOR -->
+                            <MudItem xs="12" sm="3">
+                                <MudSelect T="SmartCollectionRuleOperator"
+                                           Label="@Loc["Header_Operator"]"
+                                           Value="rule.Operator"
+                                           ValueChanged="@(val => OnOperatorChanged(rule, val))"
+                                           Dense="true"
+                                           Margin="Margin.Dense"
+                                           Variant="Variant.Outlined">
+                                    <MudSelectItem Value="SmartCollectionRuleOperator.Equals">@Loc["Op_Equals"]</MudSelectItem>
+                                    <MudSelectItem Value="SmartCollectionRuleOperator.NotEquals">@Loc["Op_NotEquals"]</MudSelectItem>
+                                    @if (rule.Field is SmartCollectionRuleField.Year or SmartCollectionRuleField.Resolution)
+                                    {
+                                        <MudSelectItem Value="SmartCollectionRuleOperator.GreaterThan">@Loc["Op_GreaterThan"]</MudSelectItem>
+                                        <MudSelectItem Value="SmartCollectionRuleOperator.LessThan">@Loc["Op_LessThan"]</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+
+                            <!-- VALOR -->
+                            <MudItem xs="10" sm="5">
+                                <MudTextField T="string"
+                                              Label="@Loc["Header_Value"]"
+                                              Value="rule.Value"
+                                              ValueChanged="@(val => OnValueChanged(rule, val))"
+                                              Placeholder="@GetPlaceholder(rule.Field)"
+                                              Immediate="true"
+                                              Margin="Margin.Dense"
+                                              Variant="Variant.Outlined" />
+                            </MudItem>
+
+                            <!-- REMOVER -->
+                            <MudItem xs="2" sm="1" Class="d-flex justify-center">
+                                <MudTooltip Text="@Loc["Button_RemoveRule"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Color="Color.Error"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => RemoveRule(ruleIndex))" />
+                                </MudTooltip>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- PREVISAO DA QUERY GERADA -->
+    @if (!string.IsNullOrWhiteSpace(GeneratedQuery))
+    {
+        <div class="mt-2 pa-2 rounded" style="background: rgba(255, 255, 255, 0.04); border: 1px dashed var(--mud-palette-lines-default);">
+            <div class="d-flex align-center justify-space-between mb-1">
+                <MudText Typo="Typo.caption" Class="font-weight-medium text-muted">@Loc["Label_GeneratedQuery"]</MudText>
+            </div>
+            <code style="word-break: break-all; font-family: monospace; font-size: 0.82rem; color: var(--mud-palette-primary-light);">
+                @GeneratedQuery
+            </code>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public List<SmartCollectionRule> Rules { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<List<SmartCollectionRule>> RulesChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnRulesChanged { get; set; }
+
+    [Parameter]
+    public int MatchedCount { get; set; }
+
+    [Parameter]
+    public bool IsLoadingCount { get; set; }
+
+    [Parameter]
+    public string GeneratedQuery { get; set; } = string.Empty;
+
+    private void AddRule()
+    {
+        Rules.Add(new SmartCollectionRule(SmartCollectionRuleField.Genre, string.Empty, SmartCollectionRuleOperator.Equals, SmartCollectionBooleanConnector.And));
+        NotifyChanged();
+    }
+
+    private void RemoveRule(int index)
+    {
+        if (index >= 0 && index < Rules.Count)
+        {
+            Rules.RemoveAt(index);
+            NotifyChanged();
+        }
+    }
+
+    private void OnFieldChanged(SmartCollectionRule rule, SmartCollectionRuleField newField)
+    {
+        rule.Field = newField;
+        if (rule.Field is not (SmartCollectionRuleField.Year or SmartCollectionRuleField.Resolution) &&
+            rule.Operator is SmartCollectionRuleOperator.GreaterThan or SmartCollectionRuleOperator.LessThan)
+        {
+            rule.Operator = SmartCollectionRuleOperator.Equals;
+        }
+        NotifyChanged();
+    }
+
+    private void OnOperatorChanged(SmartCollectionRule rule, SmartCollectionRuleOperator newOp)
+    {
+        rule.Operator = newOp;
+        NotifyChanged();
+    }
+
+    private void OnValueChanged(SmartCollectionRule rule, string newValue)
+    {
+        rule.Value = newValue ?? string.Empty;
+        NotifyChanged();
+    }
+
+    private void OnConnectorChanged(int priorRuleIndex, SmartCollectionBooleanConnector newConnector)
+    {
+        if (priorRuleIndex >= 0 && priorRuleIndex < Rules.Count)
+        {
+            Rules[priorRuleIndex].Connector = newConnector;
+            NotifyChanged();
+        }
+    }
+
+    private void NotifyChanged()
+    {
+        RulesChanged.InvokeAsync(Rules);
+        OnRulesChanged.InvokeAsync();
+    }
+
+    private string GetPlaceholder(SmartCollectionRuleField field) => field switch
+    {
+        SmartCollectionRuleField.Genre => Loc["Placeholder_Genre"],
+        SmartCollectionRuleField.Year => Loc["Placeholder_Year"],
+        SmartCollectionRuleField.Tag => Loc["Placeholder_Tag"],
+        SmartCollectionRuleField.Studio => Loc["Placeholder_Studio"],
+        SmartCollectionRuleField.Actor => Loc["Placeholder_Actor"],
+        SmartCollectionRuleField.Resolution => Loc["Placeholder_Resolution"],
+        _ => string.Empty
+    };
+}

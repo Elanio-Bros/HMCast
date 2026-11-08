@@ -1,45 +1,139 @@
 ﻿@page "/media/smart-collections/{Id:int}/edit"
+@page "/media/smart-collections/create"
 @using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Locals.Pages
+@using ErsatzTV.Shared
 @implements IDisposable
 @inject NavigationManager NavigationManager
-@inject ILogger<CollectionEditor> Logger
+@inject ILogger<SmartCollectionEditor> Logger
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
+@inject IStringLocalizer<SmartCollectionEditor> Loc
 
 <MudForm @ref="_form" @bind-IsValid="@_success" Style="max-height: 100%">
-    <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="ml-6" OnClick="@HandleSubmitAsync" StartIcon="@Icons.Material.Filled.Save">
-            Save Smart Collection
-        </MudButton>
+    <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center; justify-content: space-between;" Class="px-6">
+        <div class="d-flex align-center gap-3">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="@(() => NavigationManager.NavigateTo("media/collections?tab=1"))" />
+            <div>
+                <MudText Typo="Typo.h6" Class="font-weight-bold">
+                    @(IsEdit ? Loc["Page_Title_Edit"] : Loc["Page_Title_Create"])
+                </MudText>
+                <MudText Typo="Typo.caption" Class="text-muted">
+                    @Loc["Page_Subtitle"]
+                </MudText>
+            </div>
+        </div>
+
+        <div class="d-flex align-center gap-2">
+            <MudButton Variant="Variant.Outlined"
+                       OnClick="@(() => NavigationManager.NavigateTo("media/collections?tab=1"))">
+                @Loc["Button_Cancel"]
+            </MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       OnClick="@HandleSubmitAsync"
+                       Disabled="@(string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(EffectiveQuery) || _isSaving)"
+                       StartIcon="@Icons.Material.Filled.Save">
+                @if (_isSaving)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                @Loc["Button_Save"]
+            </MudButton>
+        </div>
     </MudPaper>
-    <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8">
-            <MudText Typo="Typo.h5" Class="mb-2">Smart Collection</MudText>
-            <MudDivider Class="mb-6"/>
-            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                <div class="d-flex">
-                    <MudText>Name</MudText>
+
+    <div class="d-flex flex-column" style="height: calc(100vh - 64px); overflow-y: auto">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="pt-6 pb-12">
+            @if (_isLoading)
+            {
+                <div class="d-flex justify-center my-8">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
                 </div>
-                <MudTextField @bind-Value="_model.Name" For="@(() => _model.Name)" Required="true" RequiredError="Smart collection name is required!"/>
-            </MudStack>
+            }
+            else
+            {
+                <MudCard Elevation="0" Outlined="true" Class="pa-6 mb-6">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-4">
+                        @Loc["Label_Name"]
+                    </MudText>
+                    <MudTextField @bind-Value="_name"
+                                  Label="@Loc["Label_Name"]"
+                                  Placeholder="@Loc["Placeholder_Name"]"
+                                  Required="true"
+                                  RequiredError="@Loc["Validation_NameRequired"]"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudCard>
+
+                <MudCard Elevation="0" Outlined="true" Class="pa-6">
+                    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="_activeTab">
+                        <!-- ABA 1: CONSTRUTOR VISUAL DE REGRAS -->
+                        <MudTabPanel Text="@Loc["Tab_VisualBuilder"]" Icon="@Icons.Material.Filled.Tune">
+                            <div class="pt-4">
+                                <SmartCollectionRuleBuilder Rules="_rules"
+                                                            RulesChanged="OnRulesUpdated"
+                                                            OnRulesChanged="OnRulesChanged"
+                                                            MatchedCount="_matchedCount"
+                                                            IsLoadingCount="_isValidating"
+                                                            GeneratedQuery="_generatedQuery" />
+                            </div>
+                        </MudTabPanel>
+
+                        <!-- ABA 2: CONSULTA DIRETA LUCENE -->
+                        <MudTabPanel Text="@Loc["Tab_RawQuery"]" Icon="@Icons.Material.Filled.Code">
+                            <div class="pt-4">
+                                <MudTextField T="string"
+                                              @bind-Value="_rawQuery"
+                                              @bind-Value:after="OnRawQueryChanged"
+                                              Label="@Loc["Label_RawQuery"]"
+                                              Placeholder="@Loc["Placeholder_RawQuery"]"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Lines="5"
+                                              Immediate="true" />
+                            </div>
+                        </MudTabPanel>
+                    </MudTabs>
+                </MudCard>
+            }
         </MudContainer>
     </div>
 </MudForm>
 
 @code {
     private CancellationTokenSource _cts;
+    private CancellationTokenSource _debounceCts;
 
     [Parameter]
     public int Id { get; set; }
 
-    private readonly SmartCollectionEditViewModel _model = new();
+    private bool IsEdit => Id > 0;
+
     private MudForm _form;
     private bool _success;
+    private bool _isLoading;
+    private bool _isSaving;
+    private bool _isValidating;
+    private int _matchedCount;
+
+    private string _name = string.Empty;
+    private string _rawQuery = string.Empty;
+    private string _generatedQuery = string.Empty;
+    private List<SmartCollectionRule> _rules = [];
+    private int _activeTab = 0;
+
+    private string EffectiveQuery => _activeTab == 0
+        ? _generatedQuery
+        : _rawQuery;
 
     public void Dispose()
     {
         _cts?.Cancel();
         _cts?.Dispose();
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -49,36 +143,182 @@
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
-        try
+        if (IsEdit)
         {
-            Option<SmartCollectionViewModel> maybeSmartCollection = await Mediator.Send(new GetSmartCollectionById(Id), token);
-            foreach (SmartCollectionViewModel smartCollection in maybeSmartCollection)
+            _isLoading = true;
+            try
             {
-                _model.Id = smartCollection.Id;
-                _model.Name = smartCollection.Name;
-                _model.Query = smartCollection.Query;
+                Option<SmartCollectionViewModel> maybeSmartCollection = await Mediator.Send(new GetSmartCollectionById(Id), token);
+                foreach (SmartCollectionViewModel smartCollection in maybeSmartCollection)
+                {
+                    _name = smartCollection.Name;
+                    _rawQuery = smartCollection.Query ?? string.Empty;
+                    LoadRulesFromQuery(_rawQuery);
+                    TriggerDebouncedValidation();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // do nothing
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Error loading smart collection {Id}", Id);
+                Snackbar.Add(string.Format(Loc["Msg_ErrorSaving"], ex.Message), Severity.Error);
+            }
+            finally
+            {
+                _isLoading = false;
             }
         }
-        catch (OperationCanceledException)
+        else
         {
-            // do nothing
+            _isLoading = false;
+            _rules =
+            [
+                new SmartCollectionRule(SmartCollectionRuleField.Genre, string.Empty, SmartCollectionRuleOperator.Equals, SmartCollectionBooleanConnector.And)
+            ];
+            UpdateGeneratedQuery();
         }
+    }
+
+    private void LoadRulesFromQuery(string query)
+    {
+        if (SmartCollectionQueryBuilder.TryParse(query, out List<SmartCollectionRule> parsed) && parsed.Count > 0)
+        {
+            _rules = parsed;
+            _activeTab = 0;
+        }
+        else
+        {
+            _rules = [];
+            _activeTab = 1;
+        }
+        UpdateGeneratedQuery();
+    }
+
+    private void UpdateGeneratedQuery()
+    {
+        _generatedQuery = SmartCollectionQueryBuilder.BuildQuery(_rules);
+    }
+
+    private void OnRulesUpdated(List<SmartCollectionRule> updatedRules)
+    {
+        _rules = updatedRules;
+        UpdateGeneratedQuery();
+    }
+
+    private void OnRulesChanged()
+    {
+        UpdateGeneratedQuery();
+        TriggerDebouncedValidation();
+    }
+
+    private void OnRawQueryChanged()
+    {
+        TriggerDebouncedValidation();
+    }
+
+    private void TriggerDebouncedValidation()
+    {
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = new CancellationTokenSource();
+        var token = _debounceCts.Token;
+
+        _isValidating = true;
+        StateHasChanged();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(300, token);
+                string queryToValidate = EffectiveQuery;
+
+                int count = 0;
+                if (!string.IsNullOrWhiteSpace(queryToValidate))
+                {
+                    count = await Mediator.Send(new CountSmartCollectionItems(queryToValidate), token);
+                }
+
+                await InvokeAsync(() =>
+                {
+                    _matchedCount = count;
+                    _isValidating = false;
+                    StateHasChanged();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                // do nothing on cancel
+            }
+            catch
+            {
+                await InvokeAsync(() =>
+                {
+                    _matchedCount = 0;
+                    _isValidating = false;
+                    StateHasChanged();
+                });
+            }
+        }, token);
     }
 
     private async Task HandleSubmitAsync()
     {
         await _form.ValidateAsync();
-        if (_success)
+        string queryToSave = EffectiveQuery;
+
+        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(queryToSave))
         {
-            Either<BaseError, UpdateSmartCollectionResult> result = await Mediator.Send(new UpdateSmartCollection(Id, _model.Name, _model.Query), _cts.Token);
-            result.Match(
-                _ => NavigationManager.NavigateTo("media/smart-collections"),
-                error =>
-                {
-                    Snackbar.Add(error.Value, Severity.Error);
-                    Logger.LogError("Error saving smart collection: {Error}", error.Value);
-                });
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            if (IsEdit)
+            {
+                var result = await Mediator.Send(new UpdateSmartCollection(Id, _name.Trim(), queryToSave.Trim()), _cts.Token);
+                result.Match(
+                    _ =>
+                    {
+                        Snackbar.Add(Loc["Msg_SavedSuccess"], Severity.Success);
+                        NavigationManager.NavigateTo("media/collections?tab=1");
+                    },
+                    error =>
+                    {
+                        Snackbar.Add(string.Format(Loc["Msg_ErrorSaving"], error.Value), Severity.Error);
+                        Logger.LogError("Error updating smart collection: {Error}", error.Value);
+                    });
+            }
+            else
+            {
+                var result = await Mediator.Send(new CreateSmartCollection(queryToSave.Trim(), _name.Trim()), _cts.Token);
+                result.Match(
+                    Left: error =>
+                    {
+                        Snackbar.Add(string.Format(Loc["Msg_ErrorSaving"], error.Value), Severity.Error);
+                        Logger.LogError("Error creating smart collection: {Error}", error.Value);
+                        return LanguageExt.Unit.Default;
+                    },
+                    Right: _ =>
+                    {
+                        Snackbar.Add(Loc["Msg_SavedSuccess"], Severity.Success);
+                        NavigationManager.NavigateTo("media/collections?tab=1");
+                        return LanguageExt.Unit.Default;
+                    });
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error submitting smart collection");
+            Snackbar.Add(string.Format(Loc["Msg_ErrorSaving"], ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
         }
     }
-
 }

@@ -48,6 +48,23 @@ public class CustomMultiFieldQueryParser : MultiFieldQueryParser
 
     protected override Query GetFieldQuery(string field, string queryText, bool quoted)
     {
+        if (field == "year" && int.TryParse(queryText, out int year))
+        {
+            return base.GetWildcardQuery(LuceneSearchIndex.ReleaseDateField, $"{year}*");
+        }
+
+        if (field == "resolution")
+        {
+            string clean = queryText.Replace("p", "", StringComparison.OrdinalIgnoreCase).Replace("P", "").Trim();
+            if (clean.Equals("4k", StringComparison.OrdinalIgnoreCase)) clean = "2160";
+            if (int.TryParse(clean, out int heightVal))
+            {
+                var bytesRef = new BytesRef();
+                NumericUtils.Int32ToPrefixCoded(heightVal, 0, bytesRef);
+                return NewTermQuery(new Term(LuceneSearchIndex.HeightField, bytesRef));
+            }
+        }
+
         if (field == "released_onthisday")
         {
             var todayString = DateTime.Today.ToString("*MMdd", CultureInfo.InvariantCulture);
@@ -121,6 +138,18 @@ public class CustomMultiFieldQueryParser : MultiFieldQueryParser
         bool startInclusive,
         bool endInclusive)
     {
+        if (field == "year")
+        {
+            string start = part1 is null or "*" ? "00000000" : $"{part1}0101";
+            string end = part2 is null or "*" ? "99991231" : $"{part2}1231";
+            return base.GetRangeQuery(LuceneSearchIndex.ReleaseDateField, start, end, startInclusive, endInclusive);
+        }
+
+        if (field == "resolution")
+        {
+            return GetRangeQuery(LuceneSearchIndex.HeightField, part1, part2, startInclusive, endInclusive);
+        }
+
         if (NumericFields.Contains(field))
         {
             if (part1 is null or "*" && int.TryParse(part2, out int max1))

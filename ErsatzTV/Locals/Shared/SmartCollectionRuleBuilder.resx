@@ -1,0 +1,101 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Button_AddRule" xml:space="preserve">
+        <value>Add Rule</value>
+    </data>
+    <data name="Button_RemoveRule" xml:space="preserve">
+        <value>Remove rule</value>
+    </data>
+    <data name="Label_NoRules" xml:space="preserve">
+        <value>No rules configured. Click "Add Rule" to begin defining criteria.</value>
+    </data>
+    <data name="Label_GeneratedQuery" xml:space="preserve">
+        <value>Generated Search Query:</value>
+    </data>
+    <data name="Label_Counting" xml:space="preserve">
+        <value>Calculating items...</value>
+    </data>
+    <data name="Badge_ItemCount_Single" xml:space="preserve">
+        <value>{0} item matches</value>
+    </data>
+    <data name="Badge_ItemCount_Plural" xml:space="preserve">
+        <value>{0} items match</value>
+    </data>
+    <data name="Field_Genre" xml:space="preserve">
+        <value>Genre</value>
+    </data>
+    <data name="Field_Year" xml:space="preserve">
+        <value>Year</value>
+    </data>
+    <data name="Field_Tag" xml:space="preserve">
+        <value>Tag</value>
+    </data>
+    <data name="Field_Studio" xml:space="preserve">
+        <value>Studio</value>
+    </data>
+    <data name="Field_Actor" xml:space="preserve">
+        <value>Actor</value>
+    </data>
+    <data name="Field_Resolution" xml:space="preserve">
+        <value>Resolution</value>
+    </data>
+    <data name="Op_Equals" xml:space="preserve">
+        <value>Is equal to (=)</value>
+    </data>
+    <data name="Op_NotEquals" xml:space="preserve">
+        <value>Is not equal to (!=)</value>
+    </data>
+    <data name="Op_GreaterThan" xml:space="preserve">
+        <value>Greater than (&gt;)</value>
+    </data>
+    <data name="Op_LessThan" xml:space="preserve">
+        <value>Less than (&lt;)</value>
+    </data>
+    <data name="Placeholder_Genre" xml:space="preserve">
+        <value>e.g. Comedy, Action, Drama</value>
+    </data>
+    <data name="Placeholder_Year" xml:space="preserve">
+        <value>e.g. 2022</value>
+    </data>
+    <data name="Placeholder_Tag" xml:space="preserve">
+        <value>e.g. Favorite, 4K, Remaster</value>
+    </data>
+    <data name="Placeholder_Studio" xml:space="preserve">
+        <value>e.g. Warner Bros., Pixar, HBO</value>
+    </data>
+    <data name="Placeholder_Actor" xml:space="preserve">
+        <value>e.g. Tom Hanks, Scarlett Johansson</value>
+    </data>
+    <data name="Placeholder_Resolution" xml:space="preserve">
+        <value>e.g. 1080p, 720p, 4K</value>
+    </data>
+    <data name="Connector_And" xml:space="preserve">
+        <value>AND</value>
+    </data>
+    <data name="Connector_Or" xml:space="preserve">
+        <value>OR</value>
+    </data>
+    <data name="Header_Field" xml:space="preserve">
+        <value>Field</value>
+    </data>
+    <data name="Header_Operator" xml:space="preserve">
+        <value>Operator</value>
+    </data>
+    <data name="Header_Value" xml:space="preserve">
+        <value>Value</value>
+    </data>
+    <data name="Header_Connector" xml:space="preserve">
+        <value>Connector</value>
+    </data>
+</root>

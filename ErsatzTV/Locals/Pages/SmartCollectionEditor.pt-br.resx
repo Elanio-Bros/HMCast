@@ -1,0 +1,56 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Page_Title_Create" xml:space="preserve">
+        <value>Nova Coleção Smart</value>
+    </data>
+    <data name="Page_Title_Edit" xml:space="preserve">
+        <value>Editar Coleção Smart</value>
+    </data>
+    <data name="Page_Subtitle" xml:space="preserve">
+        <value>Defina critérios dinâmicos de filtro para agrupar mídias automaticamente.</value>
+    </data>
+    <data name="Button_Save" xml:space="preserve">
+        <value>Salvar Coleção Smart</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Label_Name" xml:space="preserve">
+        <value>Nome da Coleção</value>
+    </data>
+    <data name="Placeholder_Name" xml:space="preserve">
+        <value>ex: Filmes de Comédia Anos 90, Documentários HBO</value>
+    </data>
+    <data name="Validation_NameRequired" xml:space="preserve">
+        <value>O nome da coleção smart é obrigatório!</value>
+    </data>
+    <data name="Tab_VisualBuilder" xml:space="preserve">
+        <value>Construtor Visual de Regras</value>
+    </data>
+    <data name="Tab_RawQuery" xml:space="preserve">
+        <value>Consulta Direta</value>
+    </data>
+    <data name="Label_RawQuery" xml:space="preserve">
+        <value>Consulta de Busca</value>
+    </data>
+    <data name="Placeholder_RawQuery" xml:space="preserve">
+        <value>ex: genre:"Action" AND year:2020</value>
+    </data>
+    <data name="Msg_SavedSuccess" xml:space="preserve">
+        <value>Coleção smart salva com sucesso.</value>
+    </data>
+    <data name="Msg_ErrorSaving" xml:space="preserve">
+        <value>Erro ao salvar coleção smart: {0}</value>
+    </data>
+</root>

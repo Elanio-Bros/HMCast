@@ -11,6 +11,7 @@ using BlazorSortable;
 using Dapper;
 using ErsatzTV.Application;
 using ErsatzTV.Application.Channels;
+using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Emby;
@@ -912,6 +913,7 @@ public class Startup
         services.AddScoped<IMediaSourceRepository, MediaSourceRepository>();
         services.AddScoped<IMediaItemRepository, MediaItemRepository>();
         services.AddScoped<IMediaCollectionRepository, MediaCollectionRepository>();
+        services.AddScoped<ISmartCollectionRuleEvaluator, SmartCollectionRuleEvaluator>();
         services.AddScoped<IConfigElementRepository, ConfigElementRepository>();
         services.AddScoped<ITelevisionRepository, TelevisionRepository>();
         services.AddScoped<ISearchRepository, SearchRepository>();

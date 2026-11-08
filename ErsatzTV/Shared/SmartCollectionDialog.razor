@@ -1,143 +1,73 @@
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.Search
 @using ErsatzTV.Core
+@using ErsatzTV.Locals.Shared
 @inject IMediator Mediator
 @inject ISnackbar Snackbar
-@inject IJSRuntime JsRuntime
-
-<style>
-    .smart-collection-dialog {
-        overflow-x: hidden !important;
-        transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }
-
-    .smart-collection-dialog .mud-dialog-content {
-        overflow-x: hidden !important;
-    }
-
-    .smart-collection-flyout-pane ::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .smart-collection-flyout-pane ::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.2);
-        border-radius: 3px;
-    }
-
-    .smart-collection-flyout-pane ::-webkit-scrollbar-thumb:hover {
-        background: rgba(255, 255, 255, 0.35);
-    }
-</style>
+@inject IStringLocalizer<SmartCollectionDialog> Loc
 
 <MudDialog Class="smart-collection-dialog">
     <DialogContent>
-        <div class="d-flex flex-row flex-nowrap" style="width: 100%; min-width: 0; overflow-x: hidden; align-items: stretch;">
-            <!-- FORM PANE (LEFT) -->
-            <div style="@(_showHelper ? "width: 350px; min-width: 320px; max-width: 360px; flex: 0 0 350px;" : "width: 100%;")">
-                @if (_isLoading)
-                {
-                    <div class="d-flex justify-center my-6">
-                        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-                    </div>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Class="mb-3 text-muted">
-                        @(IsEdit 
-                            ? "Update this smart collection's name and dynamic search query rules." 
-                            : "Smart collections dynamically group media based on a search query.")
-                    </MudText>
-
-                    <MudTextField @bind-Value="_name"
-                                  Label="Collection Name"
-                                  Placeholder="e.g. 90s Comedy Movies, HBO Documentaries"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Class="mb-4"
-                                  AutoFocus="true" />
-
-                    <MudTextField @ref="_queryField"
-                                  @bind-Value="_query"
-                                  @bind-Value:after="OnQueryInputChanged"
-                                  Label="Search Query"
-                                  Placeholder="e.g. type:movie AND genre:Comedy"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Lines="5"
-                                  Immediate="true"
-                                  Class="query-input mb-1" />
-
-                    <!-- VALIDATION STATUS INDICATOR -->
-                    <div class="d-flex align-center gap-1 mb-2 px-1" style="min-height: 24px;">
-                        @if (string.IsNullOrWhiteSpace(_query))
-                        {
-                            <MudText Typo="Typo.caption" Class="text-muted" Style="font-size: 0.75rem;">
-                                Click terms from the dictionary to build your query.
-                            </MudText>
-                        }
-                        else if (_isValidating)
-                        {
-                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Style="width: 13px; height: 13px;" Class="mr-1" />
-                            <MudText Typo="Typo.caption" Class="text-muted" Style="font-size: 0.75rem;">Validating query...</MudText>
-                        }
-                        else if (!string.IsNullOrWhiteSpace(_validationError))
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error" Size="Size.Small" Style="font-size: 1rem;" />
-                            <MudText Typo="Typo.caption" Color="Color.Error" Style="font-size: 0.75rem;">@_validationError</MudText>
-                        }
-                        else if (_matchedCount.HasValue)
-                        {
-                            @if (_matchedCount.Value > 0)
-                            {
-                                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Color="Color.Success" Size="Size.Small" Style="font-size: 1rem;" />
-                                <MudText Typo="Typo.caption" Color="Color.Success" Class="font-weight-medium" Style="font-size: 0.75rem;">
-                                    Valid query · @_matchedCount.Value @(_matchedCount.Value == 1 ? "item matches" : "items match") in library
-                                </MudText>
-                            }
-                            else
-                            {
-                                <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Warning" Size="Size.Small" Style="font-size: 1rem;" />
-                                <MudText Typo="Typo.caption" Color="Color.Warning" Class="font-weight-medium" Style="font-size: 0.75rem;">
-                                    Valid syntax · 0 items match in library
-                                </MudText>
-                            }
-                        }
-                    </div>
-
-                    <div class="d-flex align-center justify-end mb-1">
-                        <MudButton Variant="@(_showHelper ? Variant.Filled : Variant.Outlined)"
-                                   Size="Size.Small"
-                                   Color="Color.Primary"
-                                   StartIcon="@(_showHelper ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
-                                   OnClick="ToggleHelper"
-                                   Style="text-transform: none;">
-                            @(_showHelper ? "Close Query Dictionary" : "Open Query Dictionary")
-                        </MudButton>
-                    </div>
-                }
-            </div>
-
-            <!-- FLYOUT PANE (RIGHT, LADO A LADO) -->
-            @if (_showHelper)
+        <div class="d-flex flex-column gap-3" style="width: 100%; min-width: 0; min-height: 380px;">
+            @if (_isLoading)
             {
-                <MudDivider Vertical="true" FlexItem="true" Class="mx-3" />
-                <div class="smart-collection-flyout-pane" style="flex: 1 1 0; min-width: 0; overflow-x: hidden;">
-                    <SearchQueryDictionaryPanel OnTermSelected="AppendTerm" OnClose="ToggleHelper" />
+                <div class="d-flex justify-center my-6">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
                 </div>
+            }
+            else
+            {
+                <MudTextField @bind-Value="_name"
+                              Label="@Loc["Label_Name"]"
+                              Placeholder="@Loc["Placeholder_Name"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Required="true"
+                              RequiredError="@Loc["Validation_NameRequired"]"
+                              AutoFocus="true" />
+
+                <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="_activeTab">
+                    <!-- ABA 1: CONSTRUTOR VISUAL DE REGRAS -->
+                    <MudTabPanel Text="@Loc["Tab_VisualBuilder"]" Icon="@Icons.Material.Filled.Tune">
+                        <div class="pt-3">
+                            <SmartCollectionRuleBuilder Rules="_rules"
+                                                        RulesChanged="OnRulesUpdated"
+                                                        OnRulesChanged="OnRulesChanged"
+                                                        MatchedCount="_matchedCount"
+                                                        IsLoadingCount="_isValidating"
+                                                        GeneratedQuery="_generatedQuery" />
+                        </div>
+                    </MudTabPanel>
+
+                    <!-- ABA 2: CONSULTA DIRETA LUCENE -->
+                    <MudTabPanel Text="@Loc["Tab_RawQuery"]" Icon="@Icons.Material.Filled.Code">
+                        <div class="pt-3">
+                            <MudTextField T="string"
+                                          @bind-Value="_rawQuery"
+                                          @bind-Value:after="OnRawQueryChanged"
+                                          Label="@Loc["Label_RawQuery"]"
+                                          Placeholder="@Loc["Placeholder_RawQuery"]"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Lines="4"
+                                          Immediate="true" />
+                        </div>
+                    </MudTabPanel>
+                </MudTabs>
             }
         </div>
     </DialogContent>
     <DialogActions>
-        <MudButton Color="Color.Default" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Primary" 
-                   Variant="Variant.Filled" 
-                   Disabled="@(string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_query) || _isSaving || _isLoading || _validationError != null)" 
+        <MudButton Color="Color.Default" OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Disabled="@(string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(EffectiveQuery) || _isSaving || _isLoading)"
                    OnClick="Save">
             @if (_isSaving)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
             }
-            @(IsEdit ? "Save Changes" : "Create Smart Collection")
+            @(IsEdit ? Loc["Button_Save"] : Loc["Button_Create"])
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -157,19 +87,22 @@
 
     private bool IsEdit => Id > 0;
 
-    private MudTextField<string> _queryField;
-    private string _name;
-    private string _query;
+    private string _name = string.Empty;
+    private string _rawQuery = string.Empty;
+    private string _generatedQuery = string.Empty;
+    private List<SmartCollectionRule> _rules = [];
+    private int _activeTab = 0;
+
     private bool _isLoading;
     private bool _isSaving;
-    private bool _showHelper;
-
-    private CancellationTokenSource _validationCts;
     private bool _isValidating;
-    private string _validationError;
-    private int? _matchedCount;
+    private int _matchedCount = 0;
 
-    private void ToggleHelper() => _showHelper = !_showHelper;
+    private CancellationTokenSource _debounceCts;
+
+    private string EffectiveQuery => _activeTab == 0
+        ? _generatedQuery
+        : _rawQuery;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -178,9 +111,10 @@
             if (!string.IsNullOrWhiteSpace(InitialName))
             {
                 _name = InitialName;
-                _query = InitialQuery;
+                _rawQuery = InitialQuery ?? string.Empty;
+                LoadRulesFromQuery(_rawQuery);
                 _isLoading = false;
-                _ = ValidateQueryAsync();
+                TriggerDebouncedValidation();
             }
             else
             {
@@ -192,18 +126,19 @@
                         sc =>
                         {
                             _name = sc.Name;
-                            _query = sc.Query;
-                            _ = ValidateQueryAsync();
+                            _rawQuery = sc.Query ?? string.Empty;
+                            LoadRulesFromQuery(_rawQuery);
+                            TriggerDebouncedValidation();
                         },
                         () =>
                         {
-                            Snackbar.Add("Smart collection not found", Severity.Error);
+                            Snackbar.Add(Loc["Msg_ErrorNotFound"], Severity.Error);
                             MudDialog.Cancel();
                         });
                 }
                 catch (Exception ex)
                 {
-                    Snackbar.Add($"Error loading smart collection: {ex.Message}", Severity.Error);
+                    Snackbar.Add(string.Format(Loc["Msg_ErrorPrefix"], ex.Message), Severity.Error);
                     MudDialog.Cancel();
                 }
                 finally
@@ -215,152 +150,136 @@
         else
         {
             _isLoading = false;
+            _rules =
+            [
+                new SmartCollectionRule(SmartCollectionRuleField.Genre, string.Empty, SmartCollectionRuleOperator.Equals, SmartCollectionBooleanConnector.And)
+            ];
+            UpdateGeneratedQuery();
         }
     }
 
-    private void OnQueryInputChanged()
+    private void LoadRulesFromQuery(string query)
     {
-        _validationCts?.Cancel();
-        _validationCts = new CancellationTokenSource();
-        var token = _validationCts.Token;
+        if (SmartCollectionQueryBuilder.TryParse(query, out List<SmartCollectionRule> parsed) && parsed.Count > 0)
+        {
+            _rules = parsed;
+            _activeTab = 0;
+        }
+        else
+        {
+            _rules = [];
+            _activeTab = 1;
+        }
+        UpdateGeneratedQuery();
+    }
+
+    private void UpdateGeneratedQuery()
+    {
+        _generatedQuery = SmartCollectionQueryBuilder.BuildQuery(_rules);
+    }
+
+    private void OnRulesUpdated(List<SmartCollectionRule> updatedRules)
+    {
+        _rules = updatedRules;
+        UpdateGeneratedQuery();
+    }
+
+    private void OnRulesChanged()
+    {
+        UpdateGeneratedQuery();
+        TriggerDebouncedValidation();
+    }
+
+    private void OnRawQueryChanged()
+    {
+        TriggerDebouncedValidation();
+    }
+
+    private void TriggerDebouncedValidation()
+    {
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = new CancellationTokenSource();
+        var token = _debounceCts.Token;
+
+        _isValidating = true;
+        StateHasChanged();
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(350, token);
-                await InvokeAsync(async () => await ValidateQueryAsync(token));
-            }
-            catch (OperationCanceledException) { }
-        }, token);
-    }
+                await Task.Delay(300, token);
+                string queryToValidate = EffectiveQuery;
 
-    private async Task ValidateQueryAsync(CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(_query))
-        {
-            _validationError = null;
-            _matchedCount = null;
-            _isValidating = false;
-            StateHasChanged();
-            return;
-        }
-
-        _isValidating = true;
-        _validationError = null;
-        StateHasChanged();
-
-        try
-        {
-            var result = await Mediator.Send(new ValidateSearchQuery(_query.Trim()), cancellationToken);
-            result.Match(
-                Left: error =>
+                int count = 0;
+                if (!string.IsNullOrWhiteSpace(queryToValidate))
                 {
-                    _validationError = error.Value;
-                    _matchedCount = null;
-                },
-                Right: count =>
+                    count = await Mediator.Send(new CountSmartCollectionItems(queryToValidate), token);
+                }
+
+                await InvokeAsync(() =>
                 {
-                    _validationError = null;
                     _matchedCount = count;
+                    _isValidating = false;
+                    StateHasChanged();
                 });
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (Exception ex)
-        {
-            _validationError = ex.Message;
-            _matchedCount = null;
-        }
-        finally
-        {
-            _isValidating = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task AppendTerm(string term)
-    {
-        if (string.IsNullOrWhiteSpace(_query))
-        {
-            _query = term;
-        }
-        else
-        {
-            var trimmed = _query.TrimEnd();
-            if (term is "AND" or "OR" or "NOT")
-            {
-                _query = $"{trimmed} {term} ";
             }
-            else if (term == "( )")
+            catch (OperationCanceledException)
             {
-                _query = $"{trimmed} ()";
-            }
-            else if (term == "\"\"")
-            {
-                _query = $"{trimmed} \"\"";
-            }
-            else
-            {
-                _query = $"{trimmed} {term}";
-            }
-        }
-
-        _ = ValidateQueryAsync();
-        StateHasChanged();
-        await Task.Yield();
-
-        if (_queryField != null)
-        {
-            await _queryField.FocusAsync();
-            try
-            {
-                await JsRuntime.InvokeVoidAsync("eval", 
-                    "(() => { const el = document.querySelector('.query-input textarea, .query-input input'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } })()");
+                // do nothing on cancel
             }
             catch
             {
-                // Fallback gracefully if eval is restricted
+                await InvokeAsync(() =>
+                {
+                    _matchedCount = 0;
+                    _isValidating = false;
+                    StateHasChanged();
+                });
             }
-        }
+        }, token);
     }
 
     private void Cancel() => MudDialog.Cancel();
 
     private async Task Save()
     {
-        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_query) || _validationError != null) return;
+        string queryToSave = EffectiveQuery;
+        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(queryToSave))
+        {
+            return;
+        }
 
         _isSaving = true;
         try
         {
             if (IsEdit)
             {
-                var result = await Mediator.Send(new UpdateSmartCollection(Id, _name.Trim(), _query.Trim()));
+                var result = await Mediator.Send(new UpdateSmartCollection(Id, _name.Trim(), queryToSave.Trim()));
                 result.Match(
                     Left: error =>
                     {
-                        Snackbar.Add($"Error updating smart collection: {error.Value}", Severity.Error);
+                        Snackbar.Add(string.Format(Loc["Msg_ErrorPrefix"], error.Value), Severity.Error);
                     },
                     Right: _ =>
                     {
-                        Snackbar.Add($"Smart collection '{_name}' updated successfully.", Severity.Success);
-                        MudDialog.Close(DialogResult.Ok(new SmartCollectionViewModel(Id, _name.Trim(), _query.Trim())));
+                        Snackbar.Add(string.Format(Loc["Msg_UpdateSuccess"], _name), Severity.Success);
+                        MudDialog.Close(DialogResult.Ok(new SmartCollectionViewModel(Id, _name.Trim(), queryToSave.Trim())));
                     });
             }
             else
             {
-                var result = await Mediator.Send(new CreateSmartCollection(_query.Trim(), _name.Trim()));
+                var result = await Mediator.Send(new CreateSmartCollection(queryToSave.Trim(), _name.Trim()));
                 result.Match(
                     Left: error =>
                     {
-                        Snackbar.Add($"Error creating smart collection: {error.Value}", Severity.Error);
+                        Snackbar.Add(string.Format(Loc["Msg_ErrorPrefix"], error.Value), Severity.Error);
                         return LanguageExt.Unit.Default;
                     },
                     Right: collection =>
                     {
-                        Snackbar.Add($"Smart collection '{collection.Name}' created successfully.", Severity.Success);
+                        Snackbar.Add(string.Format(Loc["Msg_CreateSuccess"], collection.Name), Severity.Success);
                         MudDialog.Close(DialogResult.Ok(collection));
                         return LanguageExt.Unit.Default;
                     });
@@ -368,7 +287,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Unexpected error: {ex.Message}", Severity.Error);
+            Snackbar.Add(string.Format(Loc["Msg_ErrorPrefix"], ex.Message), Severity.Error);
         }
         finally
         {
