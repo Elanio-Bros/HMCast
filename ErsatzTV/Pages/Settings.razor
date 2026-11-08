@@ -583,7 +583,7 @@
                                     {
                                         @foreach (var cpu in _troubleshootingInfo.Cpus)
                                         {
-                                            <MudText Typo="Typo.body2" Class="mb-1">• @cpu.Manufacturer @cpu.Name</MudText>
+                                            <MudText Typo="Typo.body2" Class="mb-1">@($"• {cpu.Manufacturer} {cpu.Name}")</MudText>
                                         }
                                     }
                                     else
@@ -598,7 +598,7 @@
                                     {
                                         @foreach (var gpu in _troubleshootingInfo.VideoControllers)
                                         {
-                                            <MudText Typo="Typo.body2" Class="mb-1">• @gpu.Manufacturer @gpu.Name</MudText>
+                                            <MudText Typo="Typo.body2" Class="mb-1">@($"• {gpu.Manufacturer} {gpu.Name}")</MudText>
                                         }
                                     }
                                     else

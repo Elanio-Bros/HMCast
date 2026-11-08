@@ -71,4 +71,7 @@
     <data name="Message_Success" xml:space="preserve">
         <value>Coleção externa '{0}' criada com sucesso.</value>
     </data>
+    <data name="Provider_Trakt" xml:space="preserve">
+        <value>Trakt</value>
+    </data>
 </root>

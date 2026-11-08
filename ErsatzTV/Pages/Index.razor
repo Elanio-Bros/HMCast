@@ -38,7 +38,7 @@
                     <div>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary text-uppercase font-weight-bold">@Loc["Card_ActiveChannels"]</MudText>
                         <MudText Typo="Typo.h3" Style="font-weight: 700; color: var(--mud-palette-success);">
-                            @(_dashboardData?.ActiveChannelsCount ?? 0) <span style="font-size: 1.1rem; color: var(--mud-palette-text-secondary); font-weight: normal;">/ @(_dashboardData?.TotalChannelsCount ?? 0)</span>
+                            @(_dashboardData?.ActiveChannelsCount ?? 0) <span style="font-size: 1.1rem; color: var(--mud-palette-text-secondary); font-weight: normal;">@($"/ {_dashboardData?.TotalChannelsCount ?? 0}")</span>
                         </MudText>
                     </div>
                     <MudAvatar Color="Color.Success" Variant="Variant.Filled" Rounded="true">
@@ -98,7 +98,7 @@
                     <div>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary text-uppercase font-weight-bold">@Loc["Card_TotalMedia"]</MudText>
                         <MudText Typo="Typo.h3" Style="font-weight: 700; color: var(--mud-palette-secondary);">
-                            @(_dashboardData?.TotalLibraryHours ?? 0) <span style="font-size: 1.1rem; color: var(--mud-palette-text-secondary); font-weight: normal;">h</span>
+                            @(_dashboardData?.TotalLibraryHours ?? 0) <span style="font-size: 1.1rem; color: var(--mud-palette-text-secondary); font-weight: normal;">@Loc["Unit_Hours"]</span>
                         </MudText>
                     </div>
                     <MudAvatar Color="Color.Secondary" Variant="Variant.Filled" Rounded="true">

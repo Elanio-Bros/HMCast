@@ -465,8 +465,8 @@
                                                 <MudText Typo="Typo.body2" Style="@(isElSelected ? "font-weight: 700;" : "")">@el.Name</MudText>
                                             </div>
                                             <div class="d-flex align-center gap-2">
-                                                <MudChip T="string" Size="Size.Small" Color="@(isElSelected ? Color.Primary : Color.Default)" Variant="Variant.Outlined">Z: @el.ZIndex</MudChip>
-                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@(Math.Round(el.Opacity * 100))%</MudChip>
+                                                <MudChip T="string" Size="Size.Small" Color="@(isElSelected ? Color.Primary : Color.Default)" Variant="Variant.Outlined">@($"Z: {el.ZIndex}")</MudChip>
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@($"{Math.Round(el.Opacity * 100)}%")</MudChip>
                                             </div>
                                         </div>
                                     </MudListItem>

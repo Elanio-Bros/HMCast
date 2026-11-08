@@ -39,26 +39,11 @@
     <data name="ButtonSettings" xml:space="preserve">
         <value>Settings</value>
     </data>
-    <data name="ButtonMediaSourcesLocal" xml:space="preserve">
-        <value>Local</value>
-    </data>
-    <data name="ButtonMediaSourcesEmby" xml:space="preserve">
-        <value>Emby</value>
-    </data>
-    <data name="ButtonMediaSourcesJellyfin" xml:space="preserve">
-        <value>Jellyfin</value>
-    </data>
-    <data name="ButtonMediaSourcesPlex" xml:space="preserve">
-        <value>Plex</value>
-    </data>
-    <data name="ButtonMediaLibraries" xml:space="preserve">
-        <value>Libraries</value>
+    <data name="ButtonMediaTvShows" xml:space="preserve">
+        <value>TV Shows</value>
     </data>
     <data name="ButtonMediaTrash" xml:space="preserve">
         <value>Trash</value>
-    </data>
-    <data name="ButtonMediaTvShows" xml:space="preserve">
-        <value>TV Shows</value>
     </data>
     <data name="ButtonMediaMovies" xml:space="preserve">
         <value>Movies</value>
@@ -66,73 +51,11 @@
     <data name="ButtonMediaMusic" xml:space="preserve">
         <value>Music</value>
     </data>
-    <data name="ButtonMediaOtherVideos" xml:space="preserve">
-        <value>Other Videos</value>
-    </data>
-    <data name="ButtonMediaSongs" xml:space="preserve">
-        <value>Songs</value>
-    </data>
-    <data name="ButtonMediaImages" xml:space="preserve">
-        <value>Images</value>
-    </data>
-    <data name="ButtonMediaRemoteStreams" xml:space="preserve">
-        <value>Remote Streams</value>
-    </data>
-    <data name="ButtonListsManualCollections" xml:space="preserve">
-        <value>Collections</value>
-    </data>
-    <data name="ButtonListsSmartCollections" xml:space="preserve">
-        <value>Smart Collections</value>
-    </data>
-
-    <data name="ButtonListsPlaylists" xml:space="preserve">
-        <value>Playlists</value>
-    </data>
-    <data name="ButtonScheduling" xml:space="preserve">
-        <value>Scheduling</value>
+    <data name="ButtonMediaLibraries" xml:space="preserve">
+        <value>Libraries</value>
     </data>
     <data name="ButtonSchedulingSchedules" xml:space="preserve">
         <value>Schedules</value>
-    </data>
-
-    <data name="ButtonSchedulingPlayouts" xml:space="preserve">
-        <value>Playouts</value>
-    </data>
-    <data name="ButtonSettingsFFmpeg" xml:space="preserve">
-        <value>FFmpeg</value>
-    </data>
-    <data name="ButtonSettingsLogging" xml:space="preserve">
-        <value>Logging</value>
-    </data>
-    <data name="ButtonSettingsHdHomeRun" xml:space="preserve">
-        <value>HDHomeRun</value>
-    </data>
-    <data name="ButtonSettingsScanner" xml:space="preserve">
-        <value>Scanner</value>
-    </data>
-    <data name="ButtonSettingsPlayout" xml:space="preserve">
-        <value>Playout</value>
-    </data>
-    <data name="ButtonSettingsUi" xml:space="preserve">
-        <value>UI</value>
-    </data>
-    <data name="ButtonSettingsXmltv" xml:space="preserve">
-        <value>XMLTV</value>
-    </data>
-    <data name="ButtonSupport" xml:space="preserve">
-        <value>Support</value>
-    </data>
-    <data name="ButtonSupportHealthChecks" xml:space="preserve">
-        <value>Health Checks</value>
-    </data>
-    <data name="ButtonSupportLogs" xml:space="preserve">
-        <value>Logs</value>
-    </data>
-    <data name="ButtonSupportTroubleshooting" xml:space="preserve">
-        <value>Troubleshooting</value>
-    </data>
-    <data name="LabelErsatzTVVersion" xml:space="preserve">
-        <value>ErsatzTV Legacy Version</value>
     </data>
     <data name="LabelSearchTargetChannel" xml:space="preserve">
         <value>Channel</value>
@@ -238,5 +161,8 @@
     </data>
     <data name="StatusStationIdle" xml:space="preserve">
         <value>STATION IDLE</value>
+    </data>
+    <data name="AppTitle" xml:space="preserve">
+        <value>HMCast 3.0</value>
     </data>
 </root>

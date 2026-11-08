@@ -71,4 +71,16 @@
     <data name="Msg_UrlCopied" xml:space="preserve">
         <value>URL copied: {0}</value>
     </data>
+    <data name="Feed_ChannelsM3u" xml:space="preserve">
+        <value>channels.m3u</value>
+    </data>
+    <data name="Feed_XmltvXml" xml:space="preserve">
+        <value>xmltv.xml</value>
+    </data>
+    <data name="Feed_DeviceXml" xml:space="preserve">
+        <value>device.xml</value>
+    </data>
+    <data name="Feed_LineupJson" xml:space="preserve">
+        <value>lineup.json</value>
+    </data>
 </root>

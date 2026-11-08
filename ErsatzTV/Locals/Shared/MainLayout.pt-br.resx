@@ -155,4 +155,7 @@
     <data name="StatusStationIdle" xml:space="preserve">
         <value>EMISSORA EM ESPERA</value>
     </data>
+    <data name="AppTitle" xml:space="preserve">
+        <value>HMCast 3.0</value>
+    </data>
 </root>

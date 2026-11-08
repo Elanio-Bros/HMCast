@@ -27,7 +27,7 @@
                     </MudTooltip>
                     <div>
                         <MudText Typo="Typo.h5" Class="font-weight-bold">@Loc["Page_Title"]</MudText>
-                        <MudText Typo="Typo.caption" Class="text-muted">#@Id</MudText>
+                        <MudText Typo="Typo.caption" Class="text-muted">@($"#{Id}")</MudText>
                     </div>
                 </div>
                 <div class="d-flex align-center gap-3">
@@ -310,7 +310,7 @@
                                                 <div class="d-flex align-center cursor-grab" style="cursor: grab;" title="@Loc["DragHandle_Tooltip"]">
                                                     <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Medium" Color="Color.Default" Class="mr-1 text-muted" />
                                                     <MudText Typo="Typo.caption" Class="font-weight-bold" Style="min-width: 28px;">
-                                                        #@(context.Index + 1)
+                                                        @($"#{context.Index + 1}")
                                                     </MudText>
                                                 </div>
                                                 <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-truncate">

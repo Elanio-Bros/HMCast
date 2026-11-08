@@ -86,4 +86,7 @@
     <data name="Label_LibraryIndexed" xml:space="preserve">
         <value>Acervo Indexado</value>
     </data>
+    <data name="Unit_Hours" xml:space="preserve">
+        <value>h</value>
+    </data>
 </root>
