@@ -36,4 +36,5 @@ public interface IProgramScheduleItemRequest
     bool RespectMediaSkipChapters { get; }
     bool FillCommercialGapsWithFillers { get; }
     int? ScreenLayoutId { get; }
+    List<ReplaceProgramScheduleItemCommercial> Commercials { get; }
 }

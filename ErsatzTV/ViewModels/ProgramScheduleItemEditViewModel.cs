@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using ErsatzTV.Annotations;
+using ErsatzTV.Application.Commercials;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core.Domain;
@@ -167,6 +168,7 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     public bool FillCommercialGapsWithFillers { get; set; } = true;
     public int? ScreenLayoutId { get; set; }
     public string ScreenLayoutName { get; set; }
+    public List<ItemCommercialEditModel> Commercials { get; set; } = [];
 
     public event PropertyChangedEventHandler PropertyChanged;
 

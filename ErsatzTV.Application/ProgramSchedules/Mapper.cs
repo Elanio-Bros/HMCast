@@ -1,3 +1,5 @@
+using System.Linq;
+using ErsatzTV.Application.Commercials;
 using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Application.ProgramSchedules;
@@ -71,7 +73,12 @@ internal static class Mapper
             RespectMediaSkipChapters = programScheduleItem.RespectMediaSkipChapters,
             FillCommercialGapsWithFillers = programScheduleItem.FillCommercialGapsWithFillers,
             ScreenLayoutId = programScheduleItem.ScreenLayoutId,
-            ScreenLayoutName = programScheduleItem.ScreenLayout?.Name
+            ScreenLayoutName = programScheduleItem.ScreenLayout?.Name,
+            Commercials = programScheduleItem.Commercials?.Select(c => new ItemCommercialViewModel(
+                c.Id,
+                c.CommercialPresetId,
+                c.CommercialPreset?.Name,
+                c.Placement)).ToList() ?? []
         };
     }
 }

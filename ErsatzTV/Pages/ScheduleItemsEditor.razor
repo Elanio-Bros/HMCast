@@ -1,6 +1,7 @@
 @page "/schedules/{Id:int}/items"
 @using System.Globalization
 @using ErsatzTV.Application.Artists
+@using ErsatzTV.Application.Commercials
 @using ErsatzTV.Application.MediaCollections
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.ProgramSchedules
@@ -8,6 +9,7 @@
 @using ErsatzTV.Application.Television
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Core.Scheduling
+@using ErsatzTV.Shared
 @using ErsatzTV.ViewModels
 @implements IDisposable
 @inject IMediator Mediator
@@ -352,6 +354,12 @@
                     </div>
                 }
             </div>
+
+            <MudDivider Class="my-4"/>
+
+            <ItemCommercialsEditor Commercials="_dialogCommercials"
+                                   CommercialsChanged="@(c => _dialogCommercials = c)"
+                                   Presets="_commercialPresets" />
         </MudContainer>
     </DialogContent>
     <DialogActions>
@@ -372,6 +380,7 @@
     private List<SmartCollectionViewModel> _smartCollections = [];
     private List<PlaylistViewModel> _playlists = [];
     private List<ScreenLayoutViewModel> _screenLayouts = [];
+    private List<CommercialPresetViewModel> _commercialPresets = [];
     private List<NamedMediaItemViewModel> _shows = [];
     private List<NamedMediaItemViewModel> _seasons = [];
     private List<NamedMediaItemViewModel> _artists = [];
@@ -403,6 +412,7 @@
     private bool _dialogIsRerun;
     private int? _dialogRerunWindowDays = 7;
     private int? _dialogScreenLayoutId;
+    private List<ItemCommercialEditModel> _dialogCommercials = [];
 
     public void Dispose()
     {
@@ -430,6 +440,7 @@
             _smartCollections = await Mediator.Send(new GetAllSmartCollections(), token);
             _playlists = await Mediator.Send(new GetAllPlaylists(), token);
             _screenLayouts = await Mediator.Send(new GetScreenLayouts(), token);
+            _commercialPresets = await Mediator.Send(new GetAllCommercialPresets(), token);
             _shows = await Mediator.Send(new GetAllTelevisionShows(), token);
             _seasons = await Mediator.Send(new GetAllTelevisionSeasons(), token);
             _artists = await Mediator.Send(new GetAllArtists(), token);
@@ -477,7 +488,8 @@
             IsRerun = vm.IsRerun,
             RerunWindowDays = vm.RerunWindowDays,
             ScreenLayoutId = vm.ScreenLayoutId,
-            ScreenLayoutName = vm.ScreenLayoutName ?? _screenLayouts.FirstOrDefault(l => l.Id == vm.ScreenLayoutId)?.Name
+            ScreenLayoutName = vm.ScreenLayoutName ?? _screenLayouts.FirstOrDefault(l => l.Id == vm.ScreenLayoutId)?.Name,
+            Commercials = vm.Commercials?.Select(c => new ItemCommercialEditModel(c)).ToList() ?? []
         };
     }
 
@@ -543,6 +555,7 @@
         _dialogIsRerun = false;
         _dialogRerunWindowDays = 7;
         _dialogScreenLayoutId = null;
+        _dialogCommercials = [];
 
         _isDialogOpen = true;
     }
@@ -611,6 +624,13 @@
         _dialogIsRerun = item.IsRerun;
         _dialogRerunWindowDays = item.RerunWindowDays ?? 7;
         _dialogScreenLayoutId = item.ScreenLayoutId;
+        _dialogCommercials = item.Commercials.Select(c => new ItemCommercialEditModel
+        {
+            Id = c.Id,
+            CommercialPresetId = c.CommercialPresetId,
+            CommercialPresetName = c.CommercialPresetName,
+            Placement = c.Placement
+        }).ToList();
 
         _isDialogOpen = true;
     }
@@ -726,7 +746,8 @@
             IsRerun = _dialogIsRerun,
             RerunWindowDays = _dialogIsRerun ? _dialogRerunWindowDays : null,
             ScreenLayoutId = _dialogScreenLayoutId,
-            ScreenLayoutName = _screenLayouts.FirstOrDefault(l => l.Id == _dialogScreenLayoutId)?.Name
+            ScreenLayoutName = _screenLayouts.FirstOrDefault(l => l.Id == _dialogScreenLayoutId)?.Name,
+            Commercials = _dialogCommercials.ToList()
         };
 
         if (_editingIndex.HasValue)
@@ -784,7 +805,8 @@
             TargetDuration: item.TargetDuration,
             RespectMediaSkipChapters: item.RespectMediaSkipChapters,
             FillCommercialGapsWithFillers: item.FillCommercialGapsWithFillers,
-            ScreenLayoutId: item.ScreenLayoutId
+            ScreenLayoutId: item.ScreenLayoutId,
+            Commercials: item.Commercials?.Select(c => new ReplaceProgramScheduleItemCommercial(c.CommercialPresetId, c.Placement)).ToList()
         )).ToList();
 
         var result = await Mediator.Send(new ReplaceProgramScheduleItems(Id, replaceItems), _cts.Token);

@@ -36,7 +36,12 @@ public record ReplaceProgramScheduleItem(
     TimeSpan? TargetDuration = null,
     bool RespectMediaSkipChapters = true,
     bool FillCommercialGapsWithFillers = true,
-    int? ScreenLayoutId = null) : IProgramScheduleItemRequest;
+    int? ScreenLayoutId = null,
+    List<ReplaceProgramScheduleItemCommercial> Commercials = null) : IProgramScheduleItemRequest;
+
+public record ReplaceProgramScheduleItemCommercial(
+    int CommercialPresetId,
+    CommercialBreakPlacement Placement);
 
 public record ReplaceProgramScheduleItems(int ProgramScheduleId, List<ReplaceProgramScheduleItem> Items) : IRequest<
     Either<BaseError, IEnumerable<ProgramScheduleItemViewModel>>>;

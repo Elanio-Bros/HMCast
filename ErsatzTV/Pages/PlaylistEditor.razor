@@ -1,4 +1,5 @@
 @page "/playlists/{Id:int}"
+@using ErsatzTV.Application.Commercials
 @using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaCards
 @using ErsatzTV.Application.MediaCollections
@@ -399,6 +400,13 @@
                                                 }
                                             </div>
                                         </div>
+
+                                        <!-- LINHA DE COMERCIAIS & VINHETAS -->
+                                        <div class="mt-2 pt-2" style="border-top: 1px dashed var(--mud-palette-lines-inputs);">
+                                            <ItemCommercialsEditor Commercials="context.Commercials"
+                                                                   CommercialsChanged="@(async _ => await PersistBatchAsync())"
+                                                                   Presets="_commercialPresets" />
+                                        </div>
                                     </MudPaper>
                                 </ItemRenderer>
                             </MudDropContainer>
@@ -447,6 +455,7 @@
     private List<PlaylistViewModel> _availablePlaylists = [];
     private PlaylistViewModel _selectedSourcePlaylist;
     private bool _isImportingPlaylist;
+    private List<CommercialPresetViewModel> _commercialPresets = [];
 
     public class PlaylistItemEditModel
     {
@@ -465,6 +474,7 @@
         public bool IncludeInProgramGuide { get; set; } = true;
         public bool IsRerun { get; set; }
         public int? RerunWindowDays { get; set; }
+        public List<ItemCommercialEditModel> Commercials { get; set; } = [];
 
         public string Title => MediaItemTitle ?? CollectionName ?? SmartCollectionName ?? $"Item #{Index + 1}";
     }
@@ -487,6 +497,7 @@
                 Some: async playlist =>
                 {
                     _playlistName = playlist.Name;
+                    _commercialPresets = await Mediator.Send(new GetAllCommercialPresets(), _cts.Token);
                     var items = await Mediator.Send(new GetPlaylistItems(Id), _cts.Token);
                     _items = items.OrderBy(i => i.Index).Select(vm => new PlaylistItemEditModel
                     {
@@ -503,7 +514,8 @@
                         PlayAll = vm.PlayAll,
                         IncludeInProgramGuide = vm.IncludeInProgramGuide,
                         IsRerun = vm.IsRerun,
-                        RerunWindowDays = vm.RerunWindowDays
+                        RerunWindowDays = vm.RerunWindowDays,
+                        Commercials = vm.Commercials?.Select(c => new ItemCommercialEditModel(c)).ToList() ?? []
                     }).ToList();
                 },
                 None: () =>
@@ -743,7 +755,8 @@
                     PlayAll = vm.PlayAll,
                     IncludeInProgramGuide = vm.IncludeInProgramGuide,
                     IsRerun = vm.IsRerun,
-                    RerunWindowDays = vm.RerunWindowDays
+                    RerunWindowDays = vm.RerunWindowDays,
+                    Commercials = vm.Commercials?.Select(c => new ItemCommercialEditModel(c)).ToList() ?? []
                 };
                 _items.Add(item);
             }
@@ -846,7 +859,8 @@
             it.PlayAll,
             it.IncludeInProgramGuide,
             it.IsRerun,
-            it.RerunWindowDays)).ToList();
+            it.RerunWindowDays,
+            it.Commercials?.Select(c => new ReplacePlaylistItemCommercial(c.CommercialPresetId, c.Placement)).ToList())).ToList();
 
         var result = await Mediator.Send(new ReplacePlaylistItems(Id, _playlistName.Trim(), itemsToReplace), _cts.Token);
         return result.Match(
@@ -884,7 +898,8 @@
                 it.PlayAll,
                 it.IncludeInProgramGuide,
                 it.IsRerun,
-                it.RerunWindowDays)).ToList();
+                it.RerunWindowDays,
+                it.Commercials?.Select(c => new ReplacePlaylistItemCommercial(c.CommercialPresetId, c.Placement)).ToList())).ToList();
 
             var result = await Mediator.Send(new ReplacePlaylistItems(Id, _playlistName.Trim(), itemsToReplace), _cts.Token);
             result.Match(

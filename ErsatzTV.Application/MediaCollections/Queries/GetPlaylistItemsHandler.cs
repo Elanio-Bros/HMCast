@@ -16,6 +16,8 @@ public class GetPlaylistItemsHandler(IDbContextFactory<TvContext> dbContextFacto
             .Filter(i => i.PlaylistId == request.PlaylistId)
             .Include(i => i.Collection)
             .Include(i => i.SmartCollection)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
             .Include(i => i.MediaItem)
             .ThenInclude(i => (i as Season).SeasonMetadata)
             .ThenInclude(sm => sm.Artwork)

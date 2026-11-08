@@ -1,3 +1,4 @@
+using ErsatzTV.Application.Commercials;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core.Domain;
 
@@ -15,4 +16,7 @@ public record PlaylistItemViewModel(
     bool PlayAll,
     bool IncludeInProgramGuide,
     bool IsRerun = false,
-    int? RerunWindowDays = null);
+    int? RerunWindowDays = null)
+{
+    public List<ItemCommercialViewModel> Commercials { get; init; } = new();
+}

@@ -242,6 +242,107 @@ public class ScheduleItemsTests
         }
     }
 
+    [Test]
+    public async Task ReplaceProgramScheduleItems_Should_Persist_Commercials_And_Reload_Intact()
+    {
+        int scheduleId;
+        int preset1Id;
+        int preset2Id;
+
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var schedule = new ProgramSchedule { Name = "Grade com Comerciais" };
+            var collection = new Collection { Name = "Coleção de Desenhos" };
+            var preset1 = new CommercialPreset { Name = "Comercial de Abertura", Kind = CommercialKind.Preroll };
+            var preset2 = new CommercialPreset { Name = "Comercial de Intervalo", Kind = CommercialKind.Midroll };
+
+            await dbContext.ProgramSchedules.AddAsync(schedule);
+            await dbContext.Collections.AddAsync(collection);
+            await dbContext.CommercialPresets.AddRangeAsync(preset1, preset2);
+            await dbContext.SaveChangesAsync();
+
+            scheduleId = schedule.Id;
+            preset1Id = preset1.Id;
+            preset2Id = preset2.Id;
+
+            var handler = new ReplaceProgramScheduleItemsHandler(_contextFactory, _channel.Writer);
+
+            var commercials = new List<ReplaceProgramScheduleItemCommercial>
+            {
+                new(preset1Id, CommercialBreakPlacement.BeforeItem),
+                new(preset2Id, CommercialBreakPlacement.MidrollChapters)
+            };
+
+            var item = new ReplaceProgramScheduleItem(
+                Index: 0,
+                StartType: StartType.Dynamic,
+                StartTime: null,
+                FixedStartTimeBehavior: null,
+                PlayoutMode: PlayoutMode.One,
+                CollectionType: CollectionType.Collection,
+                CollectionId: collection.Id,
+                SmartCollectionId: null,
+                MediaItemId: null,
+                PlaylistId: null,
+                SearchTitle: null,
+                SearchQuery: null,
+                PlaybackOrder: PlaybackOrder.Shuffle,
+                MarathonGroupBy: MarathonGroupBy.None,
+                MarathonShuffleGroups: false,
+                MarathonShuffleItems: false,
+                FillWithGroupMode: FillWithGroupMode.None,
+                MultipleCount: null,
+                Count: 1,
+                IsRerun: false,
+                RerunWindowDays: null,
+                CustomTitle: null,
+                GuideMode: GuideMode.Normal,
+                PreferredAudioLanguageCode: null,
+                PreferredAudioTitle: null,
+                PreferredSubtitleLanguageCode: null,
+                SubtitleMode: null,
+                DurationMode: ScheduleItemDurationMode.ContentDriven,
+                TargetDuration: null,
+                RespectMediaSkipChapters: true,
+                FillCommercialGapsWithFillers: true,
+                ScreenLayoutId: null,
+                Commercials: commercials
+            );
+
+            var result = await handler.Handle(
+                new ReplaceProgramScheduleItems(schedule.Id, new List<ReplaceProgramScheduleItem> { item }),
+                CancellationToken.None);
+
+            result.IsRight.ShouldBeTrue();
+            result.IfRight(items =>
+            {
+                var list = items.ToList();
+                list.Count.ShouldBe(1);
+                var vm = list[0];
+                vm.Commercials.Count.ShouldBe(2);
+                vm.Commercials[0].CommercialPresetId.ShouldBe(preset1Id);
+                vm.Commercials[0].CommercialPresetName.ShouldBe("Comercial de Abertura");
+                vm.Commercials[0].Placement.ShouldBe(CommercialBreakPlacement.BeforeItem);
+                vm.Commercials[1].CommercialPresetId.ShouldBe(preset2Id);
+                vm.Commercials[1].CommercialPresetName.ShouldBe("Comercial de Intervalo");
+                vm.Commercials[1].Placement.ShouldBe(CommercialBreakPlacement.MidrollChapters);
+            });
+        }
+
+        var getHandler = new GetProgramScheduleItemsHandler(_contextFactory);
+        var reloaded = await getHandler.Handle(new GetProgramScheduleItems(scheduleId), CancellationToken.None);
+
+        reloaded.Count.ShouldBe(1);
+        var reloadedItem = reloaded[0];
+        reloadedItem.Commercials.Count.ShouldBe(2);
+        reloadedItem.Commercials[0].CommercialPresetId.ShouldBe(preset1Id);
+        reloadedItem.Commercials[0].CommercialPresetName.ShouldBe("Comercial de Abertura");
+        reloadedItem.Commercials[0].Placement.ShouldBe(CommercialBreakPlacement.BeforeItem);
+        reloadedItem.Commercials[1].CommercialPresetId.ShouldBe(preset2Id);
+        reloadedItem.Commercials[1].CommercialPresetName.ShouldBe("Comercial de Intervalo");
+        reloadedItem.Commercials[1].Placement.ShouldBe(CommercialBreakPlacement.MidrollChapters);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

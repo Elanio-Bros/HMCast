@@ -1,0 +1,165 @@
+@using ErsatzTV.Application.Commercials
+@using ErsatzTV.Core.Domain
+@inject IMediator Mediator
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.ItemCommercialsEditor> Loc
+
+<div class="item-commercials-editor">
+    <div class="d-flex align-center gap-2 mb-2">
+        <div style="min-width: 180px;">
+            <MudSelect T="CommercialBreakPlacement"
+                       @bind-Value="_selectedPlacement"
+                       Label="@Loc["Label_Placement"]"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                <MudSelectItem Value="CommercialBreakPlacement.BeforeItem">@Loc["Placement_BeforeItem"]</MudSelectItem>
+                <MudSelectItem Value="CommercialBreakPlacement.MidrollChapters">@Loc["Placement_MidrollChapters"]</MudSelectItem>
+                <MudSelectItem Value="CommercialBreakPlacement.AfterItem">@Loc["Placement_AfterItem"]</MudSelectItem>
+                <MudSelectItem Value="CommercialBreakPlacement.GapFiller">@Loc["Placement_GapFiller"]</MudSelectItem>
+            </MudSelect>
+        </div>
+
+        <div class="flex-grow-1" style="min-width: 200px;">
+            <MudSelect T="int?"
+                       @bind-Value="_selectedPresetId"
+                       Label="@Loc["Label_Preset"]"
+                       Placeholder="@Loc["Select_Preset_Placeholder"]"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Clearable="true">
+                @foreach (CommercialPresetViewModel preset in _availablePresets)
+                {
+                    <MudSelectItem T="int?" Value="@preset.Id">@preset.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+
+        <MudTooltip Text="@Loc["Tooltip_Add"]">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Disabled="@(!_selectedPresetId.HasValue)"
+                       OnClick="AddCommercial">
+                @Loc["Button_Add"]
+            </MudButton>
+        </MudTooltip>
+    </div>
+
+    @if (Commercials != null && Commercials.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-2 pt-1">
+            @foreach (ItemCommercialEditModel commercial in Commercials)
+            {
+                <MudChip T="string"
+                         Color="@GetPlacementColor(commercial.Placement)"
+                         Variant="Variant.Filled"
+                         Size="Size.Medium"
+                         Class="px-2 py-1">
+                    <span class="mr-1">
+                        <strong>@GetPlacementLabel(commercial.Placement):</strong> @commercial.CommercialPresetName
+                    </span>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                   Size="Size.Small"
+                                   Color="Color.Inherit"
+                                   Class="pa-0 ml-1"
+                                   OnClick="@(() => RemoveCommercial(commercial))"
+                                   aria-label="@Loc["Tooltip_Remove"]" />
+                </MudChip>
+            }
+        </div>
+    }
+    else
+    {
+        <MudText Typo="Typo.caption" Class="text-muted">
+            @Loc["No_Commercials_Configured"]
+        </MudText>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public List<ItemCommercialEditModel> Commercials { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<List<ItemCommercialEditModel>> CommercialsChanged { get; set; }
+
+    [Parameter]
+    public List<CommercialPresetViewModel> Presets { get; set; }
+
+    private List<CommercialPresetViewModel> _availablePresets = [];
+    private CommercialBreakPlacement _selectedPlacement = CommercialBreakPlacement.BeforeItem;
+    private int? _selectedPresetId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Presets != null)
+        {
+            _availablePresets = Presets;
+        }
+        else if (_availablePresets.Count == 0)
+        {
+            _availablePresets = await Mediator.Send(new GetAllCommercialPresets());
+        }
+    }
+
+    private async Task AddCommercial()
+    {
+        if (!_selectedPresetId.HasValue)
+        {
+            return;
+        }
+
+        CommercialPresetViewModel preset = _availablePresets.FirstOrDefault(p => p.Id == _selectedPresetId.Value);
+        if (preset == null)
+        {
+            return;
+        }
+
+        Commercials ??= [];
+        Commercials.Add(new ItemCommercialEditModel
+        {
+            CommercialPresetId = preset.Id,
+            CommercialPresetName = preset.Name,
+            Placement = _selectedPlacement
+        });
+
+        _selectedPresetId = null;
+
+        if (CommercialsChanged.HasDelegate)
+        {
+            await CommercialsChanged.InvokeAsync(Commercials);
+        }
+    }
+
+    private async Task RemoveCommercial(ItemCommercialEditModel commercial)
+    {
+        if (Commercials == null)
+        {
+            return;
+        }
+
+        Commercials.Remove(commercial);
+
+        if (CommercialsChanged.HasDelegate)
+        {
+            await CommercialsChanged.InvokeAsync(Commercials);
+        }
+    }
+
+    private string GetPlacementLabel(CommercialBreakPlacement placement) => placement switch
+    {
+        CommercialBreakPlacement.BeforeItem => Loc["Placement_BeforeItem"],
+        CommercialBreakPlacement.MidrollChapters => Loc["Placement_MidrollChapters"],
+        CommercialBreakPlacement.AfterItem => Loc["Placement_AfterItem"],
+        CommercialBreakPlacement.GapFiller => Loc["Placement_GapFiller"],
+        _ => placement.ToString()
+    };
+
+    private static Color GetPlacementColor(CommercialBreakPlacement placement) => placement switch
+    {
+        CommercialBreakPlacement.BeforeItem => Color.Info,
+        CommercialBreakPlacement.MidrollChapters => Color.Warning,
+        CommercialBreakPlacement.AfterItem => Color.Success,
+        CommercialBreakPlacement.GapFiller => Color.Secondary,
+        _ => Color.Default
+    };
+}

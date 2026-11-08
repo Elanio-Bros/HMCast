@@ -1,3 +1,4 @@
+using ErsatzTV.Application.Commercials;
 using ErsatzTV.Application.MediaCollections;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core.Domain;
@@ -40,6 +41,7 @@ public record ProgramScheduleItemViewModel(
     public bool FillCommercialGapsWithFillers { get; init; } = true;
     public int? ScreenLayoutId { get; init; }
     public string ScreenLayoutName { get; init; }
+    public List<ItemCommercialViewModel> Commercials { get; init; } = new();
 
     public string Name => CollectionType switch
     {

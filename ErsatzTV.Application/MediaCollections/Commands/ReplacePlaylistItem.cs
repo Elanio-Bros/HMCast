@@ -13,4 +13,9 @@ public record ReplacePlaylistItem(
     bool PlayAll,
     bool IncludeInProgramGuide,
     bool IsRerun = false,
-    int? RerunWindowDays = null);
+    int? RerunWindowDays = null,
+    List<ReplacePlaylistItemCommercial> Commercials = null);
+
+public record ReplacePlaylistItemCommercial(
+    int CommercialPresetId,
+    CommercialBreakPlacement Placement);

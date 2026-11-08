@@ -24,6 +24,8 @@ public class GetProgramScheduleItemsHandler(IDbContextFactory<TvContext> dbConte
             .Include(i => i.SmartCollection)
             .Include(i => i.Playlist)
             .Include(i => i.ScreenLayout)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
             .Include(i => i.MediaItem)
             .ThenInclude(i => (i as Movie).MovieMetadata)
             .ThenInclude(mm => mm.Artwork)

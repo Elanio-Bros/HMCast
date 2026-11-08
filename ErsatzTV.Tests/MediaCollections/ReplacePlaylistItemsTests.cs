@@ -268,6 +268,66 @@ public class ReplacePlaylistItemsTests
         result.LeftToSeq().Head().Value.ShouldContain("[MediaItem] is required");
     }
 
+    [Test]
+    public async Task ReplacePlaylistItems_Should_Persist_Commercials_And_Reload_Intact()
+    {
+        int preset1Id;
+        int preset2Id;
+
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var preset1 = new CommercialPreset { Name = "Vinheta Inicial", Kind = CommercialKind.Preroll };
+            var preset2 = new CommercialPreset { Name = "Filler de Fim", Kind = CommercialKind.Filler };
+            await dbContext.CommercialPresets.AddRangeAsync(preset1, preset2);
+            await dbContext.SaveChangesAsync();
+
+            preset1Id = preset1.Id;
+            preset2Id = preset2.Id;
+        }
+
+        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+
+        var commercials = new List<ReplacePlaylistItemCommercial>
+        {
+            new(preset1Id, CommercialBreakPlacement.BeforeItem),
+            new(preset2Id, CommercialBreakPlacement.AfterItem)
+        };
+
+        var items = new List<ReplacePlaylistItem>
+        {
+            new(0, CollectionType.Movie, null, null, _movieAId, PlaybackOrder.Shuffle, 1, true, true, false, null, commercials)
+        };
+
+        Either<BaseError, List<PlaylistItemViewModel>> result = await handler.Handle(
+            new ReplacePlaylistItems(_playlistId, "Playlist com Comerciais", items),
+            CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        List<PlaylistItemViewModel> list = result.RightToSeq().Head();
+        list.Count.ShouldBe(1);
+        list[0].Commercials.Count.ShouldBe(2);
+        list[0].Commercials[0].CommercialPresetId.ShouldBe(preset1Id);
+        list[0].Commercials[0].CommercialPresetName.ShouldBe("Vinheta Inicial");
+        list[0].Commercials[0].Placement.ShouldBe(CommercialBreakPlacement.BeforeItem);
+        list[0].Commercials[1].CommercialPresetId.ShouldBe(preset2Id);
+        list[0].Commercials[1].CommercialPresetName.ShouldBe("Filler de Fim");
+        list[0].Commercials[1].Placement.ShouldBe(CommercialBreakPlacement.AfterItem);
+
+        var getHandler = new GetPlaylistItemsHandler(_contextFactory);
+        List<PlaylistItemViewModel> reloaded = await getHandler.Handle(
+            new GetPlaylistItems(_playlistId),
+            CancellationToken.None);
+
+        reloaded.Count.ShouldBe(1);
+        reloaded[0].Commercials.Count.ShouldBe(2);
+        reloaded[0].Commercials[0].CommercialPresetId.ShouldBe(preset1Id);
+        reloaded[0].Commercials[0].CommercialPresetName.ShouldBe("Vinheta Inicial");
+        reloaded[0].Commercials[0].Placement.ShouldBe(CommercialBreakPlacement.BeforeItem);
+        reloaded[0].Commercials[1].CommercialPresetId.ShouldBe(preset2Id);
+        reloaded[0].Commercials[1].CommercialPresetName.ShouldBe("Filler de Fim");
+        reloaded[0].Commercials[1].Placement.ShouldBe(CommercialBreakPlacement.AfterItem);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

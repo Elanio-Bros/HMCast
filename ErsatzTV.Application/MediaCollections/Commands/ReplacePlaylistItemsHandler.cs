@@ -38,6 +38,8 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
             .OrderBy(i => i.Index)
             .Include(i => i.Collection)
             .Include(i => i.SmartCollection)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
             .Include(i => i.MediaItem)
             .ThenInclude(i => (i as Season).SeasonMetadata)
             .ThenInclude(sm => sm.Artwork)
@@ -95,7 +97,12 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
             PlayAll = item.PlayAll,
             IncludeInProgramGuide = item.IncludeInProgramGuide,
             IsRerun = item.IsRerun,
-            RerunWindowDays = item.RerunWindowDays
+            RerunWindowDays = item.RerunWindowDays,
+            Commercials = item.Commercials?.Select(c => new PlaylistItemCommercial
+            {
+                CommercialPresetId = c.CommercialPresetId,
+                Placement = c.Placement
+            }).ToList() ?? new List<PlaylistItemCommercial>()
         };
 
     private static Task<Validation<BaseError, Playlist>> Validate(
@@ -111,6 +118,7 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
         CancellationToken cancellationToken) =>
         dbContext.Playlists
             .Include(b => b.Items)
+                .ThenInclude(i => i.Commercials)
             .SelectOneAsync(b => b.Id, b => b.Id == playlistId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("[PlaylistId] does not exist."));
 

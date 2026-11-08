@@ -47,7 +47,34 @@ public class ReplaceProgramScheduleItemsHandler(
             await channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Refresh), cancellationToken);
         }
 
-        return programSchedule.Items.Map(ProjectToViewModel);
+        List<ProgramScheduleItem> allItems = await dbContext.ProgramScheduleItems
+            .AsNoTracking()
+            .Where(psi => psi.ProgramScheduleId == programSchedule.Id)
+            .OrderBy(psi => psi.Index)
+            .Include(i => i.Collection)
+            .Include(i => i.SmartCollection)
+            .Include(i => i.Playlist)
+            .Include(i => i.ScreenLayout)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Movie).MovieMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Show).ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Artist).ArtistMetadata)
+            .ToListAsync(cancellationToken);
+
+        return allItems.Map(ProjectToViewModel);
     }
 
     private static Task<Validation<BaseError, ProgramSchedule>> Validate(

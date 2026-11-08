@@ -14,6 +14,7 @@ public abstract class ProgramScheduleItemCommandBase
         CancellationToken cancellationToken) =>
         dbContext.ProgramSchedules
             .Include(ps => ps.Items)
+                .ThenInclude(i => i.Commercials)
             .Include(ps => ps.Playouts)
             .SelectOneAsync(ps => ps.Id, ps => ps.Id == programScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("[ProgramScheduleId] does not exist."));
@@ -128,7 +129,12 @@ public abstract class ProgramScheduleItemCommandBase
             SubtitleMode = item.SubtitleMode,
             RespectMediaSkipChapters = item.RespectMediaSkipChapters,
             FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers,
-            ScreenLayoutId = item.ScreenLayoutId
+            ScreenLayoutId = item.ScreenLayoutId,
+            Commercials = item.Commercials?.Select(c => new ProgramScheduleItemCommercial
+            {
+                CommercialPresetId = c.CommercialPresetId,
+                Placement = c.Placement
+            }).ToList() ?? new List<ProgramScheduleItemCommercial>()
         };
     }
 

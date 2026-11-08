@@ -1,3 +1,5 @@
+using System.Linq;
+using ErsatzTV.Application.Commercials;
 using ErsatzTV.Application.Tree;
 using ErsatzTV.Core.Api.SmartCollections;
 using ErsatzTV.Core.Domain;
@@ -53,5 +55,12 @@ internal static class Mapper
             playlistItem.PlayAll,
             playlistItem.IncludeInProgramGuide,
             playlistItem.IsRerun,
-            playlistItem.RerunWindowDays);
+            playlistItem.RerunWindowDays)
+        {
+            Commercials = playlistItem.Commercials?.Select(c => new ItemCommercialViewModel(
+                c.Id,
+                c.CommercialPresetId,
+                c.CommercialPreset?.Name,
+                c.Placement)).ToList() ?? []
+        };
 }
