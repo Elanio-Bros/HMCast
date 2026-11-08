@@ -16,7 +16,7 @@ public class DowngradeHealthCheck(IDatabaseMigrations databaseMigrations) : Base
             return FailResult(
                 "Downgrade detected; THIS IS NOT SUPPORTED AND WILL IMPACT STABILITY",
                 "Downgrade detected",
-                new HealthCheckLink("https://ersatztv.org/docs/installation/#downgrading"));
+                new HealthCheckLink("https://hmcast.tv/docs/installation/#downgrading"));
         }
 
         return NotApplicableResult();

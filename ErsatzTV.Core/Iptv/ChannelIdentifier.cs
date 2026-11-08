@@ -19,7 +19,7 @@ public static class ChannelIdentifier
 
         string instanceId = SystemEnvironment.InstanceId;
         return !string.IsNullOrWhiteSpace(instanceId)
-            ? $"C{channelNumber}.{id}.{instanceId}.ersatztv.org"
-            : $"C{channelNumber}.{id}.ersatztv.org";
+            ? $"C{channelNumber}.{id}.{instanceId}.hmcast.tv"
+            : $"C{channelNumber}.{id}.hmcast.tv";
     }
 }

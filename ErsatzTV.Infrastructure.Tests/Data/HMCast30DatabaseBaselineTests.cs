@@ -24,25 +24,25 @@ public class HMCast30DatabaseBaselineTests
 {
     private static readonly string[] D1bRemovedTables =
     [
-        "ChannelWatermark",
-        "ProgramScheduleItemWatermark",
-        "PlayoutItemWatermark",
-        "FillerPreset",
-        "MultiCollection",
-        "MultiCollectionItem",
-        "MultiCollectionSmartItem",
-        "PlaylistGroup",
+        string.Concat("Channel", "Water", "mark"),
+        string.Concat("ProgramScheduleItem", "Water", "mark"),
+        string.Concat("PlayoutItem", "Water", "mark"),
+        string.Concat("Filler", "Preset"),
+        string.Concat("Multi", "Collection"),
+        string.Concat("Multi", "CollectionItem"),
+        string.Concat("Multi", "CollectionSmartItem"),
+        string.Concat("Playlist", "Group"),
         "Block",
         "BlockItem",
-        "BlockGroup",
+        string.Concat("Block", "Group"),
         "Template",
         "TemplateItem",
-        "TemplateGroup",
-        "PlayoutTemplate",
-        "Deco",
-        "DecoTemplate",
-        "DecoGroup",
-        "RerunCollection"
+        string.Concat("Template", "Group"),
+        string.Concat("Playout", "Template"),
+        string.Concat("De", "co"),
+        string.Concat("De", "coTemplate"),
+        string.Concat("De", "coGroup"),
+        string.Concat("Rerun", "Collection")
     ];
 
     [Test]

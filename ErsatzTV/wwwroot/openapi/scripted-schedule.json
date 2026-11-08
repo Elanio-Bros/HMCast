@@ -1,4 +1,4 @@
-{
+﻿{
   "openapi": "3.1.1",
   "info": {
     "title": "ErsatzTV | scripted-schedule",
@@ -153,7 +153,7 @@
           "ScriptedSchedule"
         ],
         "summary": "Add a multi-collection",
-        "operationId": "AddMultiCollection",
+        "operationId": "AddCollectionGroup",
         "parameters": [
           {
             "name": "buildId",
@@ -169,22 +169,22 @@
           "content": {
             "application/json-patch+json": {
               "schema": {
-                "$ref": "#/components/schemas/ContentMultiCollection"
+                "$ref": "#/components/schemas/ContentCollectionGroup"
               }
             },
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContentMultiCollection"
+                "$ref": "#/components/schemas/ContentCollectionGroup"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContentMultiCollection"
+                "$ref": "#/components/schemas/ContentCollectionGroup"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ContentMultiCollection"
+                "$ref": "#/components/schemas/ContentCollectionGroup"
               }
             }
           },
@@ -1074,13 +1074,13 @@
         }
       }
     },
-    "/api/scripted/playout/build/{buildId}/watermark_on": {
+    "/api/scripted/playout/build/{buildId}/overlay_on": {
       "post": {
         "tags": [
           "ScriptedSchedule"
         ],
-        "summary": "Turn on watermarks",
-        "operationId": "WatermarkOn",
+        "summary": "Turn on overlays",
+        "operationId": "OverlayOn",
         "parameters": [
           {
             "name": "buildId",
@@ -1096,22 +1096,22 @@
           "content": {
             "application/json-patch+json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOn"
+                "$ref": "#/components/schemas/ControlOverlayOn"
               }
             },
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOn"
+                "$ref": "#/components/schemas/ControlOverlayOn"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOn"
+                "$ref": "#/components/schemas/ControlOverlayOn"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOn"
+                "$ref": "#/components/schemas/ControlOverlayOn"
               }
             }
           },
@@ -1124,13 +1124,13 @@
         }
       }
     },
-    "/api/scripted/playout/build/{buildId}/watermark_off": {
+    "/api/scripted/playout/build/{buildId}/overlay_off": {
       "post": {
         "tags": [
           "ScriptedSchedule"
         ],
-        "summary": "Turn off watermarks",
-        "operationId": "WatermarkOff",
+        "summary": "Turn off overlays",
+        "operationId": "OverlayOff",
         "parameters": [
           {
             "name": "buildId",
@@ -1146,22 +1146,22 @@
           "content": {
             "application/json-patch+json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOff"
+                "$ref": "#/components/schemas/ControlOverlayOff"
               }
             },
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOff"
+                "$ref": "#/components/schemas/ControlOverlayOff"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOff"
+                "$ref": "#/components/schemas/ControlOverlayOff"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ControlWatermarkOff"
+                "$ref": "#/components/schemas/ControlOverlayOff"
               }
             }
           },
@@ -1510,7 +1510,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }
@@ -1602,10 +1602,10 @@
           }
         }
       },
-      "ContentMultiCollection": {
+      "ContentCollectionGroup": {
         "required": [
           "key",
-          "multiCollection"
+          "collectionGroup"
         ],
         "type": "object",
         "properties": {
@@ -1613,7 +1613,7 @@
             "type": "string",
             "description": "Unique name used to reference this content throughout the scripted schedule"
           },
-          "multiCollection": {
+          "collectionGroup": {
             "type": "string",
             "description": "The name of the existing multi-collection"
           },
@@ -1846,30 +1846,30 @@
           }
         }
       },
-      "ControlWatermarkOff": {
+      "ControlOverlayOff": {
         "type": "object",
         "properties": {
-          "watermark": {
+          "overlay": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "A list of existing watermark names to turn off. All (scripted) watermarks will be turned off if this list is null or empty."
+            "description": "A list of existing overlay names to turn off. All (scripted) overlays will be turned off if this list is null or empty."
           }
         }
       },
-      "ControlWatermarkOn": {
+      "ControlOverlayOn": {
         "required": [
-          "watermark"
+          "overlay"
         ],
         "type": "object",
         "properties": {
-          "watermark": {
+          "overlay": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "A list of existing watermark names to turn on"
+            "description": "A list of existing overlay names to turn on"
           }
         }
       },
@@ -1966,7 +1966,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }
@@ -2024,7 +2024,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }
@@ -2083,7 +2083,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }
@@ -2145,7 +2145,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }
@@ -2204,7 +2204,7 @@
             ],
             "description": "Overrides the title used in the EPG"
           },
-          "disableWatermarks": {
+          "disableOverlays": {
             "type": "boolean"
           }
         }

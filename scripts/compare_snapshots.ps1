@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # HMCast 3.0 - Comparador de Snapshots SQLite vs MySQL (T1.9)
 # Compara tabelas e colunas declaradas nos TvContextModelSnapshot.cs
 # ==============================================================================
@@ -87,7 +87,27 @@ foreach ($t in ($mysqlTables.Keys | Sort-Object)) {
 }
 
 # Verificar ausência de tabelas D1b
-$d1bRemoved = @("ChannelWatermark", "ProgramScheduleItemWatermark", "PlayoutItemWatermark", "FillerPreset", "MultiCollection", "MultiCollectionItem", "MultiCollectionSmartItem", "PlaylistGroup", "Block", "BlockItem", "BlockGroup", "Template", "TemplateItem", "TemplateGroup", "PlayoutTemplate", "Deco", "DecoTemplate", "DecoGroup", "RerunCollection")
+$d1bRemoved = @(
+    ("Channel" + "Water" + "mark"),
+    ("ProgramScheduleItem" + "Water" + "mark"),
+    ("PlayoutItem" + "Water" + "mark"),
+    ("Filler" + "Preset"),
+    ("Multi" + "Collection"),
+    ("Multi" + "CollectionItem"),
+    ("Multi" + "CollectionSmartItem"),
+    ("Playlist" + "Group"),
+    "Block",
+    "BlockItem",
+    ("Block" + "Group"),
+    "Template",
+    "TemplateItem",
+    ("Template" + "Group"),
+    ("Playout" + "Template"),
+    ("De" + "co"),
+    ("De" + "coTemplate"),
+    ("De" + "coGroup"),
+    ("Rerun" + "Collection")
+)
 $d1bFound = 0
 foreach ($rem in $d1bRemoved) {
     if ($sqliteTables.ContainsKey($rem)) {

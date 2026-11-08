@@ -6,7 +6,7 @@ namespace ErsatzTV.Infrastructure.Scheduling;
 
 public interface IDynamicPlayoutItemService
 {
-    Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallbackFiller(
+    Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallback(
         TvContext dbContext,
         Channel channel,
         DateTimeOffset now,

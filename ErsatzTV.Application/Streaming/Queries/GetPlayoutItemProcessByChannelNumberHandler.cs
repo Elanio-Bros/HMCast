@@ -230,7 +230,7 @@ SkipDbPlayoutItemQuery:
 
         if (maybePlayoutItem.LeftAsEnumerable().Any(e => e is UnableToLocatePlayoutItem))
         {
-            maybePlayoutItem = await _dynamicPlayoutItemService.CheckForFallbackFiller(
+            maybePlayoutItem = await _dynamicPlayoutItemService.CheckForFallback(
                 dbContext,
                 channel,
                 now,
@@ -238,7 +238,7 @@ SkipDbPlayoutItemQuery:
         }
 
 ResolveFallbackSlateDirect:
-        // HMCast 3.0: Se não encontrou playout item nem fallback filler tradicional (ou force fallback), aciona o Fallback Slate do Canal
+        // HMCast 3.0: Se não encontrou playout item nem fallback tradicional (ou force fallback), aciona o Fallback Slate do Canal
         if (maybePlayoutItem.LeftAsEnumerable().Any(e => e is UnableToLocatePlayoutItem or PlayoutItemDoesNotExistOnDisk))
         {
             Option<PlayoutItem> fallbackItem = await _channelFallbackSlateService.CreateFallbackPlayoutItem(

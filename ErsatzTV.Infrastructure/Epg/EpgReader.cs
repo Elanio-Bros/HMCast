@@ -8,7 +8,7 @@ namespace ErsatzTV.Infrastructure.Epg;
 public static class EpgReader
 {
     public const string XmlTvDateFormat = "yyyyMMddHHmmss zzz";
-    public const string XmlTvCustomNamespace = "https://ersatztv.org/xmltv/extensions";
+    public const string XmlTvCustomNamespace = "https://hmcast.tv/xmltv/extensions";
 
     public static List<EpgProgramme> FindProgrammesAt(Stream xmlStream, DateTimeOffset targetTime, int count)
     {

@@ -5,7 +5,7 @@ namespace ErsatzTV.Core.Troubleshooting;
 
 public static partial class TroubleshootingUpload
 {
-    public const string Url = "https://upload.ersatztv.org/v1/";
+    public const string Url = "https://upload.hmcast.tv/v1/";
 
     // server rejects unknown key sets; rename when recipients change
     public const string KeySet = "2026a";

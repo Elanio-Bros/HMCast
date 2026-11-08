@@ -1,13 +1,13 @@
 blank_issues_enabled: false
 contact_links:
   - name: Feature Requests
-    url: https://features.ersatztv.org
+    url: https://features.hmcast.tv
     about: Features
   - name: Contact
-    url: https://ersatztv.org/contact
+    url: https://hmcast.tv/contact
     about: Chat Options
   - name: Community
-    url: https://discuss.ersatztv.org
+    url: https://discuss.hmcast.tv
     about: Forum
   - name: Discussions
     url: https://github.com/ErsatzTV/ErsatzTV/discussions

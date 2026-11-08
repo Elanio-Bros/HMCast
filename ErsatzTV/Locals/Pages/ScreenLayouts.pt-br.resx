@@ -15,7 +15,7 @@
         <value>Catálogo de Screen Layouts</value>
     </data>
     <data name="Subtitle_Catalog" xml:space="preserve">
-        <value>Gerencie composições gráficas, marcas d'água, vinhetas e GC para canais e playouts.</value>
+        <value>Gerencie composições gráficas, logos de canal, vinhetas e GC para canais e playouts.</value>
     </data>
     <data name="Button_NewLayout" xml:space="preserve">
         <value>Novo Layout</value>

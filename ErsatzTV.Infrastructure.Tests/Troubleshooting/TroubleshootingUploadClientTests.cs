@@ -18,7 +18,7 @@ public class TroubleshootingUploadClientTests
     [Test]
     public async Task Should_send_one_tus_creation_with_upload_post()
     {
-        var handler = new FakeHandler(_ => Created("https://upload.ersatztv.org/v1/w4th3azcgk", Ciphertext.Length));
+        var handler = new FakeHandler(_ => Created("https://upload.hmcast.tv/v1/w4th3azcgk", Ciphertext.Length));
 
         Either<TroubleshootingUploadError, string> result = await Upload(handler, "26.11.3-abc");
 
@@ -56,10 +56,10 @@ public class TroubleshootingUploadClientTests
     }
 
     [TestCase(null)]
-    [TestCase("https://upload.ersatztv.org/v1/")]
-    [TestCase("https://upload.ersatztv.org/v1/W4TH3AZCGK")]
-    [TestCase("https://upload.ersatztv.org/v1/w4th3azcgu")]
-    [TestCase("https://upload.ersatztv.org/v1/../etc")]
+    [TestCase("https://upload.hmcast.tv/v1/")]
+    [TestCase("https://upload.hmcast.tv/v1/W4TH3AZCGK")]
+    [TestCase("https://upload.hmcast.tv/v1/w4th3azcgu")]
+    [TestCase("https://upload.hmcast.tv/v1/../etc")]
     public async Task Should_reject_invalid_id(string? location)
     {
         var handler = new FakeHandler(_ => Created(location, Ciphertext.Length));
@@ -72,7 +72,7 @@ public class TroubleshootingUploadClientTests
     [Test]
     public async Task Should_reject_short_offset()
     {
-        var handler = new FakeHandler(_ => Created("https://upload.ersatztv.org/v1/w4th3azcgk", Ciphertext.Length - 1));
+        var handler = new FakeHandler(_ => Created("https://upload.hmcast.tv/v1/w4th3azcgk", Ciphertext.Length - 1));
 
         Either<TroubleshootingUploadError, string> result = await Upload(handler);
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ersatztv.org/sequential-schedule.schema.json",
+  "$id": "https://hmcast.tv/sequential-schedule.schema.json",
   "title": "Sequential Schedule Import",
   "description": "An ErsatzTV sequential schedule import definition",
   "type": "object",
@@ -47,8 +47,7 @@
                 { "$ref": "#/$defs/control/shuffleSequenceInstruction" },
                 { "$ref": "#/$defs/control/skipItemsInstruction" },
                 { "$ref": "#/$defs/control/skipToItemInstruction" },
-                { "$ref": "#/$defs/control/waitUntilInstruction" },
-                { "$ref": "#/$defs/control/watermarkInstruction" }
+                { "$ref": "#/$defs/control/waitUntilInstruction" }
               ]
             },
             "minItems": 1
@@ -170,8 +169,7 @@
           "all": { "type": "null" },
           "content": { "type": "string" },
           "custom_title": { "type": "string" },
-          "filler_kind": { "$ref": "#/$defs/enums/filler_kind" },
-          "disable_watermarks": { "type": "boolean" }
+          "filler_kind": { "$ref": "#/$defs/enums/filler_kind" }
         },
         "required": [ "all", "content" ],
         "additionalProperties": false
@@ -182,8 +180,7 @@
           "count": { "type": ["integer", "string"] },
           "content": { "type": "string" },
           "custom_title": { "type": "string" },
-          "filler_kind": { "$ref": "#/$defs/enums/filler_kind" },
-          "disable_watermarks": { "type": "boolean" }
+          "filler_kind": { "$ref": "#/$defs/enums/filler_kind" }
         },
         "required": [ "count", "content" ],
         "additionalProperties": false
@@ -199,8 +196,7 @@
           "offline_tail": { "type": "boolean" },
           "stop_before_end": { "type": "boolean" },
           "filler_kind": { "$ref": "#/$defs/enums/filler_kind" },
-          "custom_title": { "type": "string" },
-          "disable_watermarks": { "type": "boolean" }
+          "custom_title": { "type": "string" }
         },
         "required": [ "duration", "content" ],
         "additionalProperties": false
@@ -216,8 +212,7 @@
           "discard_attempts": { "type": "integer" },
           "stop_before_end": { "type": "boolean" },
           "filler_kind": { "$ref": "#/$defs/enums/filler_kind" },
-          "custom_title": { "type": "string" },
-          "disable_watermarks": { "type": "boolean" }
+          "custom_title": { "type": "string" }
         },
         "required": [ "pad_to_next", "content" ],
         "additionalProperties": false
@@ -234,8 +229,7 @@
           "discard_attempts": { "type": "integer" },
           "stop_before_end": { "type": "boolean" },
           "filler_kind": { "$ref": "#/$defs/enums/filler_kind" },
-          "custom_title": { "type": "string" },
-          "disable_watermarks": { "type": "boolean" }
+          "custom_title": { "type": "string" }
         },
         "required": [ "pad_until", "content" ],
         "additionalProperties": false
@@ -357,15 +351,6 @@
           "rewind_on_reset": { "type": "boolean" }
         },
         "required": [ "wait_until" ],
-        "additionalProperties": false
-      },
-      "watermarkInstruction": {
-        "type": "object",
-        "properties": {
-          "watermark": { "type": "boolean" },
-          "name": { "type": "string" }
-        },
-        "required": [ "watermark" ],
         "additionalProperties": false
       }
     }

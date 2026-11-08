@@ -15,7 +15,7 @@
         <value>Screen Layouts Catalog</value>
     </data>
     <data name="Subtitle_Catalog" xml:space="preserve">
-        <value>Manage graphic compositions, watermarks, overlays and CG for channels and playouts.</value>
+        <value>Manage graphic compositions, station bugs, overlays and CG for channels and playouts.</value>
     </data>
     <data name="Button_NewLayout" xml:space="preserve">
         <value>New Layout</value>

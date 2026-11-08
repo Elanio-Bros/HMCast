@@ -19,12 +19,12 @@ public class ChannelIdentifierTests
         actual.ShouldBe(expected);
     }
 
-    [TestCase("1.23", "C1.23.150.ersatztv.org")]
-    [TestCase("12.3", "C12.3.198.ersatztv.org")]
-    [TestCase("123", "C123.246.ersatztv.org")]
-    [TestCase("1.24", "C1.24.151.ersatztv.org")]
-    [TestCase("12.4", "C12.4.199.ersatztv.org")]
-    [TestCase("124", "C124.247.ersatztv.org")]
+    [TestCase("1.23", "C1.23.150.hmcast.tv")]
+    [TestCase("12.3", "C12.3.198.hmcast.tv")]
+    [TestCase("123", "C123.246.hmcast.tv")]
+    [TestCase("1.24", "C1.24.151.hmcast.tv")]
+    [TestCase("12.4", "C12.4.199.hmcast.tv")]
+    [TestCase("124", "C124.247.hmcast.tv")]
     public void TestNew(string channelNumber, string expected)
     {
         string actual = ChannelIdentifier.FromNumber(channelNumber);

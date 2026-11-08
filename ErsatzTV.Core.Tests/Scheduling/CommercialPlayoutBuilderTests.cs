@@ -451,7 +451,7 @@ public class CommercialPlayoutBuilderTests
             MediaVersions = [new MediaVersion { Duration = TimeSpan.FromMinutes(15) }]
         };
 
-        var fillerPreset = new CommercialPreset
+        var commercialPreset = new CommercialPreset
         {
             Id = 7,
             Name = "Block Filler",
@@ -473,7 +473,7 @@ public class CommercialPlayoutBuilderTests
             [
                 new ProgramScheduleItemCommercial
                 {
-                    CommercialPreset = fillerPreset,
+                    CommercialPreset = commercialPreset,
                     Placement = CommercialBreakPlacement.GapFiller
                 }
             ]

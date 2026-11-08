@@ -32,7 +32,7 @@ public class DynamicPlayoutItemService(
 #endif
 #pragma warning restore CA1805
 
-    public Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallbackFiller(
+    public Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallback(
         TvContext dbContext,
         Channel channel,
         DateTimeOffset now,

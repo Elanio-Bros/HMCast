@@ -502,7 +502,7 @@ public class InternalController : StreamingControllerBase
         foreach (var channel in maybeChannel)
         {
             Either<BaseError, PlayoutItemWithPath> maybePlayoutItem =
-                await _dynamicPlayoutItemService.CheckForFallbackFiller(
+                await _dynamicPlayoutItemService.CheckForFallback(
                     dbContext,
                     channel,
                     now,

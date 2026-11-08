@@ -27,7 +27,7 @@
         <value>Visual Elements and Layers</value>
     </data>
     <data name="Section2_Item_Image" xml:space="preserve">
-        <value>Images and Logos (transparent PNG/WebP): station watermarks, content ratings, and corner bugs placed precisely in safe zones.</value>
+        <value>Images and Logos (transparent PNG/WebP): station logos, content ratings, and corner bugs placed precisely in safe zones.</value>
     </data>
     <data name="Section2_Item_Video" xml:space="preserve">
         <value>Videos and Animations (alpha WebM / MP4): animated stingers, lower-third graphics, and promos with transparency.</value>

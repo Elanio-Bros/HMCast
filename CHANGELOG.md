@@ -15,9 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - Next engine:
-  - Watermark-only graphics canvases render just the area the watermarks cover instead of the full frame
-    - This reduces CPU use and GPU upload for animated or opacity-expression watermarks
-    - This is currently limited to local watermarks; remote/URL watermarks will still send the full frame
+  - Overlay-only graphics canvases render just the area the overlays cover instead of the full frame
+    - This reduces CPU use and GPU upload for animated or opacity-expression overlays
+    - This is currently limited to local overlays; remote/URL overlays will still send the full frame
   - Remove VideoToolbox `h264` encoder workaround that stripped A53 closed captions
     - This is no longer needed with ErsatzTV-ffmpeg `8.1.2-5`
 - Use ErsatzTV-ffmpeg `8.1.2-5` in docker images, Windows packages and macOS packages
@@ -57,7 +57,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [26.11.2] - 2026-10-13
 ### Changed
-- Graphics engine: decode image and watermark elements with SkiaSharp instead of ImageSharp
+- Graphics engine: layoutde image and overlay elements with SkiaSharp instead of ImageSharp
   - TIFF, TGA, PBM and QOI images are no longer supported
 - Next engine:
   - Software scaling now defaults to `bicubic` instead of `fast_bilinear`, which reduces aliasing when downscaling
@@ -77,15 +77,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Next engine:
   - Linux/macOS: fix channels failing to locate playout items after the config folder is copied or restored with a tool that replaces symlinks with real folders (e.g. `cp -L`, `rsync -L`)
     - Failures to link the current playout folder are now logged instead of silently ignored
-  - VAAPI: fix playback freezing at the end of some items on channels with an `Intermittent` watermark
+  - VAAPI: fix playback freezing at the end of some items on channels with an `Intermittent` overlay
     - Most common with music videos, whose audio often runs slightly longer than their video
     - The log showed `channel ... terminated after ffmpeg stall`
   - VAAPI: fix `hevc` streams hanging on content with embedded (A53) closed captions with Mesa before 26.2.3
     - Captions are left out of `hevc` output on those Mesa versions; update Mesa to keep them
   - Always encode 4:2:0 output, which many clients require
     - Still images and song backgrounds were previously encoded as 4:4:4 by software encoders
-  - NVIDIA: fix streams failing with a watermark in `yuva420p` (e.g. lossy WebP with transparency) and opacity below 100%
-  - NVIDIA: fix streams with a watermark failing when encoding with software (e.g. `mpeg2video`)
+  - NVIDIA: fix streams failing with a overlay in `yuva420p` (e.g. lossy WebP with transparency) and opacity below 100%
+  - NVIDIA: fix streams with a overlay failing when encoding with software (e.g. `mpeg2video`)
   - VideoToolbox: fix streams failing to encode to h264 when they contain embedded (A53) closed captions
   - QSV: fix completely green output with legacy Intel encoders
   - Fix fallback filler playback with filler content that has no audio
@@ -152,19 +152,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - This fixes playback failures caused by e.g. embedded subtitles longer than the video itself
 - Ask for confirmation before deep scanning a library or external collections
 - Next engine:
-  - Improve watermark quality with VAAPI and QSV by avoiding an unnecessary lossy color conversion
-  - Optimize intermittent watermarks by converting the watermark image once instead of on every frame
+  - Improve overlay quality with VAAPI and QSV by avoiding an unnecessary lossy color conversion
+  - Optimize intermittent overlays by converting the overlay image once instead of on every frame
   - FFmpeg Profiles with `Normalize Video` or `Normalize Audio` disabled now copy that stream; they were previously transcoded to `h264` / `aac`
     - Items that cannot be copied are transcoded using the profile's settings
       - e.g. items with burned-in subtitles, still images, and source codecs that are not copied by default
       - `h264` / `hevc` video can be copied by default, `aac` / `ac3` / `eac3` / `mp3` audio can be copied by default
       - These items are transcoded without hardware acceleration; to use hardware acceleration, set `accel` in a channel config overlay
-        - e.g. `{"version":"https://ersatztv.org/channel/version/0.1.0","normalization":{"video":{"accel":"qsv"}}}`
-    - Watermarks and graphics are not applied to copied video, matching the legacy engine
+        - e.g. `{"version":"https://hmcast.tv/channel/version/0.1.0","normalization":{"video":{"accel":"qsv"}}}`
+    - Overlays and graphics are not applied to copied video, matching the legacy engine
     - Loudness normalization is never applied to copied audio
-  - **BREAKING**: channel config overlays (`next/channel-config-overlays/default.json` and `{number}.json` in ETV's config folder) must include `"version": "https://ersatztv.org/channel/version/0.1.0"`
+  - **BREAKING**: channel config overlays (`next/channel-config-overlays/default.json` and `{number}.json` in ETV's config folder) must include `"version": "https://hmcast.tv/channel/version/0.1.0"`
     - Overlays without this version are rejected, and the channel will not start
-    - e.g. `{"version":"https://ersatztv.org/channel/version/0.1.0","fallback":{"show_error":false}}`
+    - e.g. `{"version":"https://hmcast.tv/channel/version/0.1.0","fallback":{"show_error":false}}`
     - Overlays that used `"format": null` to copy should use `"mode": "copy"` instead
 
 ### Fixed
@@ -181,8 +181,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - VideoToolbox: fix missing sample aspect ratio in H264 output
   - NVIDIA: fix ffmpeg warning when CUDA and Vulkan are used together
   - Fix AMD VAAPI hardware acceleration when FFmpeg Profile is configured with VAAPI Driver `Default`
-  - Fix performance regression with permanent and intermittent watermarks by overlaying them directly instead of using the graphics engine
-  - Fix watermark opacity having no effect on images without transparency (e.g. JPG)
+  - Fix performance regression with permanent and intermittent overlays by overlaying them directly instead of using the graphics engine
+  - Fix overlay opacity having no effect on images without transparency (e.g. JPG)
   - Fix subtitle selection preferring embedded text subtitles that have not been extracted
     - These subtitles were selected over usable sidecar subtitles, and then dropped, leaving no subtitles
     - The FFmpeg `Use Embedded Subtitles` setting is now respected by next engine channels
@@ -219,11 +219,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Next engine:
   - Add full graphics engine support
   - Add hardware-accelerated padding for QSV on Windows, Linux and Docker (note that this requires the latest ETV custom ffmpeg build)
-  - Enable `av1`, `vc1`, `vp8`, `vp9` hardware decoding using QSV when supported by GPU
+  - Enable `av1`, `vc1`, `vp8`, `vp9` hardware layoutding using QSV when supported by GPU
   - Add hardware-accelerated HDR10 tonemapping using QSV when supported by GPU
   - Add AMF capability detection (AMD on Windows)
-  - Add AMF hardware-accelerated decoding for AV1, H264, HEVC, MPEG2, VC1, VP9
-    - MPEG2 hardware decoding requires the latest ETV custom ffmpeg build
+  - Add AMF hardware-accelerated layoutding for AV1, H264, HEVC, MPEG2, VC1, VP9
+    - MPEG2 hardware layoutding requires the latest ETV custom ffmpeg build
   - Add AMF hardware-accelerated scaling
   - Add AMF hardware-accelerated tonemap
   - Auto-select best AMF (AMD) device in multi-gpu systems
@@ -342,8 +342,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Add `Streaming Engine` dropdown to playback troubleshooter to support troubleshooting Next engine playback
 - Next engine
-  - Use `overlay_qsv` for hardware-accelerated watermarks and image subtitles
-  - Support multiple watermarks (still only `permanent` and `intermittent` modes, not `opacity expression`)
+  - Use `overlay_qsv` for hardware-accelerated overlays and image subtitles
+  - Support multiple overlays (still only `permanent` and `intermittent` modes, not `opacity expression`)
   - Support image graphics elements that do not use an opacity expression
 
 ### Changed
@@ -379,7 +379,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Bundle new ffmpeg 8.1.2 build that is patched to fix QSV on Windows
-- Fix regression from `v26.2.0` that caused channel logo watermarks to be ignored when the logo is a url
+- Fix regression from `v26.2.0` that caused channel logo overlays to be ignored when the logo is a url
   - This affected external logo urls and generated channel logos
 - Maintain collection progress when refreshing a classic playout containing playlists
 - Fix UI bug where on-demand channels would always show out of date gaps (unscheduled time)
@@ -468,7 +468,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - When you see logs like `No orphaned actors to delete` and `No orphaned artwork to delete`, you can then reclaim disk space by:
     - Stopping ErsatzTV Legacy
     - Running `sqlite3 ersatztv.sqlite3 'PRAGMA wal_checkpoint(TRUNCATE); VACUUM;'` in your config folder
-- Fix Next Engine playout sync when channel is configured to use channel logo as watermark
+- Fix Next Engine playout sync when channel is configured to use channel logo as overlay
 
 ## [26.5.0] - 2026-05-08
 ### Added
@@ -513,21 +513,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - This will drift playback from the wall clock as slugs are not scheduled in the playout, but are inserted dynamically during playback
   - If this feature turns out to be popular, methods to correct the drift may be investigated
 - Add `ETV_INSTANCE_ID` environment variable to disambiguate EPG data from multiple ErsatzTV instances
-  - When set, the value will be used in channel identifiers before the final `.ersatztv.org`
+  - When set, the value will be used in channel identifiers before the final `.hmcast.tv`
 - Show warning message when selecting audio format `aac (latm)` for general streaming use when it is only intended for DVB-C
 
 ### Changed
 - Move dark/light mode toggle to **Settings** > **UI**
 - Use latest (non-deprecated) authorization method with Jellyfin API
-- Replace direct Discord links with new contact page https://ersatztv.org/contact which also includes other options like Matrix
+- Replace direct Discord links with new contact page https://hmcast.tv/contact which also includes other options like Matrix
 - Lower GOP size and keyframe interval from four seconds to two seconds in accordance with HLS2 draft spec recommendations
 
 ### Fixed
 - Improve stability of playback orders `Shuffle` and `Shuffle in Order` over time
 - Fix Trakt list sync
-- Fix some cases of QSV audio/video desync when *not* seeking by using software decode
+- Fix some cases of QSV audio/video desync when *not* seeking by using software layoutde
   - This only applies to content that *might* be problematic (using a heuristic)
-- NVIDIA: force software decode of 10-bit h264 content since hardware decode is unsupported by ffmpeg until version 8
+- NVIDIA: force software layoutde of 10-bit h264 content since hardware layoutde is unsupported by ffmpeg until version 8
 - Graphics engine: fix stream seek value used throughout graphics engine
   - This should fix loading EPG data when used with chapters/mid-roll
   - This should also fix graphics element visibility when using start_seconds on content with chapters/mid-roll
@@ -669,7 +669,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix playback of certain BT.2020 content
 - Use playlist item count when using a playlist as filler (instead of a fixed count of 1 for each playlist item)
 - NVIDIA:
-  - Fix stream failure with certain content that should decode in hardware but falls back to software
+  - Fix stream failure with certain content that should layoutde in hardware but falls back to software
   - Fix stream failure with content that changes color metadata mid-stream
 - Fix stream failure when configured fallback filler collection is empty
 - Fix high CPU when errors are displayed; errors will now work ahead before throttling to realtime, similar to primary content
@@ -754,9 +754,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix block history being removed when it is still needed for mirror channel
   - This caused playout build errors like "Unable to locate history for playout item"
 - Fix crashes due to invalid smart collection searches, e.g. `smart_collection:"this collection does not exist"`
-- Fix UI crash when editing block playout that has default deco
+- Fix UI crash when editing block playout that has default layout
 - Fix playback failure when seeking content with certain DTS audio (e.g. DTS-HD MA)
-- Properly set explicit audio decoder on combined audio and video input file
+- Properly set explicit audio layoutder on combined audio and video input file
 - Fix building sequential schedules across a UTC offset change
 - Fix block start time calculation across a UTC offset change
 - Fix classic schedule start time calculation across a UTC offset change
@@ -778,7 +778,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add toggle to hide/show disabled channels in channel list
 - Add disabled text color and `(D)` and `(H)` labels for disabled and hidden channels in channel list
 - Graphics engine: fix subtitle path escaping and font loading
-- Fix corrupt output (green artifacts) when decoding certain 10-bit content using AMD Polaris GPUs
+- Fix corrupt output (green artifacts) when layoutding certain 10-bit content using AMD Polaris GPUs
 - Work around sequential schedule validation limit (1000/hr by Newtonsoft.Json.Schema library)
   - Playout builds now use JsonSchema.Net library which has no validation limit
   - Validation tool in the UI still uses Newtonsoft.Json.Schema (with 1000/hr limit) as the error output is easier to understand
@@ -835,7 +835,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix NVIDIA startup errors on arm64
 - Fix remote stream durations in playouts created using block, sequential or scripted schedules
 - Fix playback troubleshooting selecting a subtitle even with no subtitle stream selected in the UI
-- Fix intermittent watermark opacity
+- Fix intermittent overlay opacity
 - Improve reliability of live remote streams; they should transcode closer to realtime in most cases
 - Dramatically improve stream startup time
 - VAAPI: fix scaling image-based subtitles (e.g. dvdsub)
@@ -846,9 +846,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix QSV audio sync
 - Fix QSV capability detection on Linux using non-drm displays (e.g. wayland)
 - Fix playlist filtering bug that made HLS Segmenter more likely to fail when streaming for multiple hours
-- Fix NVIDIA overlaying text subtitles and permanent watermark on 10-bit content
-- Fix UI error adding deco
-- Fix UI error editing watermarks and graphics elements on blocks
+- Fix NVIDIA overlaying text subtitles and permanent overlay on 10-bit content
+- Fix UI error adding layout
+- Fix UI error editing overlays and graphics elements on blocks
 - Fix showing playout build failure details when resetting a playout
 - Fix scheduling auto-generated trakt list playlists that contain shows
 - Fix playout builder getting stuck (forever) on block item with an empty collection
@@ -857,7 +857,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix building scripted schedules across a UTC offset change
 
 ### Changed
-- Do not use graphics engine for single, permanent watermark
+- Do not use graphics engine for single, permanent overlay
 - Rename `YAML Validation` tool to `Sequential Schedule Validation`
 - Greatly reduce debug log spam during playout builds by logging summaries of certain warnings at the end
 - Remove *experimental* `HLS Segmenter V2` streaming mode; it is not possible to maintain quality output using this mode
@@ -877,7 +877,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Do not allow deleting default ffmpeg profile
 - Allow ffmpeg profiles using VAAPI accel to set h264 video profile
 - Fix HLS Direct playback, and make it accessible on separate streaming port
-- Fix playback troubleshooting when using multiple watermarks or multiple graphics elements
+- Fix playback troubleshooting when using multiple overlays or multiple graphics elements
 
 ### Changed
 - Use table instead of tree view on blocks page
@@ -898,7 +898,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - Otherwise, the rerun collection would be considered "empty" which prevents the playout build altogether
 - Add `Rkmpp` hardware acceleration by @peterdey
   - This is supported using jellyfin-ffmpeg7 on devices like Orange Pi 5 Plus and NanoPi R6S
-- Block schedules: allow selecting multiple watermarks on block items
+- Block schedules: allow selecting multiple overlays on block items
 - Block schedules: allow selecting multiple graphics elements on block items
 - Add `motion` graphics element type
   - Supported in playback troubleshooting and all scheduling types
@@ -924,7 +924,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `text_fit: wrap` will wrap text to the given `width_percent`
   - `text_fit: scale` will scale text *smaller* to fit the given `width_percent`
     - Text that already fits with the configured style will not be adjusted
-- Block schedules: add **experimental** `Break Content` to decos
+- Block schedules: add **experimental** `Break Content` to layouts
   - Break content is similar to filler from classic schedules
   - Break content is currently limited to placement `Block Start` (play before anything else in the block)
     - Future work will add other placement options
@@ -956,13 +956,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix green output when libplacebo tonemapping is used with NVIDIA acceleration and 10-bit output in FFmpeg Profile
 - Fix playback when invalid video preset has been saved in FFmpegProfile
   - This can happen when NVIDIA accel falls back to libx264 software encoder for 10-bit h264 output
-- Fix 10-bit output when using NVIDIA and graphics engine (watermark or other overlays)
+- Fix 10-bit output when using NVIDIA and graphics engine (overlay or other overlays)
 - Fix playback of Jellyfin content with unknown color range
 - Block schedules: skip collections (block items) that will never fit in block duration
 - Block schedules: skip media items that will never fit in block duration
 - Fix HLS playlist generation for clients that actually care about discontinuities (like hls.js)
   - This should resolve most playback issues with built-in channel preview
-- Fix deco dead air fallback selection and duration on mirror channels
+- Fix layout dead air fallback selection and duration on mirror channels
 - Fix fallback filler duration on mirror channels
 - Fix slow startup caused by check for overlapping playout items
 - Fix green line in *most* cases when overlaying content using NVIDIA acceleration and H264 output
@@ -972,27 +972,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Targeted deep scans will now extract text subtitles for the scanned show
 - Fix playlist preview
 - Use NVIDIA NvEnc API to detect encoder capability instead of heuristic based on GPU model/architecture
-- Use NVIDIA Cuvid API to detect decoder capability instead of heuristic based on GPU model/architecture
+- Use NVIDIA Cuvid API to detect layoutder capability instead of heuristic based on GPU model/architecture
 - Fix filler expression not being respected when using a playlist as filler
-- Use "repeat count" metadata from animated GIFs in graphics engine (i.e. watermarks)
+- Use "repeat count" metadata from animated GIFs in graphics engine (i.e. overlays)
   - GIFs flagged to loop forever will loop forever
   - GIFs with a specific loop count will loop the specified number of times and then hold the final frame
-    - Note that looping is relative to the start of the content, so this works best with permanent watermarks
+    - Note that looping is relative to the start of the content, so this works best with permanent overlays
 - Fix some more hls.js warnings by adding codec information to multi-variant playlists
-- Fix hardware decode of h264 constrained baseline content using VAAPI accel
+- Fix hardware layoutde of h264 constrained baseline content using VAAPI accel
 - Custom stream selector: ignore embedded text subtitles that have not been extracted
 - Fix cropping Jellyfin and Emby content that is smaller than the crop resolution
 - Sync movies with non-file media sources (e.g. http/nfs) from Emby movie libraries by @jasonarends
 
 ### Changed
 - Filler presets: use separate text fields for `hours`, `minutes` and `seconds` duration
-- Use autocomplete fields for collection searching in deco editor
+- Use autocomplete fields for collection searching in layout editor
   - This greatly improves the editor performance
 
 ## [25.6.0] - 2025-09-14
 ### Added
 - Classic schedules: allow selecting multiple graphics elements on schedule items
-- Block schedules: allow selecting multiple graphics elements on decos
+- Block schedules: allow selecting multiple graphics elements on layouts
 - Add channel `Playout Source` setting
   - `Generated`: default/existing behavior where channel must have its own playout
   - `Mirror`: channel will play content from the specified `Mirror Source Channel`'s playout
@@ -1031,10 +1031,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - When ETV does not have permission, startup will fail with logged instructions on how to configure MySql
 - Fix scaling anamorphic content in locales that don't use period as a decimal separator (e.g. `,`)
 - Block schedules: fix playout build crash when empty collection uses random playback order
-- Fix watermarks and graphics elements on primary content split by mid-roll filler
-- Fix watermarks and graphics elements when `Scaling Behavior` is `Crop`
+- Fix overlays and graphics elements on primary content split by mid-roll filler
+- Fix overlays and graphics elements when `Scaling Behavior` is `Crop`
 - Fix hardware acceleration health check message on mobile
-- Fix deco selection logic
+- Fix layout selection logic
 - Fix inefficient database migration that would cause database initialization to get stuck
 - Classic schedules: fix scheduling behavior when a flood item is before a flexible fixed start item
   - Sometimes the flood item wouldn't schedule anything
@@ -1065,8 +1065,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [25.5.0] - 2025-09-01
 ### Added
 - Add *experimental* graphics engine
-  - All watermarks will use new graphics engine
-- Add `Opacity Expression` watermark mode
+  - All overlays will use new graphics engine
+- Add `Opacity Expression` overlay mode
   - This allows specifying an expression that returns an opacity between 0.0 and 1.0
   - The expression can use:
     - `content_seconds` - the total number of seconds the frame is into the content
@@ -1076,8 +1076,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The expression can also use functions:
     - `LinearFadeDuration(time, start, fadeSeconds, peakSeconds)`
     - `LinearFadePoints(time, start, peakStart, peakEnd, end)`
-- Add `Z-Index` to watermark editor
-  - The graphics engine will order by z-index when overlaying watermarks
+- Add `Z-Index` to overlay editor
+  - The graphics engine will order by z-index when overlaying overlays
 - Add *experimental* `Graphics Element` template system
   - Graphics elements are defined in YAML files inside ETV config folder / templates / graphics-elements subfolder
   - Add `text` graphics element type
@@ -1090,7 +1090,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
       - Media Item data is sourced from the currently playing media item
   - Add `image` graphics element type
     - Supported in playback troubleshooting and YAML playouts
-    - Displays an image, similar to a watermark
+    - Displays an image, similar to a overlay
     - Supports constant opacity and opacity expression
   - Add `subtitle` graphics element type
     - Supported in playback troubleshooting and YAML playouts
@@ -1132,8 +1132,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix channel playout mode `On Demand` for Block and YAML schedules
 - Fix QSV transitions when remote streaming from a media server
 - Fix green output when padding with VAAPI accel and i965 driver
-- Fix watermark custom image validation
-- Fix playback when using any watermarks that were saved with invalid state (no image)
+- Fix overlay custom image validation
+- Fix playback when using any overlays that were saved with invalid state (no image)
 - Fix overlapping block playout items caused by `Stop scheduling block items` value `After Duration End`
   - Existing overlapping items will not be removed, but no new overlapping items will be created
   - Until these existing items age out, there will be warnings logged after each playout build/extension
@@ -1165,24 +1165,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - `Sequential Schedules` (formerly `YAML Schedules` or `YAML Playouts`)
     - `Scripted Schedules`
     - `JSON Schedules` (formerly `External JSON Playouts`)
-- Allow multiple watermarks in playback troubleshooting
-- Classic schedules: allow selecting multiple watermarks on schedule items
-- Block schedules: allow selecting multiple watermarks on decos
-- Block schedules: change available watermark modes on decos. For reference, the levels from highest to lowest with block schedules are `Global` > `Channel` > `Playout Default Deco` > `Template Deco`.
-  - `Inherit` - Use watermarks configured at a higher level
-  - `Disable` - Disable watermarks at this level and above
-  - `Replace` - Replace all watermarks configured at a higher level with those on this deco
+- Allow multiple overlays in playback troubleshooting
+- Classic schedules: allow selecting multiple overlays on schedule items
+- Block schedules: allow selecting multiple overlays on layouts
+- Block schedules: change available overlay modes on layouts. For reference, the levels from highest to lowest with block schedules are `Global` > `Channel` > `Playout Default Layout` > `Template Layout`.
+  - `Inherit` - Use overlays configured at a higher level
+  - `Disable` - Disable overlays at this level and above
+  - `Replace` - Replace all overlays configured at a higher level with those on this layout
     - This was renamed from `Override`
-  - `Merge` - Merge all watermarks configured at a higher level with those on this deco
-- YAML playout: `watermark` instruction changes:
-  - When value is `true`, will add named watermark to list of active watermarks
-  - When value is `false` and `name` is specified, will remove named watermark from list of active watermarks
-  - When value is `false` and `name` is not specified, will clear all active watermarks
+  - `Merge` - Merge all overlays configured at a higher level with those on this layout
+- YAML playout: `overlay` instruction changes:
+  - When value is `true`, will add named overlay to list of active overlays
+  - When value is `false` and `name` is specified, will remove named overlay from list of active overlays
+  - When value is `false` and `name` is not specified, will clear all active overlays
 - Use consistent UI sorting and validation, and fix renaming errors for
   - Block groups, blocks
   - Template groups, templates
-  - Deco groups, decos
-  - Deco template groups, deco templates
+  - Layout groups, layouts
+  - Layout template groups, layout templates
 
 ## [25.4.0] - 2025-08-05
 ### Added
@@ -1202,7 +1202,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - YAML playout: add `mid_roll` instruction to enable and disable a mid-roll sequence
   - With value of `true` and `sequence` property, will enable automatic mid-roll for (`count` and `all`) content in the playout to the sequence with the provided key
   - With value of `false`, will disable automatic post-roll in the playout
-  - `expression` can be used to influence which chapters are selected for mid roll (same as in filler preset)
+  - `expression` can be used to influence which chapters are selected for mid roll (same as in commercial preset)
 - YAML playout: add `rewind` instruction to set start of playout relative to the current time
   - Value should be formatted as `HH:MM:SS` e.g. `00:05:30` for 5 minutes 30 seconds (before now)
   - This is instruction is mostly useful for debugging transitions, and can only be used as a reset instruction
@@ -1213,16 +1213,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `sequence` is fully validated
   - `reset` is fully validated
   - `playout` is fully validated
-- Add `Playlist` collection type to filler presets
+- Add `Playlist` collection type to commercial presets
   - This will force filler mode `Count`
   - Whenever the filler is used, it will schedule `Count` times full time through the playlist
     - If the playlist has 3 items and none set to play all, it will schedule 3 items when `Count = 1`
     - If the playlist has 3 items and none set to play all, it will schedule 6 items when `Count = 2`
   - Using the same playlist in the same schedule for anything other than filler may cause undesired behavior
-- Detect supported VideoToolbox hardware decoders and encoders
-  - Software decoders/encoders will automatically be used when hardware versions are unavailable
+- Detect supported VideoToolbox hardware layoutders and encoders
+  - Software layoutders/encoders will automatically be used when hardware versions are unavailable
 - Add VideoToolbox Capabilities to Troubleshooting page
-- Add `Use Chapters As Media Items` option to filler preset
+- Add `Use Chapters As Media Items` option to commercial preset
   - This option allows scheduling individual chapters as filler
   - The chapters are shuffled or otherwise sorted together just like normal filler would be
 - Add smart collection edit page to allow renaming smart collections
@@ -1328,12 +1328,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - `count / 2` will play half of the items in the content
     - `random % 4 + 1` will play between 1 and 4 items
     - `2` (similar to before this change) will play exactly two items
-- YAML playout: add `disable_watermarks` property to all content instructions
-  - This property defaults to `false` (meaning watermarks are allowed by default)
-  - Setting to `true` will prevent watermarks from ever appearing over the content
-- YAML playout: add `watermark` instruction
-  - With value of `true` and `name` property, will override the watermark in the playout to the watermark with the provided name
-  - With value of `false`, will restore default watermark value (channel watermark, global watermark)
+- YAML playout: add `disable_overlays` property to all content instructions
+  - This property defaults to `false` (meaning overlays are allowed by default)
+  - Setting to `true` will prevent overlays from ever appearing over the content
+- YAML playout: add `overlay` instruction
+  - With value of `true` and `name` property, will override the overlay in the playout to the overlay with the provided name
+  - With value of `false`, will restore default overlay value (channel overlay, global overlay)
 - Show health check warning and error badges in nav menu
 - Add `Expression` for mid-roll filler to allow custom logic for using or skipping chapter markers
   - The following parameters can be used:
@@ -1345,9 +1345,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - `remaining_duration`: duration of the content after this mid-roll point, in seconds
     - `point`: the position of the mid-roll point, in seconds
     - `num`: the mid-roll point number, starting with 1
-- Add `Disable Watermarks` checkbox to block items
-  - Block items that have this checked will never display a watermark, even with Deco set to override watermark
-- Add `ETV_MAXIMUM_UPLOAD_MB` environment variable to allow uploading large watermarks
+- Add `Disable Overlays` checkbox to block items
+  - Block items that have this checked will never display a overlay, even with Layout set to override overlay
+- Add `ETV_MAXIMUM_UPLOAD_MB` environment variable to allow uploading large overlays
   - Default value is 10
 - Update ffmpeg health check to link to ErsatzTV-FFmpeg release that contains binaries for win64, linux64, linuxarm64
 - Add `Playback Troubleshooting` page
@@ -1355,7 +1355,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - You can specify
     - The media item id (found in ETV media info, and ETV movie URLs)
     - The ffmpeg profile to use
-    - The watermark to use (if any)
+    - The overlay to use (if any)
   - Clicking `Play` will play up to 30 seconds of the specified content using the desired settings
   - Clicking `Download Results` will generate a zip archive containing:
     - The FFmpeg report of the playback attempt
@@ -1388,7 +1388,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Support `movie`, `musicvideo` and `episodedetails` top-level tags in other video NFO files
   - Note that no change has been made to the metadata tags that are actually parsed, but this should help with various types of content
 - Remove some limits on multithreading that are no longer needed with latest ffmpeg
-  - Mixed transcoding (software decode, hardware filters/encode) can now use multiple decode threads
+  - Mixed transcoding (software layoutde, hardware filters/encode) can now use multiple layoutde threads
 - Split main `Settings` page into multiple pages
 - Update UI layout on all pages to be less cramped and to work better on mobile
 - Add CPU and Video Controller info to `Troubleshooting` > `General` output
@@ -1398,7 +1398,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `Collection Size`: similar to count of zero before, will play all media items from the collection before continuing to the next schedule item
   - `Playlist Item Size`: will play all media items from the current playlist item before continuing to the next schedule item
   - `Multi-Episode Group Size`: will play all media items from the current multi-part episode group, or one ungrouped media item
-- Change watermark width and margins to allow decimals
+- Change overlay width and margins to allow decimals
 - Move `Add To Collection` button to overflow menu on all media cards, and add `Show Media Info` to overflow menu
   - This allows showing media info for all media kinds
 - Unify on a multi-platform base docker tag (`latest` and `develop`)
@@ -1414,9 +1414,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix audio sync issue with QSV acceleration
 - YAML playout: fix history for marathon and playlist content
   - This allows playouts to be extended correctly, instead of always resetting to the earliest item in each group
-- Fix using channel External Logo URL as watermark
-- Fix display of SVG channel logo and watermark in admin UI
-  - Existing SVG logos and watermarks will have to be re-uploaded to display properly in the admin UI
+- Fix using channel External Logo URL as overlay
+- Fix display of SVG channel logo and overlay in admin UI
+  - Existing SVG logos and overlays will have to be re-uploaded to display properly in the admin UI
   - This does not affect streaming at all; existing artwork still works fine for streaming
 - Classify HDHR endpoints as streaming endpoints
   - This allows these endpoints to be accessed through port `ETV_STREAMING_PORT` (default `8409`)
@@ -1458,7 +1458,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add basic HDR transcoding support
   - VAAPI may use hardware-accelerated tone mapping (when opencl accel is also available)
   - NVIDIA may use hardware-accelerated tone mapping (when vulkan accel and libplacebo filter are also available)
-  - QSV may use hardware-accelerated tone mapping (when hardware decoding is used)
+  - QSV may use hardware-accelerated tone mapping (when hardware layoutding is used)
   - In all other cases, HDR content will use a software pipeline
   - The tonemap algorithm can be configured in the ffmpeg profile
 - Use hardware-accelerated padding with VAAPI
@@ -1512,7 +1512,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Use cache busting to avoid UI errors after upgrading the MudBlazor library
 - Fix multi-variant playlist to report more accurate `BANDWIDTH` value based on ffmpeg profile
 - Fix detecting NVIDIA capabilities on Blackwell GPUs
-- Fix decoder selection in NVIDIA pipeline
+- Fix layoutder selection in NVIDIA pipeline
 - Prevent playback order `Shuffle In Order` from being used with `Fill With Group Mode` as they are incompatible
 - Fix XMLTV items not grouping properly (guide mode: `Filler`) due to post-roll filler
 
@@ -1545,7 +1545,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix double loading of trash UI elements, and fix reloading of all UI elements after emptying trash
 - Fix destroying channel preview player when preview dialog is closed
   - This bug made it difficult to "stop" a channel after previewing it
-- Fix bug where deco default filler would never use hardware acceleration
+- Fix bug where layout default filler would never use hardware acceleration
 - Fix deleting local libraries with MySql backend
 - Fix `Scaling Behavior` `Crop` when content is smaller than FFmpeg Profile resolution
   - Now, content will properly scale beyond the desired resolution before cropping
@@ -1571,7 +1571,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The `On Demand` setting will only be used for `Flood` playouts (NOT `Block` or `External JSON`)
   - It is NOT recommended to use fixed start times with `On Demand` progress
     - This will probably be disabled with a future update
-- Add `Default Filler` to `Deco` system
+- Add `Default Filler` to `Layout` system
   - After all blocks are scheduled/added to the playout, a second pass will be made to insert filler
   - Default filler will be shuffled and inserted in all unscheduled time between blocks
   - Default filler will stop scheduling when the next item would extend into primary content
@@ -1592,8 +1592,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - POST `/api/channels/{channelNumber}/playout/reset`
   - Scan library
     - POST `/api/libraries/{libraryId}/scan`
-- Add Deco setting to `Use Watermark During Filler`
-  - This setting is turned OFF by default, meaning filler will NOT use the configured watermark unless this is manually turned on
+- Add Layout setting to `Use Overlay During Filler`
+  - This setting is turned OFF by default, meaning filler will NOT use the configured overlay unless this is manually turned on
 - Add `Random Count` filler mode by @embolon
   - This mode will randomly schedule between zero and the provided count number of items
   - e.g. random count 3 will schedule between 0 and 3 filler items
@@ -1606,7 +1606,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - This should help with clients not showing correct channel logos or posters
 - Fix artwork in other video libraries by @raknam
 - Fix adding items to empty playlists
-- Fix filler preset editor and deco dead air fallback editor to only show supported collection types
+- Fix commercial preset editor and layout dead air fallback editor to only show supported collection types
 - Fix infinite loop caused by impossible schedule (all collection items longer than schedule item duration)
 - Fix selecting audio and subtitle streams with two-letter language codes
 - Fix adding pad filler to content that is less than one minute in duration
@@ -1616,9 +1616,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Language codes where an English name cannot be found will be at the bottom of the list
 - Fix local libraries to detect external subtitle files with unrecognized language codes
 - Fix playback selection of subtitles with unrecognized language codes
-- Fix incorrectly removing block items that are hidden from EPG when deco filler is applied
-- Fix deco selection when deco is scheduled until midnight
-  - Previously, this deco item would be ignored so watermark and filler would be missing
+- Fix incorrectly removing block items that are hidden from EPG when layout filler is applied
+- Fix layout selection when layout is scheduled until midnight
+  - Previously, this layout item would be ignored so overlay and filler would be missing
 - Fix movies with missing medata by generating fallback metadata
   - This allows these movies to appear in the Trash where they can be deleted
 - Fix synchronizing trakt lists from users with special characters in their username
@@ -1627,7 +1627,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix adding a single image to a manual collection from search results
 - Fix loading manual collection view when collection contains images
 - Fix edge case where block playout history would get stuck and repeat an item
-- Fix adjusting watermark opacity when watermark already contains alpha channel (is already transparent)
+- Fix adjusting overlay opacity when overlay already contains alpha channel (is already transparent)
 
 ### Changed
 - Remove some unnecessary API calls related to media server scanning and paging
@@ -1644,17 +1644,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add `Active Date Range` to block playout template editor to allow limiting templates to a specific date range
   - This is year-agnostic, meaning the Month/Day range will apply to every year
   - This also supports wrapping the end of the year (e.g., start 12/1 and end 1/15)
-- Add new `Deco` system for "decorating" channels with non-primary content
-  - Decos currently contain
-    - Watermarks
+- Add new `Layout` system for "layoutrating" channels with non-primary content
+  - Layouts currently contain
+    - Overlays
     - Dead Air Fallback (i.e. fallback filler)
-  - Similar to blocks, decos have deco groups for organization
-  - Similar to blocks, decos have deco templates for filling a "day" with decos
-  - In the playout template editor, playout template items can have *both* a block template and a deco template
-    - This allows watermarks and dead air fallback to change at different times than primary content
-  - Block playouts can also have a default deco
-    - This will apply whenever a deco template is missing, or when a deco template item cannot be found for the current time
-    - Effectively, this sets a default watermark and dead air fallback for the entire playout
+  - Similar to blocks, layouts have layout groups for organization
+  - Similar to blocks, layouts have layout templates for filling a "day" with layouts
+  - In the playout template editor, playout template items can have *both* a block template and a layout template
+    - This allows overlays and dead air fallback to change at different times than primary content
+  - Block playouts can also have a default layout
+    - This will apply whenever a layout template is missing, or when a layout template item cannot be found for the current time
+    - Effectively, this sets a default overlay and dead air fallback for the entire playout
 - Add `XMLTV Days To Build` setting, which is distinct from the existing `Playout Days To Build` setting
   - The value for `XMLTV Days To Build` cannot be larger than `Playout Days To Build`
   - This allows, for example, a week of playout data while optimizing XMLTV data to only a day or two
@@ -1718,19 +1718,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix `HLS Segmenter V2` error video generation
 - Fix MySql database migrations
 - Fix Plex library scans with MySql/MariaDB
-- Fix block playout playback when no deco is configured
+- Fix block playout playback when no layout is configured
 - Fix `HLS Segmenter V2` to delete old segments (use less disk space while channel is active)
-- Fix template and deco template editors to prevent items that go beyond midnight
+- Fix template and layout template editors to prevent items that go beyond midnight
 - Fix block playout random seeds
   - Different blocks within a single playout will now correctly use different random seeds (shuffles)
   - Erasing block playout history will also generate new random seeds for the playout
 - Fix building playouts that use mid-roll filler and have content without chapter markers
   - When this happens, mid-roll will be treated as post-roll
-- Fix VAAPI decoder capability check
-  - This caused some streams to incorrectly use software decoding
+- Fix VAAPI layoutder capability check
+  - This caused some streams to incorrectly use software layoutding
 - Fix scheduling loop/failure caused by some duration schedule items
 - Fix `video_bit_depth` search field for Plex media
-- Fix template and deco template editors with MariaDB/MySql backend
+- Fix template and layout template editors with MariaDB/MySql backend
 - Fix transcoding 10-bit source content using QSV acceleration on Windows
 
 ### Changed
@@ -1793,7 +1793,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix `Other Video`, `Song` and `Image` fallback metadata tags to always include parent folder (folder added to library)
 - Allow playback of items with any positive duration, including less than one second
 - Fix VAAPI transcoding of OTA content containing A53 CC data
-- Fix AV1 software decoder priority (`libdav1d`, `libaom-av1`, `av1`)
+- Fix AV1 software layoutder priority (`libdav1d`, `libaom-av1`, `av1`)
 - Fix some stream failures caused by loudnorm filter
 - Fix multi-collection editor improperly disabling collections/smart collections that haven't already been added to the multi-collection
 - Fix path replacement logic when media server paths use inconsistent casing (e.g. `\\SERVERNAME` AND `\\ServerName`)
@@ -1865,12 +1865,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Ignore errors deleting old HLS segments; this should improve stream reliability
 - Update show year when changed within Plex
 - Fix crop scale behavior with NVIDIA, QSV acceleration
-- Fix bug that corrupted uploaded images (watermarks, channel logos)
+- Fix bug that corrupted uploaded images (overlays, channel logos)
   - Re-uploading images should fix them
 - Recreate XMLTV channel list (including logos) when channels are edited in ErsatzTV
   - This bug caused the ErsatzTV logo to be used instead of channel logos in some cases
 - Update drop down search results in main search bar when items are created/edited/removed
-- Fix green line at bottom of video when NVIDIA accel is used with intermittent watermark
+- Fix green line at bottom of video when NVIDIA accel is used with intermittent overlay
 - Fix error starting streaming session when subtitles are still being extracted for the current item
 
 ### Changed
@@ -1884,8 +1884,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [0.8.4-beta] - 2023-12-02
 ### Fixed
-- Fix playout builder crash with improperly configured pad filler preset
-- Properly validate filler preset mode pad to require `filler pad to nearest minute` value
+- Fix playout builder crash with improperly configured pad commercial preset
+- Properly validate commercial preset mode pad to require `filler pad to nearest minute` value
 - Fix bug where previously-synchronized collection tags would disappear
   - This bug affected Jellyfin, Emby and Plex collections
 - Fix detection of AMF hardware acceleration on Windows
@@ -1939,7 +1939,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - There is a new table in the `Media` > `Libraries` page with a button to manually re-scan Jellyfin collections as needed
 - In FFmpeg Profile editor, only display hardware acceleration kinds that are supported by the configured ffmpeg
 - Test QSV acceleration if configured, and fallback to software mode if test fails
-- Detect QSV capabilities on Linux (supported decoders, encoders)
+- Detect QSV capabilities on Linux (supported layoutders, encoders)
 - Use hardware acceleration for error messages/offline messages
 - Try to parse season number from season folder when Jellyfin does not provide season number
   - This *may* fix issues where Jellyfin libraries show all season numbers as 0 (specials)
@@ -2041,8 +2041,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Hardware-accelerated fallback filler may be re-enabled in the future
 - Fix playout building when shuffle in order is used with a single media item
 - Fix pgs subtitle burn in from media server libraries
-- Fix subtitle and watermark overlays with RadeonSI VAAPI driver
-- Fix NVIDIA pipeline to use hardware-accelerated decoder with 8-bit h264 content
+- Fix subtitle and overlay overlays with RadeonSI VAAPI driver
+- Fix NVIDIA pipeline to use hardware-accelerated layoutder with 8-bit h264 content
 
 ### Changed
 - Timeout playout builds after 2 minutes; this should prevent playout bugs from blocking other functionality
@@ -2058,7 +2058,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Limit `HLS Direct` streams to realtime speed
 - Fix `Reset Playout` button to use worker thread instead of UI thread
   - This fixes potential UI hangs and database concurrency bugs
-- Maintain watermark alpha channel (built-in transparency) using QSV acceleration
+- Maintain overlay alpha channel (built-in transparency) using QSV acceleration
 - Properly extract and burn in embedded text subtitles using Jellyfin, Emby and Plex libraries
 - Fix bug where deleting a channel would not remove its data from XMLTV
 - Fix colorspace filter for some files with invalid color metadata
@@ -2083,7 +2083,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix local show library scanning with non-english season folder names, e.g. `Staffel 02`
 - Fix bug where local libraries would merge with media server libraries when the same file was added to both libraries
 - Fix transcoding some 10-bit content from media servers using VAAPI acceleration
-- Fix decoding of MPEG-4 Part 2 (e.g. DivX) content using NVIDIA acceleration
+- Fix layoutding of MPEG-4 Part 2 (e.g. DivX) content using NVIDIA acceleration
 - Fix color normalization from `bt470bg` to `bt709` using QSV acceleration
 - Fix adding files to search index with unknown video codec
 - Fix subtitle burn-in (embedded or external) using Jellyfin, Emby and Plex libraries
@@ -2140,12 +2140,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [0.7.5-beta] - 2023-03-05
 ### Added
-- Use AV1 hardware-accelerated decoder with VAAPI, QSV, NVIDIA when available
-- Use VP9 hardware-accelerated decoder with VAAPI when available
+- Use AV1 hardware-accelerated layoutder with VAAPI, QSV, NVIDIA when available
+- Use VP9 hardware-accelerated layoutder with VAAPI when available
 
 ### Fixed
 - Align default docker image (no acceleration) with new images from [ErsatzTV-ffmpeg](https://github.com/ErsatzTV/legacy-ffmpeg)
-- Fix some transcoding pipelines that use software decoders
+- Fix some transcoding pipelines that use software layoutders
 - Improve VAAPI encoder capability detection on newer hardware
 - Fix trash page to properly display episodes with missing metadata or titles
 - Fix playback of content with yuv444p10le pixel format
@@ -2266,7 +2266,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - This can help if your card only supports e.g. h264 encoding, normalizing to 8 bits will allow the hardware encoder to be used
 - Extract font attachments after extracting text subtitles
   - This should improve SubStation Alpha subtitle rendering
-- Detect VAAPI capabilities and fallback to software decoding/encoding as needed
+- Detect VAAPI capabilities and fallback to software layoutding/encoding as needed
 - Add audio stream selector scripts for episodes and movies
   - This will let you customize which audio stream is selected for playback
   - Episodes are passed the following data:
@@ -2349,14 +2349,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add `ETV_BASE_URL` environment variable to support reverse proxies that use paths (e.g. `/ersatztv`)
 
 ### Changed
-- No longer place watermarks within content by default (e.g. within 4:3 content padded to a 16:9 resolution)
-  - This can be re-enabled if desired using the `Place Within Source Content` checkbox in watermark settings
+- No longer place overlays within content by default (e.g. within 4:3 content padded to a 16:9 resolution)
+  - This can be re-enabled if desired using the `Place Within Source Content` checkbox in overlay settings
 
 ## [0.6.8-beta] - 2022-10-05
 ### Fixed
 - Fix typo introduced in `0.6.7-beta` that stopped QSV HEVC encoder from working
 - Fix scaling logic for `Nvidia` acceleration and software mode
-- Attempt to position watermarks within content (not over added black padding)
+- Attempt to position overlays within content (not over added black padding)
 - Fix search results for `Other Videos` when NFO metadata is used
 - Properly synchronize tags from Emby movies and shows
 - Properly sync updated file paths from Plex
@@ -2467,7 +2467,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.6.0-beta] - 2022-06-01
 ### Fixed
 - Additional fix for duplicate `Other Videos` entries; trash may need to be emptied one last time after upgrading
-- Fix watermark opacity in cultures where `,` is a decimal separator
+- Fix overlay opacity in cultures where `,` is a decimal separator
 - Rework playlist filtering to avoid empty playlist responses
 - Fix some QSV/VAAPI memory errors by always requesting 64 extra hardware frames
 
@@ -2506,7 +2506,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Valid metadata kinds are `fallback`, `sidecar` (NFO), `external` (from a media server) and `embedded` (songs)
 - Add autocomplete functionality to search bar to quickly navigate to channels, ffmpeg profiles, collections and schedules by name
 - Add global setting to skip missing (file-not-found or unavailable) items when building playouts
-- Add filler preset option to allow watermarks to overlay on top of filler (disabled by default)
+- Add commercial preset option to allow overlays to overlay on top of filler (disabled by default)
   - This option is applied when new items are added to a playout; rebuilding is needed if you want the change to take effect immediately
 - Read `track` field from music video NFO metadata and use it for chronological sorting (after release date)
 - Add `Random Start Point` option to schedules
@@ -2591,7 +2591,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.5.2-beta] - 2022-04-22
 ### Fixed
 - Fix unlocking libraries when scanning fails for any reason
-- Fix software overlay of actual size watermark
+- Fix software overlay of actual size overlay
 
 ### Added
 - Add support for burning in embedded and external text subtitles
@@ -2633,7 +2633,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `Subtitle Mode` will further filter subtitle streams based on attributes (forced, default)
   - If picture-based subtitles are found after filtering, they will be burned into the video stream
 - Detect non-zero ffmpeg exit code from `HLS Segmenter` and `MPEG-TS`, log error output and display error output on stream
-- Add `Watermark` setting to schedule items; this allows override the channel watermark. Watermark priority is:
+- Add `Overlay` setting to schedule items; this allows override the channel overlay. Overlay priority is:
   - Schedule Item
   - Channel
   - Global
@@ -2650,7 +2650,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - This mode is only used when the `Reset Playout` button is clicked on the Playouts page
   - **This requires rebuilding all playouts, which will happen on startup after upgrading**
 - Use ffmpeg to resize images; this should help reduce ErsatzTV's memory use
-- Use ffprobe to check for animated logos and watermarks; this should help reduce ErsatzTV's memory use
+- Use ffprobe to check for animated logos and overlays; this should help reduce ErsatzTV's memory use
 - Allow two decimals in channel numbers (e.g. `5.73`)
 
 ## [0.4.5-alpha] - 2022-03-29
@@ -2684,7 +2684,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.4.3-alpha] - 2022-03-05
 ### Fixed
 - Fix song sorting with `Chronological` and `Shuffle In Order` playback orders
-- Fix watermark on scaled and/or padded video with NVIDIA acceleration
+- Fix overlay on scaled and/or padded video with NVIDIA acceleration
 - Fix playback of interlaced mpeg2video content with NVIDIA acceleration
 - Fix playback of all interlaced content with QSV acceleration
 - Fix adding songs to collections from search results page
@@ -2719,13 +2719,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Disable framerate normalization by default and on all ffmpeg profiles
   - If framerate normalization is desired (not typically needed), it can be re-enabled manually
-- Show watermarks over songs
+- Show overlays over songs
 - Hide unused local libraries
 
 ## [0.4.1-alpha] - 2022-02-10
 ### Fixed
 - Normalize smart quotes in search queries as they are unsupported by the search library
-- Fix incorrect watermark time calculations caused by working ahead in `HLS Segmenter`
+- Fix incorrect overlay time calculations caused by working ahead in `HLS Segmenter`
 - Fix ui crash adding empty path to local library
 - Fix ui crash loading collection editor
 - Properly flag items as `File Not Found` when local library path (folder) is missing from disk
@@ -2739,9 +2739,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add `HLS Segmenter Initial Segment Count` setting to allow segmenter to work ahead before allowing client playback
 
 ### Changed
-- Intermittent watermarks will now fade in and out
+- Intermittent overlays will now fade in and out
 - Show collection name in some playout build error messages
-- Use hardware-accelerated filter for watermarks on NVIDIA
+- Use hardware-accelerated filter for overlays on NVIDIA
 - Use hardware-accelerated deinterlace for some content on NVIDIA
 
 ## [0.4.0-alpha] - 2022-01-29
@@ -2816,7 +2816,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.3.5-alpha] - 2022-01-05
 ### Fixed
 - Fix bundled ffmpeg version in base docker image (NOT nvidia or vaapi) which prevented playback since v0.3.0-alpha
-- Use software decoding for mpeg4 content when VAAPI acceleration is enabled
+- Use software layoutding for mpeg4 content when VAAPI acceleration is enabled
 - Fix hardware acceleration health check to recognize QSV on non-Windows platforms
 
 ### Changed
@@ -2830,7 +2830,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.3.3-alpha] - 2021-12-12
 ### Fixed
 - Fix bug with saving multiple blurhash versions for cover art; all cover art will be automatically rescanned
-- Fix song detail margin when no cover art exists and no watermark exists
+- Fix song detail margin when no cover art exists and no overlay exists
 - Fix synchronizing virtual shows and seasons from Jellyfin
 - Properly sort channels in M3U
 
@@ -2860,7 +2860,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Use subtitles to display errors, which fixes many edge cases of unescaped characters
 - Properly split song genre tags
 - Properly display all songs that have an identical album and title
-- Fix channel logo and watermark uploads
+- Fix channel logo and overlay uploads
 - Fix regression introduced with `v0.2.4-alpha` that caused some filler edge cases to crash the playout builder
 
 ### Added
@@ -2884,7 +2884,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     - Like `Other Videos`, `Songs` require no metadata or particular folder layout, and will have tags added for each containing folder
     - For Example, a song at `rock/band/1990 - Album/01 whatever.flac` will have the tags `rock`, `band` and `1990 - Album`, and the title `01 whatever`
     - Songs will also have basic metadata read from embedded tags (album, artist, title)
-    - Video will be automatically generated for songs using metadata and cover art or watermarks if available
+    - Video will be automatically generated for songs using metadata and cover art or overlays if available
 - Add support for `.webm` video files
 
 ## [0.2.5-alpha] - 2021-11-21
@@ -3008,7 +3008,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `Work-Ahead HLS Segmenter Limit` - the number of segmenters (channels) that will work-ahead simultaneously (if multiple channels are being watched)
     - "working ahead" means transcoding at full speed, which can take a lot of resources
     - This setting must be greater than or equal to 0
-- Add more watermark locations ("middle" of each side)
+- Add more overlay locations ("middle" of each side)
 - Add `VAAPI Device` setting to ffmpeg profile to support installations with multiple video cards
 - Add *experimental* `RadeonSI` option for `VAAPI Driver` and include mesa drivers in vaapi docker image
 
@@ -3104,7 +3104,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Add tooltip explaining `Keep Multi-Part Episodes Together`
 
 ### Fixed
-- Properly display watermark when no other video filters (like scaling or padding) are required
+- Properly display overlay when no other video filters (like scaling or padding) are required
 - Fix building some playouts in timezones with positive offsets (like UTC+2)
 - Fix `Shuffle In Order` so all collections/shows start from the earliest episode
   - You may need to rebuild playouts to see this fixed behavior more quickly
@@ -3233,7 +3233,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Remove pager from Schedule Items editor (all schedule items will always be displayed)
 
 ### Fixed
-- Fix ui crash adding a channel without a watermark
+- Fix ui crash adding a channel without a overlay
 - Clear playout detail table when playout is deleted
 - Fix blazor error font color
 - Fix some audio stream languages missing from UI and search index
@@ -3242,15 +3242,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [0.0.46-prealpha] - 2021-06-14
 ### Added
-- Add watermark opacity setting to allow blending with content
-- Add global watermark setting; channel-specific watermarks have precedence over global watermarks
+- Add overlay opacity setting to allow blending with content
+- Add global overlay setting; channel-specific overlays have precedence over global overlays
 - Save Schedules, Playouts table page sizes
 
 ### Changed
 - Remove unused API and SDK project; may reintroduce in the future but for now they have fallen out of date
-- Rework watermarks to be separate from channels (similar to ffmpeg profiles)
-  - **All existing watermarks have been removed and will need to be recreated using the new page**
-  - This allows easy watermark reuse across channels
+- Rework overlays to be separate from channels (similar to ffmpeg profiles)
+  - **All existing overlays have been removed and will need to be recreated using the new page**
+  - This allows easy overlay reuse across channels
 
 ### Fixed
 - Fix ui crash adding or editing schedule items due to Artist with no name
@@ -3260,7 +3260,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Add experimental `HLS Hybrid` channel mode
   - Media items are transcoded using the channel's ffmpeg profile and served using HLS
-- Add optional channel watermark
+- Add optional channel overlay
 
 ### Changed
 - Remove framerate normalization; it caused more problems than it solved
@@ -3605,7 +3605,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Allow sub-channel numbers
 - Fix bug where ffmpeg wouldn't terminate after a media item completed playback
 - Fix time zone in new docker base images
-- Fix vaapi pipeline with mpeg4 content by using software decoder with hardware encoder
+- Fix vaapi pipeline with mpeg4 content by using software layoutder with hardware encoder
 - Enforce unique schedule name
 - Enforce unique channel number
 - Fix sorting of collection items in UI

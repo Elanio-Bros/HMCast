@@ -27,7 +27,7 @@
         <value>Elementos Visuais e Camadas</value>
     </data>
     <data name="Section2_Item_Image" xml:space="preserve">
-        <value>Imagens e Logotipos (PNG/WebP com transparência): marcas d'água da emissora, selos comemorativos e classificação indicativa posicionados em cantos ou áreas seguras.</value>
+        <value>Imagens e Logotipos (PNG/WebP com transparência): logotipos da emissora, selos comemorativos e classificação indicativa posicionados em cantos ou áreas seguras.</value>
     </data>
     <data name="Section2_Item_Video" xml:space="preserve">
         <value>Vídeos e Animações (WebM com canal alfa / MP4): vinhetas de transição, chamadas de programação (GC) animadas e lower-thirds com transparência total.</value>

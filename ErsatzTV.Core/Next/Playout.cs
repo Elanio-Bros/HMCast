@@ -36,7 +36,7 @@ namespace ErsatzTV.Core.Next
         public List<PlayoutItem> Items { get; set; }
 
         /// <summary>
-        /// URI identifying the schema version, e.g. "https://ersatztv.org/playout/version/0.0.1".
+        /// URI identifying the schema version, e.g. "https://hmcast.tv/playout/version/0.0.1".
         /// </summary>
         [JsonPropertyName("version")]
         public string Version { get; set; }
