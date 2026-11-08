@@ -1,0 +1,116 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_Libraries" xml:space="preserve">
+        <value>Libraries &amp; Media</value>
+    </data>
+    <data name="Button_NewLibrary" xml:space="preserve">
+        <value>New Library</value>
+    </data>
+    <data name="Button_EmptyTrash" xml:space="preserve">
+        <value>Empty Trash</value>
+    </data>
+    <data name="Filter_LibraryKind" xml:space="preserve">
+        <value>Library Kind</value>
+    </data>
+    <data name="Filter_MediaKind" xml:space="preserve">
+        <value>Media Kind</value>
+    </data>
+    <data name="Filter_LibraryName" xml:space="preserve">
+        <value>Library Name (Search)</value>
+    </data>
+    <data name="Column_LibraryKind" xml:space="preserve">
+        <value>Library Kind</value>
+    </data>
+    <data name="Column_ServerName" xml:space="preserve">
+        <value>Server Name</value>
+    </data>
+    <data name="Column_LibraryName" xml:space="preserve">
+        <value>Library Name</value>
+    </data>
+    <data name="Column_MediaKind" xml:space="preserve">
+        <value>Media Kind</value>
+    </data>
+    <data name="Column_Actions" xml:space="preserve">
+        <value>Actions</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>(Collection)</value>
+    </data>
+    <data name="MediaKind_Movies" xml:space="preserve">
+        <value>Movies</value>
+    </data>
+    <data name="MediaKind_Shows" xml:space="preserve">
+        <value>Shows</value>
+    </data>
+    <data name="MediaKind_MusicVideos" xml:space="preserve">
+        <value>Music Videos</value>
+    </data>
+    <data name="MediaKind_OtherVideos" xml:space="preserve">
+        <value>Other Videos</value>
+    </data>
+    <data name="MediaKind_Songs" xml:space="preserve">
+        <value>Songs</value>
+    </data>
+    <data name="MediaKind_Images" xml:space="preserve">
+        <value>Images</value>
+    </data>
+    <data name="MediaKind_RemoteStreams" xml:space="preserve">
+        <value>Remote Streams</value>
+    </data>
+    <data name="Tooltip_Scan" xml:space="preserve">
+        <value>Scan</value>
+    </data>
+    <data name="Action_ScanNormal" xml:space="preserve">
+        <value>Scan</value>
+    </data>
+    <data name="Action_ScanDeep" xml:space="preserve">
+        <value>Deep Scan</value>
+    </data>
+    <data name="Tooltip_ViewContents" xml:space="preserve">
+        <value>View Library contents</value>
+    </data>
+    <data name="Tooltip_EditSettings" xml:space="preserve">
+        <value>Edit Settings</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Delete Library</value>
+    </data>
+    <data name="Dialog_DeepScanTitle" xml:space="preserve">
+        <value>Deep Scan Library</value>
+    </data>
+    <data name="Dialog_DeepScanCollectionsTitle" xml:space="preserve">
+        <value>Deep Scan Collections</value>
+    </data>
+    <data name="Dialog_DeleteLibraryTitle" xml:space="preserve">
+        <value>Delete Library</value>
+    </data>
+    <data name="EntityType_Library" xml:space="preserve">
+        <value>library</value>
+    </data>
+    <data name="Detail_LibraryItemsCount" xml:space="preserve">
+        <value>This library contains {0} media items.</value>
+    </data>
+    <data name="Dialog_EmptyTrashTitle" xml:space="preserve">
+        <value>Empty Trash</value>
+    </data>
+    <data name="Dialog_TrashMissingItems" xml:space="preserve">
+        <value>missing items</value>
+    </data>
+    <data name="Snackbar_TrashEmptied" xml:space="preserve">
+        <value>Trash emptied successfully</value>
+    </data>
+    <data name="Snackbar_LibraryDeleted" xml:space="preserve">
+        <value>Library '{0}' deleted successfully</value>
+    </data>
+</root>

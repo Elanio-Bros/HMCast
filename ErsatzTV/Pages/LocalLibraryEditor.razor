@@ -1,5 +1,5 @@
-﻿@page "/media/sources/local/{Id:int}/edit"
-@page "/media/sources/local/add"
+﻿@page "/media/libraries/{Id:int}/edit"
+@page "/media/libraries/add"
 @using ErsatzTV.Application.Libraries
 @using ErsatzTV.Core.Libraries
 @implements IDisposable
@@ -166,7 +166,7 @@
             var request = new MoveLocalLibraryPath(libraryPath.Id, library.Id);
             Either<BaseError, Unit> moveResult = await Mediator.Send(request, _cts.Token);
             moveResult.Match(
-                _ => NavigationManager.NavigateTo($"media/sources/local/{library.Id}/edit"),
+                _ => NavigationManager.NavigateTo($"media/libraries/{library.Id}/edit"),
                 error =>
                 {
                     Snackbar.Add(error.Value, Severity.Error);
@@ -255,7 +255,7 @@
                     _cts.Token);
 
             result.Match(
-                _ => NavigationManager.NavigateTo("media/sources/local"),
+                _ => NavigationManager.NavigateTo("media/libraries"),
                 error =>
                 {
                     Snackbar.Add(error.Value, Severity.Error);

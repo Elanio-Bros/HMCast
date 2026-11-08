@@ -1,0 +1,187 @@
+@using ErsatzTV.Application.Libraries
+@using ErsatzTV.Core
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Core.Libraries
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.CreateLocalLibraryDialog> Loc
+
+<MudDialog>
+    <DialogContent>
+        <div class="d-flex flex-column gap-4">
+            <MudTextField @bind-Value="_name"
+                          Label="@Loc["Label_Name"]"
+                          Required="true"
+                          RequiredError="@Loc["Error_NameRequired"]"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          AutoFocus="true" />
+
+            <MudSelect T="LibraryMediaKind"
+                       @bind-Value="_mediaKind"
+                       Label="@Loc["Label_MediaKind"]"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                @foreach (LibraryMediaKind mediaKind in Enum.GetValues<LibraryMediaKind>())
+                {
+                    <MudSelectItem Value="@mediaKind">@mediaKind.ToString()</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudDivider Class="my-2" />
+
+            <MudText Typo="Typo.subtitle2">@Loc["Label_Paths"]</MudText>
+
+            <div class="d-flex gap-2 align-center">
+                <MudTextField @bind-Value="_newPath"
+                              Label="@Loc["Label_PathInput"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Class="flex-grow-1" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="AddPath">
+                    @Loc["Button_AddPath"]
+                </MudButton>
+            </div>
+
+            @if (_paths.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="text-muted">@Loc["Text_NoPathsAdded"]</MudText>
+            }
+            else
+            {
+                <MudList T="string" Dense="true" Class="border rounded pa-2">
+                    @foreach (var path in _paths)
+                    {
+                        <MudListItem T="string">
+                            <div class="d-flex justify-space-between align-center">
+                                <MudText Typo="Typo.body2">@path</MudText>
+                                <MudTooltip Text="@Loc["Tooltip_RemovePath"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Size="Size.Small"
+                                                   Color="Color.Error"
+                                                   OnClick="@(() => RemovePath(path))" />
+                                </MudTooltip>
+                            </div>
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Default" OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Disabled="@(string.IsNullOrWhiteSpace(_name) || _isSaving)"
+                   OnClick="Save">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @Loc["Button_Create"]
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    IMudDialogInstance MudDialog { get; set; }
+
+    private string _name = string.Empty;
+    private LibraryMediaKind _mediaKind = LibraryMediaKind.Movies;
+    private readonly List<string> _paths = new();
+    private string _newPath = string.Empty;
+    private bool _isSaving;
+
+    private void AddPath()
+    {
+        if (string.IsNullOrWhiteSpace(_newPath))
+        {
+            Snackbar.Add(Loc["Error_PathEmpty"], Severity.Warning);
+            return;
+        }
+
+        string trimmedPath = _newPath.Trim();
+
+        if (!LocalLibraryPaths.IsFullyQualified(trimmedPath))
+        {
+            Snackbar.Add(string.Format(Loc["Error_PathNotAbsolute"], trimmedPath), Severity.Error);
+            return;
+        }
+
+        if (!Directory.Exists(trimmedPath))
+        {
+            Snackbar.Add(string.Format(Loc["Error_PathNotFound"], trimmedPath), Severity.Error);
+            return;
+        }
+
+        if (_paths.Any(p => LocalLibraryPaths.NormalizePath(p) == LocalLibraryPaths.NormalizePath(trimmedPath)))
+        {
+            Snackbar.Add(Loc["Error_PathAlreadyAdded"], Severity.Warning);
+            return;
+        }
+
+        _paths.Add(trimmedPath);
+        _newPath = string.Empty;
+    }
+
+    private void RemovePath(string path)
+    {
+        _paths.Remove(path);
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            Snackbar.Add(Loc["Error_NameRequired"], Severity.Error);
+            return;
+        }
+
+        // Se o usuário digitou algo no campo de caminho mas não clicou no botão "Adicionar", tenta incluir
+        if (!string.IsNullOrWhiteSpace(_newPath))
+        {
+            string trimmedPath = _newPath.Trim();
+            if (LocalLibraryPaths.IsFullyQualified(trimmedPath) &&
+                Directory.Exists(trimmedPath) &&
+                !_paths.Any(p => LocalLibraryPaths.NormalizePath(p) == LocalLibraryPaths.NormalizePath(trimmedPath)))
+            {
+                _paths.Add(trimmedPath);
+                _newPath = string.Empty;
+            }
+        }
+
+        _isSaving = true;
+        try
+        {
+            var request = new CreateLocalLibrary(_name.Trim(), _mediaKind, _paths.ToList());
+            Either<BaseError, LocalLibraryViewModel> result = await Mediator.Send(request);
+
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    return LanguageExt.Unit.Default;
+                },
+                Right: library =>
+                {
+                    Snackbar.Add(string.Format(Loc["Snackbar_CreatedSuccess"], library.Name), Severity.Success);
+                    MudDialog.Close(DialogResult.Ok(library));
+                    return LanguageExt.Unit.Default;
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

@@ -3,11 +3,14 @@
 @using ErsatzTV.Application.Emby
 @using ErsatzTV.Application.Jellyfin
 @using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.Maintenance
 @using ErsatzTV.Application.MediaSources
 @using ErsatzTV.Application.Plex
+@using ErsatzTV.Core
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Core.Interfaces.Metadata
 @using ErsatzTV.Core.Metadata
+@using ErsatzTV.Shared
 @using MediatR.Courier
 @using PlexLibraryViewModel = ErsatzTV.Application.Libraries.PlexLibraryViewModel
 @implements IDisposable
@@ -18,16 +21,39 @@
 @inject IScannerProxyService ScannerProxyService
 @inject NavigationManager NavigationManager
 @inject IDialogService Dialog
+@inject ISnackbar Snackbar
+@inject ILogger<Libraries> Logger
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.Libraries> Loc
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc
 
 <MudForm Style="max-height: 100%">
+    <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
+        <div style="display: flex; flex-direction: row; margin-bottom: auto; margin-top: auto; width: 100%; align-items: center" class="ml-6 mr-6">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@OpenCreateLibraryDialogAsync">
+                @Loc["Button_NewLibrary"]
+            </MudButton>
+            <div class="flex-grow-1"></div>
+            <MudButton Class="ml-3"
+                       Variant="Variant.Filled"
+                       Color="Color.Error"
+                       StartIcon="@Icons.Material.Filled.DeleteSweep"
+                       OnClick="@EmptyTrashAsync">
+                @Loc["Button_EmptyTrash"]
+            </MudButton>
+        </div>
+    </MudPaper>
+
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8">
-            <MudText Typo="Typo.h5" Class="mb-2">Libraries & Media</MudText>
+            <MudText Typo="Typo.h5" Class="mb-2">@Loc["Title_Libraries"]</MudText>
             
             <MudPaper Class="pa-4 mb-6" Elevation="1">
                 <MudGrid>
                     <MudItem xs="12" sm="4">
-                        <MudSelect T="string" Label="Library Kind" @bind-Value="_filterLibraryKind" Clearable="true">
+                        <MudSelect T="string" Label="@Loc["Filter_LibraryKind"]" @bind-Value="_filterLibraryKind" Clearable="true">
                             @foreach (var kind in _allLibraries.Select(x => x.Library.LibraryKind).Distinct().OrderBy(x => x))
                             {
                                 <MudSelectItem Value="@kind">@kind</MudSelectItem>
@@ -35,15 +61,15 @@
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="4">
-                        <MudSelect T="LibraryMediaKind?" Label="Media Kind" @bind-Value="_filterMediaKind" Clearable="true">
+                        <MudSelect T="LibraryMediaKind?" Label="@Loc["Filter_MediaKind"]" @bind-Value="_filterMediaKind" Clearable="true">
                             @foreach (var kind in _allLibraries.Select(x => x.Library.MediaKind).Distinct().OrderBy(x => x.ToString()))
                             {
-                                <MudSelectItem Value="@((LibraryMediaKind?)kind)">@kind.ToString()</MudSelectItem>
+                                <MudSelectItem Value="@((LibraryMediaKind?)kind)">@StringForMediaKind(kind)</MudSelectItem>
                             }
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" sm="4">
-                        <MudTextField T="string" Label="Library Name (Search)" @bind-Value="_filterLibraryName" Clearable="true" Immediate="true" />
+                        <MudTextField T="string" Label="@Loc["Filter_LibraryName"]" @bind-Value="_filterLibraryName" Clearable="true" Immediate="true" />
                     </MudItem>
                 </MudGrid>
             </MudPaper>
@@ -58,45 +84,31 @@
                         }
                         <col/>
                         <col/>
-                        <col style="width: 180px;"/>
+                        <col style="width: 220px;"/>
                     </MudHidden>
                 </ColGroup>
                 <HeaderContent>
-                    <MudTh>Library Kind</MudTh>
+                    <MudTh>@Loc["Column_LibraryKind"]</MudTh>
                     @if (_showServerNames)
                     {
-                        <MudTh>Server Name</MudTh>
+                        <MudTh>@Loc["Column_ServerName"]</MudTh>
                     }
-                    <MudTh>Library Name</MudTh>
-                    <MudTh>Media Kind</MudTh>
-                    <MudTh/>
+                    <MudTh>@Loc["Column_LibraryName"]</MudTh>
+                    <MudTh>@Loc["Column_MediaKind"]</MudTh>
+                    <MudTh Style="text-align: right;">@Loc["Column_Actions"]</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd DataLabel="Library Kind">@context.Library.LibraryKind @(context.IsExternalCollection ? " (Collection)" : "")</MudTd>
+                    <MudTd DataLabel="@Loc["Column_LibraryKind"]">@context.Library.LibraryKind @(context.IsExternalCollection ? $" {Loc["Label_Collection"]}" : "")</MudTd>
                     @if (_showServerNames)
                     {
-                        <MudTd DataLabel="Server Name">@context.Library.MediaSourceName</MudTd>
+                        <MudTd DataLabel="@Loc["Column_ServerName"]">@context.Library.MediaSourceName</MudTd>
                     }
-                    <MudTd DataLabel="Library Name">@context.Library.Name</MudTd>
-                    <MudTd DataLabel="Media Kind">
-                        @switch (context.Library.MediaKind)
-                        {
-                            case LibraryMediaKind.MusicVideos:
-                                @:Music Videos
-                                break;
-                            case LibraryMediaKind.OtherVideos:
-                                @:Other Videos
-                                break;
-                            case LibraryMediaKind.RemoteStreams:
-                                @:Remote Streams
-                                break;
-                            default:
-                                @(context.Library.MediaKind)
-                                break;
-                        }
+                    <MudTd DataLabel="@Loc["Column_LibraryName"]">@context.Library.Name</MudTd>
+                    <MudTd DataLabel="@Loc["Column_MediaKind"]">
+                        @StringForMediaKind(context.Library.MediaKind)
                     </MudTd>
-                    <MudTd>
-                        <div style="align-items: center; display: flex;" @onclick:stopPropagation="true">
+                    <MudTd Class="py-2" Style="text-align: right;" @onclick:stopPropagation="true">
+                        <div style="align-items: center; display: flex; justify-content: flex-end;">
                             @if (context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : IsLibraryLocked(context.Library.Id))
                             {
                                 <div style="width: 48px">
@@ -113,32 +125,44 @@
                             }
                             else
                             {
-                                if (context.Library is LocalLibraryViewModel or PlexLibraryViewModel or EmbyLibraryViewModel or JellyfinLibraryViewModel || context.IsExternalCollection)
-                                {
-                                    <MudTooltip Text="Deep Scan">
-                                        <MudIconButton Icon="@Icons.Material.Filled.FindReplace"
-                                                       Disabled="@(context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : Locker.IsLibraryLocked(context.Library.Id))"
-                                                       OnClick="@(_ => context.IsExternalCollection ? ScanExternalCollections(context.Library, true) : ScanLibrary(context.Library, true))">
-                                        </MudIconButton>
-                                    </MudTooltip>
-                                }
-                                else
-                                {
-                                    <div style="width: 48px"></div>
-                                }
+                                <MudMenu Icon="@Icons.Material.Filled.Refresh"
+                                         Dense="true"
+                                         Disabled="@(context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : Locker.IsLibraryLocked(context.Library.Id))"
+                                         AriaLabel="@Loc["Tooltip_Scan"]">
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Refresh"
+                                                 OnClick="@(_ => context.IsExternalCollection ? ScanExternalCollections(context.Library, false) : ScanLibrary(context.Library, false))">
+                                        @Loc["Action_ScanNormal"]
+                                    </MudMenuItem>
+                                    <MudMenuItem Icon="@Icons.Material.Filled.FindReplace"
+                                                 OnClick="@(_ => context.IsExternalCollection ? ScanExternalCollections(context.Library, true) : ScanLibrary(context.Library, true))">
+                                        @Loc["Action_ScanDeep"]
+                                    </MudMenuItem>
+                                </MudMenu>
+                            }
 
-                                <MudTooltip Text="Scan">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Refresh"
-                                                   Disabled="@(context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : Locker.IsLibraryLocked(context.Library.Id))"
-                                                   OnClick="@(_ => context.IsExternalCollection ? ScanExternalCollections(context.Library) : ScanLibrary(context.Library))">
+                            @if (!context.IsExternalCollection)
+                            {
+                                <MudTooltip Text="@Loc["Tooltip_ViewContents"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.FolderOpen"
+                                                   Href="@($"media/libraries/{context.Library.Id}")">
                                     </MudIconButton>
                                 </MudTooltip>
                             }
-                            @if (!context.IsExternalCollection)
+
+                            @if (context.Library is LocalLibraryViewModel localLibrary)
                             {
-                                <MudTooltip Text="View Library contents">
-                                    <MudIconButton Icon="@Icons.Material.Filled.FolderOpen"
-                                                   Href="@($"media/libraries/{context.Library.Id}")">
+                                <MudTooltip Text="@Loc["Tooltip_EditSettings"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                                   Disabled="@Locker.IsLibraryLocked(localLibrary.Id)"
+                                                   OnClick="@(() => OpenEditLibraryDialogAsync(localLibrary.Id))">
+                                    </MudIconButton>
+                                </MudTooltip>
+
+                                <MudTooltip Text="@Loc["Tooltip_Delete"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Color="Color.Error"
+                                                   Disabled="@Locker.IsLibraryLocked(localLibrary.Id)"
+                                                   OnClick="@(() => DeleteLibraryAsync(localLibrary))">
                                     </MudIconButton>
                                 </MudTooltip>
                             }
@@ -190,25 +214,114 @@
 
         try
         {
-            var libraries = await Mediator.Send(new GetConfiguredLibraries(), token);
-            _showServerNames = libraries.Any(l => l is PlexLibraryViewModel);
-            token.ThrowIfCancellationRequested();
-
-            var externalCollections = await Mediator.Send(new GetExternalCollections(), token);
-
-            _allLibraries = libraries.Select(l => new UnifiedLibrary(l, false))
-                .Concat(externalCollections.Select(c => new UnifiedLibrary(c, true)))
-                .ToList();
-
-            foreach (var library in libraries)
-            {
-                decimal progress = ScannerProxyService.GetProgress(library.Id).IfNone(0);
-                _progressByLibrary[library.Id] = (int)(progress * 100);
-            }
+            await LoadLibraries(token);
         }
         catch (OperationCanceledException)
         {
             // do nothing
+        }
+    }
+
+    private async Task LoadLibraries(CancellationToken token)
+    {
+        var libraries = await Mediator.Send(new GetConfiguredLibraries(), token);
+        _showServerNames = libraries.Any(l => l is PlexLibraryViewModel);
+        token.ThrowIfCancellationRequested();
+
+        var externalCollections = await Mediator.Send(new GetExternalCollections(), token);
+
+        _allLibraries = libraries.Select(l => new UnifiedLibrary(l, false))
+            .Concat(externalCollections.Select(c => new UnifiedLibrary(c, true)))
+            .ToList();
+
+        foreach (var library in libraries)
+        {
+            decimal progress = ScannerProxyService.GetProgress(library.Id).IfNone(0);
+            _progressByLibrary[library.Id] = (int)(progress * 100);
+        }
+    }
+
+    private async Task RefreshData()
+    {
+        var token = _cts?.Token ?? CancellationToken.None;
+        await LoadLibraries(token);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OpenCreateLibraryDialogAsync()
+    {
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        IDialogReference dialog = await Dialog.ShowAsync<CreateLocalLibraryDialog>(Loc["Button_NewLibrary"], options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await RefreshData();
+        }
+    }
+
+    private async Task OpenEditLibraryDialogAsync(int libraryId)
+    {
+        var parameters = new DialogParameters { { "LibraryId", libraryId } };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        IDialogReference dialog = await Dialog.ShowAsync<EditLocalLibraryDialog>(Loc["Tooltip_EditSettings"], parameters, options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await RefreshData();
+        }
+    }
+
+    private async Task DeleteLibraryAsync(LocalLibraryViewModel library)
+    {
+        using var cts = new CancellationTokenSource();
+
+        int count = await Mediator.Send(new CountMediaItemsByLibrary(library.Id), cts.Token);
+        var parameters = new DialogParameters
+        {
+            { "EntityType", Loc["EntityType_Library"].Value },
+            { "EntityName", library.Name },
+            { "DetailText", string.Format(Loc["Detail_LibraryItemsCount"], count) },
+            { "DetailHighlight", count.ToString() }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+
+        IDialogReference dialog = await Dialog.ShowAsync<DeleteDialog>(Loc["Dialog_DeleteLibraryTitle"], parameters, options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await Mediator.Send(new DeleteLocalLibrary(library.Id), cts.Token);
+            Snackbar.Add(string.Format(Loc["Snackbar_LibraryDeleted"], library.Name), Severity.Success);
+            await RefreshData();
+        }
+    }
+
+    private async Task EmptyTrashAsync()
+    {
+        var parameters = new DialogParameters
+        {
+            { "EntityType", Loc["Dialog_TrashMissingItems"].Value },
+            { "EntityName", string.Empty }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+
+        IDialogReference dialog = await Dialog.ShowAsync<DeleteFromDatabaseDialog>(Loc["Dialog_EmptyTrashTitle"], parameters, options);
+        DialogResult result = await dialog.Result;
+        if (result is not null && !result.Canceled)
+        {
+            var token = _cts?.Token ?? CancellationToken.None;
+
+            Either<BaseError, LanguageExt.Unit> emptyTrashResult = await Mediator.Send(new EmptyTrash(), token);
+            foreach (BaseError error in emptyTrashResult.LeftToSeq())
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+                Logger.LogError("Unexpected error emptying trash: {Error}", error.Value);
+            }
+
+            if (emptyTrashResult.IsRight)
+            {
+                Snackbar.Add(Loc["Snackbar_TrashEmptied"], Severity.Success);
+                await RefreshData();
+            }
         }
     }
 
@@ -222,7 +335,7 @@
 
     private async Task ScanLibrary(LibraryViewModel library, bool deepScan = false)
     {
-        if (deepScan && !await ConfirmDeepScan("Deep Scan Library", library.Name))
+        if (deepScan && !await ConfirmDeepScan(Loc["Dialog_DeepScanTitle"], library.Name))
         {
             return;
         }
@@ -257,7 +370,7 @@
 
     private async Task ScanExternalCollections(LibraryViewModel library, bool deepScan = false)
     {
-        if (deepScan && !await ConfirmDeepScan("Deep Scan Collections", $"{library.LibraryKind} collections"))
+        if (deepScan && !await ConfirmDeepScan(Loc["Dialog_DeepScanCollectionsTitle"], $"{library.LibraryKind} collections"))
         {
             return;
         }
@@ -335,6 +448,19 @@
         }
     }
 
+    private string StringForMediaKind(LibraryMediaKind kind) =>
+        kind switch
+        {
+            LibraryMediaKind.Movies => Loc["MediaKind_Movies"],
+            LibraryMediaKind.Shows => Loc["MediaKind_Shows"],
+            LibraryMediaKind.MusicVideos => Loc["MediaKind_MusicVideos"],
+            LibraryMediaKind.OtherVideos => Loc["MediaKind_OtherVideos"],
+            LibraryMediaKind.Songs => Loc["MediaKind_Songs"],
+            LibraryMediaKind.Images => Loc["MediaKind_Images"],
+            LibraryMediaKind.RemoteStreams => Loc["MediaKind_RemoteStreams"],
+            _ => kind.ToString()
+        };
+
     void IDisposable.Dispose()
     {
         Locker.OnLibraryChanged -= LockChanged;
@@ -357,5 +483,4 @@
         _progressByLibrary[libraryId] = 0;
         return false;
     }
-
 }

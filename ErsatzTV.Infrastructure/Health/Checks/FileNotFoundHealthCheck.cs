@@ -62,7 +62,7 @@ public class FileNotFoundHealthCheck : BaseHealthCheck, IFileNotFoundHealthCheck
             return WarningResult(
                 $"There are {count} items that do not exist on disk, including the following: {files}",
                 $"There are {count} items that do not exist on disk",
-                new HealthCheckLink("media/trash"));
+                new HealthCheckLink("media/libraries"));
         }
 
         return OkResult();

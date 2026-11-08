@@ -1,0 +1,116 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_Libraries" xml:space="preserve">
+        <value>Bibliotecas e Mídia</value>
+    </data>
+    <data name="Button_NewLibrary" xml:space="preserve">
+        <value>Nova Biblioteca</value>
+    </data>
+    <data name="Button_EmptyTrash" xml:space="preserve">
+        <value>Esvaziar Lixeira</value>
+    </data>
+    <data name="Filter_LibraryKind" xml:space="preserve">
+        <value>Tipo de Biblioteca</value>
+    </data>
+    <data name="Filter_MediaKind" xml:space="preserve">
+        <value>Tipo de Mídia</value>
+    </data>
+    <data name="Filter_LibraryName" xml:space="preserve">
+        <value>Nome da Biblioteca (Buscar)</value>
+    </data>
+    <data name="Column_LibraryKind" xml:space="preserve">
+        <value>Tipo de Biblioteca</value>
+    </data>
+    <data name="Column_ServerName" xml:space="preserve">
+        <value>Nome do Servidor</value>
+    </data>
+    <data name="Column_LibraryName" xml:space="preserve">
+        <value>Nome da Biblioteca</value>
+    </data>
+    <data name="Column_MediaKind" xml:space="preserve">
+        <value>Tipo de Mídia</value>
+    </data>
+    <data name="Column_Actions" xml:space="preserve">
+        <value>Ações</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>(Coleção)</value>
+    </data>
+    <data name="MediaKind_Movies" xml:space="preserve">
+        <value>Filmes</value>
+    </data>
+    <data name="MediaKind_Shows" xml:space="preserve">
+        <value>Séries</value>
+    </data>
+    <data name="MediaKind_MusicVideos" xml:space="preserve">
+        <value>Vídeos Musicais</value>
+    </data>
+    <data name="MediaKind_OtherVideos" xml:space="preserve">
+        <value>Outros Vídeos</value>
+    </data>
+    <data name="MediaKind_Songs" xml:space="preserve">
+        <value>Músicas</value>
+    </data>
+    <data name="MediaKind_Images" xml:space="preserve">
+        <value>Imagens</value>
+    </data>
+    <data name="MediaKind_RemoteStreams" xml:space="preserve">
+        <value>Transmissões Remotas</value>
+    </data>
+    <data name="Tooltip_Scan" xml:space="preserve">
+        <value>Escanear</value>
+    </data>
+    <data name="Action_ScanNormal" xml:space="preserve">
+        <value>Escanear</value>
+    </data>
+    <data name="Action_ScanDeep" xml:space="preserve">
+        <value>Escanear Profundamente (Deep Scan)</value>
+    </data>
+    <data name="Tooltip_ViewContents" xml:space="preserve">
+        <value>Ver Conteúdo da Biblioteca</value>
+    </data>
+    <data name="Tooltip_EditSettings" xml:space="preserve">
+        <value>Editar Configurações</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Excluir Biblioteca</value>
+    </data>
+    <data name="Dialog_DeepScanTitle" xml:space="preserve">
+        <value>Escanear Biblioteca Profundamente</value>
+    </data>
+    <data name="Dialog_DeepScanCollectionsTitle" xml:space="preserve">
+        <value>Escanear Coleções Profundamente</value>
+    </data>
+    <data name="Dialog_DeleteLibraryTitle" xml:space="preserve">
+        <value>Excluir Biblioteca</value>
+    </data>
+    <data name="EntityType_Library" xml:space="preserve">
+        <value>biblioteca</value>
+    </data>
+    <data name="Detail_LibraryItemsCount" xml:space="preserve">
+        <value>Esta biblioteca contém {0} itens de mídia.</value>
+    </data>
+    <data name="Dialog_EmptyTrashTitle" xml:space="preserve">
+        <value>Esvaziar Lixeira</value>
+    </data>
+    <data name="Dialog_TrashMissingItems" xml:space="preserve">
+        <value>itens ausentes</value>
+    </data>
+    <data name="Snackbar_TrashEmptied" xml:space="preserve">
+        <value>Lixeira esvaziada com sucesso</value>
+    </data>
+    <data name="Snackbar_LibraryDeleted" xml:space="preserve">
+        <value>Biblioteca '{0}' excluída com sucesso</value>
+    </data>
+</root>
