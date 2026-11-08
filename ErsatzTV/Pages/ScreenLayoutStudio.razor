@@ -37,7 +37,12 @@
         {
             <div class="d-flex align-center gap-2">
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@Loc["Label_AspectRatio"]</MudText>
-                <MudToggleGroup T="string" @bind-Value="_selectedLayout.AspectRatio" Size="Size.Small" Color="Color.Primary">
+                <MudToggleGroup T="string"
+                                Value="@(_selectedLayout.AspectRatio ?? "16:9")"
+                                ValueChanged="@OnAspectRatioChanged"
+                                Size="Size.Small"
+                                Color="Color.Primary"
+                                SelectionMode="SelectionMode.SingleSelection">
                     <MudToggleItem Value="@("16:9")" Text="@Loc["AspectRatio_16_9"]" />
                     <MudToggleItem Value="@("4:3")" Text="@Loc["AspectRatio_4_3"]" />
                 </MudToggleGroup>
@@ -94,7 +99,7 @@
                             <CardHeaderContent>
                                 <div class="d-flex align-center justify-space-between w-100">
                                     <MudText Typo="Typo.h6" Class="d-flex align-center gap-2" Style="font-weight: 700;">
-                                        <MudIcon Icon="@Icons.Material.Filled.LiveTv" Color="Color.Primary"/> Preview Studio Canvas (@(_selectedLayout?.AspectRatio ?? "16:9"))
+                                        <MudIcon Icon="@Icons.Material.Filled.LiveTv" Color="Color.Primary"/> @Loc["Canvas_PreviewTitle"] (@(_selectedLayout?.AspectRatio ?? "16:9"))
                                     </MudText>
                                     <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
                                         @Loc["Label_Snap"]
@@ -103,7 +108,7 @@
                             </CardHeaderContent>
                         </MudCardHeader>
                         <MudCardContent>
-                            <div style="position: relative; width: 100%; padding-top: @((_selectedLayout?.AspectRatio ?? "16:9") == "16:9" ? "56.25%" : "75%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden;">
+                            <div style="position: relative; width: 100%; padding-top: @(_selectedLayout?.AspectRatio == "4:3" ? "75%" : "56.25%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden;">
                                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
                                     @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderBy(e => e.ZIndex))
                                     {
@@ -356,6 +361,15 @@
         finally
         {
             _loading = false;
+        }
+    }
+
+    private void OnAspectRatioChanged(string value)
+    {
+        if (_selectedLayout != null && !string.IsNullOrWhiteSpace(value))
+        {
+            _selectedLayout.AspectRatio = value;
+            StateHasChanged();
         }
     }
 

@@ -158,4 +158,7 @@
     <data name="Button_BackToLayouts" xml:space="preserve">
         <value>Voltar aos Layouts</value>
     </data>
+    <data name="Canvas_PreviewTitle" xml:space="preserve">
+        <value>Pré-visualização do Canvas</value>
+    </data>
 </root>

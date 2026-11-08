@@ -304,6 +304,48 @@ public class ScreenLayoutHandlerTests
     }
 
     [Test]
+    public async Task AspectRatio_Save_And_Update_Should_Persist_Correctly()
+    {
+        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+
+        // 1. Salvar layout com AspectRatio = "4:3"
+        var saveResult = await saveHandler.Handle(
+            new SaveScreenLayout(0, "Layout Retro", "4:3"),
+            CancellationToken.None);
+
+        saveResult.IsRight.ShouldBeTrue();
+        int layoutId = saveResult.RightToSeq().Head();
+        layoutId.ShouldBeGreaterThan(0);
+
+        // 2. Consultar via GetScreenLayoutById e confirmar que o valor retornado é "4:3"
+        Option<ScreenLayoutDetailViewModel> queryResult1 = await getByIdHandler.Handle(
+            new GetScreenLayoutById(layoutId),
+            CancellationToken.None);
+
+        queryResult1.IsSome.ShouldBeTrue();
+        ScreenLayoutDetailViewModel detail1 = queryResult1.Match(v => v, () => throw new Exception("Expected some"));
+        detail1.AspectRatio.ShouldBe("4:3");
+
+        // 3. Atualizar para "16:9"
+        var updateResult = await saveHandler.Handle(
+            new SaveScreenLayout(layoutId, "Layout Retro", "16:9"),
+            CancellationToken.None);
+
+        updateResult.IsRight.ShouldBeTrue();
+        updateResult.RightToSeq().Head().ShouldBe(layoutId);
+
+        // 4. Consultar novamente e confirmar "16:9"
+        Option<ScreenLayoutDetailViewModel> queryResult2 = await getByIdHandler.Handle(
+            new GetScreenLayoutById(layoutId),
+            CancellationToken.None);
+
+        queryResult2.IsSome.ShouldBeTrue();
+        ScreenLayoutDetailViewModel detail2 = queryResult2.Match(v => v, () => throw new Exception("Expected some"));
+        detail2.AspectRatio.ShouldBe("16:9");
+    }
+
+    [Test]
     public async Task Delete_ScreenLayout_Should_Cascade_Delete_Elements_And_Rules()
     {
         var elements = new List<ScreenLayoutElementDto>
