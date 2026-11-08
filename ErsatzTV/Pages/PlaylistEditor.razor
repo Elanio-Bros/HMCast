@@ -1,0 +1,967 @@
+@page "/playlists/{Id:int}"
+@using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.MediaCards
+@using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Application.MediaItems
+@using ErsatzTV.Application.Search
+@using ErsatzTV.Core
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Shared
+@implements IDisposable
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.PlaylistEditor> Loc
+
+<MudForm Style="max-height: 100%">
+    <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-6 pb-12">
+            <!-- HEADER -->
+            <div class="d-flex align-center justify-space-between mb-4">
+                <div class="d-flex align-center gap-3">
+                    <MudTooltip Text="@Loc["Button_Back"]">
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack"
+                                       OnClick="@(() => NavigationManager.NavigateTo("/playlists"))" />
+                    </MudTooltip>
+                    <div>
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">@Loc["Page_Title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-muted">#@Id</MudText>
+                    </div>
+                </div>
+                <div class="d-flex align-center gap-3">
+                    <MudTextField @bind-Value="_playlistName"
+                                  Label="@Loc["Label_PlaylistName"]"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Style="min-width: 280px;" />
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="@_isSaving"
+                               OnClick="SavePlaylistAsync">
+                        @if (_isSaving)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        @Loc["Button_Save"]
+                    </MudButton>
+                </div>
+            </div>
+
+            <MudDivider Class="mb-6" />
+
+            @if (_isLoading)
+            {
+                <div class="d-flex justify-center my-12">
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                </div>
+            }
+            else
+            {
+                <MudGrid Spacing="4">
+                    <!-- PAINEL DA ESQUERDA: FONTE EM 4 ABAS -->
+                    <MudItem xs="12" md="5" lg="4">
+                        <MudCard Elevation="1" Outlined="true">
+                            <MudCardHeader Class="pb-2">
+                                <CardHeaderContent>
+                                    <MudText Typo="Typo.h6">@Loc["Tab_Media"] / @Loc["Tab_Collection"]</MudText>
+                                </CardHeaderContent>
+                            </MudCardHeader>
+                            <MudCardContent Class="pt-0">
+                                <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="_activeSourceTab">
+                                    <!-- ABA 1: MÍDIA -->
+                                    <MudTabPanel Text="@Loc["Tab_Media"]" Icon="@Icons.Material.Filled.Movie">
+                                        <div class="d-flex flex-column gap-3 pt-3">
+                                            <MudSelect T="string" @bind-Value="_mediaTypeFilter" Label="@Loc["Label_FilterType"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                                <MudSelectItem Value="@("ALL")">@Loc["Filter_All"]</MudSelectItem>
+                                                <MudSelectItem Value="@("MOVIE")">@Loc["Filter_Movie"]</MudSelectItem>
+                                                <MudSelectItem Value="@("SHOW")">@Loc["Filter_Show"]</MudSelectItem>
+                                                <MudSelectItem Value="@("SEASON")">@Loc["Filter_Season"]</MudSelectItem>
+                                                <MudSelectItem Value="@("ARTIST")">@Loc["Filter_Artist"]</MudSelectItem>
+                                            </MudSelect>
+
+                                            <div class="d-flex gap-2">
+                                                <MudTextField @bind-Value="_mediaSearchQuery"
+                                                              Placeholder="@Loc["Label_SearchMedia"]"
+                                                              Variant="Variant.Outlined"
+                                                              Margin="Margin.Dense"
+                                                              OnKeyDown="@(e => { if (e.Key == "Enter") _ = SearchMediaAsync(); })" />
+                                                <MudButton Variant="Variant.Filled"
+                                                           Color="Color.Primary"
+                                                           OnClick="SearchMediaAsync"
+                                                           Disabled="@_isSearchingMedia">
+                                                    @Loc["Button_Search"]
+                                                </MudButton>
+                                            </div>
+
+                                            @if (_isSearchingMedia)
+                                            {
+                                                <div class="d-flex justify-center my-4">
+                                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                                                </div>
+                                            }
+                                            else if (_mediaSearchResults.Count > 0)
+                                            {
+                                                <MudList T="MediaSearchResultItem" ReadOnly="true" Dense="true" Class="overflow-y-auto" Style="max-height: 380px;">
+                                                    @foreach (var result in _mediaSearchResults)
+                                                    {
+                                                        <MudListItem T="MediaSearchResultItem" Class="px-1 py-1">
+                                                            <div class="d-flex align-center justify-space-between width-100">
+                                                                <div class="d-flex flex-column overflow-hidden mr-2">
+                                                                    <MudText Typo="Typo.body2" Class="text-truncate font-weight-medium">@result.Name</MudText>
+                                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@GetTypeColor(result.Type)" Class="pa-0" Style="height: 18px; font-size: 0.7rem;">
+                                                                        @GetTypeLocalized(result.Type)
+                                                                    </MudChip>
+                                                                </div>
+                                                                <MudButton Size="Size.Small"
+                                                                           Variant="Variant.Outlined"
+                                                                           Color="Color.Primary"
+                                                                           StartIcon="@Icons.Material.Filled.Add"
+                                                                           OnClick="@(() => AddMediaItemToScript(result))">
+                                                                    @Loc["Button_Add"]
+                                                                </MudButton>
+                                                            </div>
+                                                        </MudListItem>
+                                                    }
+                                                </MudList>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(_mediaSearchQuery))
+                                            {
+                                                <MudText Typo="Typo.caption" Class="text-muted text-center my-2">@Loc["NoMediaFound"]</MudText>
+                                            }
+                                        </div>
+                                    </MudTabPanel>
+
+                                    <!-- ABA 2: BIBLIOTECA -->
+                                    <MudTabPanel Text="@Loc["Tab_Library"]" Icon="@Icons.Material.Filled.VideoLibrary">
+                                        <div class="d-flex flex-column gap-3 pt-3">
+                                            <MudSelect T="LibraryViewModel"
+                                                       Value="_selectedLibrary"
+                                                       ValueChanged="OnSelectedLibraryChanged"
+                                                       Label="@Loc["Label_SelectLibrary"]"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       ToStringFunc="@(l => l?.Name ?? string.Empty)">
+                                                @foreach (var lib in _libraries)
+                                                {
+                                                    <MudSelectItem Value="@lib">@lib.Name (@lib.MediaKind)</MudSelectItem>
+                                                }
+                                            </MudSelect>
+
+                                            @if (_isLoadingLibraryItems)
+                                            {
+                                                <div class="d-flex justify-center my-4">
+                                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                                                </div>
+                                            }
+                                            else if (_libraryItems.Count > 0)
+                                            {
+                                                <div class="d-flex justify-space-between align-center">
+                                                    <MudText Typo="Typo.caption" Class="text-muted">@_libraryItems.Count @Loc["Column_Items"]</MudText>
+                                                    <MudButton Size="Size.Small"
+                                                               Variant="Variant.Filled"
+                                                               Color="Color.Primary"
+                                                               StartIcon="@Icons.Material.Filled.PlaylistAdd"
+                                                               OnClick="AddAllLibraryItemsToScript">
+                                                        @Loc["Button_AddAllLibraryItems"]
+                                                    </MudButton>
+                                                </div>
+
+                                                <MudList T="MediaCardViewModel" ReadOnly="true" Dense="true" Class="overflow-y-auto" Style="max-height: 340px;">
+                                                    @foreach (var item in _libraryItems)
+                                                    {
+                                                        <MudListItem T="MediaCardViewModel" Class="px-1 py-1">
+                                                            <div class="d-flex align-center justify-space-between width-100">
+                                                                <MudText Typo="Typo.body2" Class="text-truncate mr-2">@item.Title</MudText>
+                                                                <MudButton Size="Size.Small"
+                                                                           Variant="Variant.Outlined"
+                                                                           Color="Color.Primary"
+                                                                           StartIcon="@Icons.Material.Filled.Add"
+                                                                           OnClick="@(() => AddLibraryItemToScript(item))">
+                                                                    @Loc["Button_Add"]
+                                                                </MudButton>
+                                                            </div>
+                                                        </MudListItem>
+                                                    }
+                                                </MudList>
+                                            }
+                                            else if (_selectedLibrary != null)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="text-muted text-center my-2">@Loc["NoMediaFound"]</MudText>
+                                            }
+                                        </div>
+                                    </MudTabPanel>
+
+                                    <!-- ABA 3: COLEÇÃO -->
+                                    <MudTabPanel Text="@Loc["Tab_Collection"]" Icon="@Icons.Material.Filled.Folder">
+                                        <div class="d-flex flex-column gap-3 pt-3">
+                                            <MudSelect T="MediaCollectionViewModel"
+                                                       @bind-Value="_selectedManualCollection"
+                                                       Label="@Loc["Label_ManualCollection"]"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Clearable="true"
+                                                       ToStringFunc="@(c => c?.Name ?? string.Empty)">
+                                                @foreach (var col in _manualCollections)
+                                                {
+                                                    <MudSelectItem Value="@col">@col.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+
+                                            <MudSelect T="SmartCollectionViewModel"
+                                                       @bind-Value="_selectedSmartCollection"
+                                                       Label="@Loc["Type_SmartCollection"]"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Clearable="true"
+                                                       ToStringFunc="@(sc => sc?.Name ?? string.Empty)">
+                                                @foreach (var scol in _smartCollections)
+                                                {
+                                                    <MudSelectItem Value="@scol">@scol.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+
+                                            <MudButton Variant="Variant.Filled"
+                                                       Color="Color.Primary"
+                                                       StartIcon="@Icons.Material.Filled.Add"
+                                                       Disabled="@(_selectedManualCollection == null && _selectedSmartCollection == null)"
+                                                       OnClick="AddSelectedCollectionToScript">
+                                                @Loc["Button_AddCollection"]
+                                            </MudButton>
+                                        </div>
+                                    </MudTabPanel>
+
+                                    <!-- ABA 4: PLAYLIST -->
+                                    <MudTabPanel Text="@Loc["Tab_Playlist"]" Icon="@Icons.Material.Filled.PlaylistPlay">
+                                        <div class="d-flex flex-column gap-3 pt-3">
+                                            <MudSelect T="PlaylistViewModel"
+                                                       @bind-Value="_selectedSourcePlaylist"
+                                                       Label="@Loc["Label_SelectPlaylist"]"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       ToStringFunc="@(p => p?.Name ?? string.Empty)">
+                                                @foreach (var pl in _availablePlaylists)
+                                                {
+                                                    <MudSelectItem Value="@pl">@pl.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+
+                                            <MudButton Variant="Variant.Filled"
+                                                       Color="Color.Primary"
+                                                       StartIcon="@Icons.Material.Filled.ContentCopy"
+                                                       Disabled="@(_selectedSourcePlaylist == null || _isImportingPlaylist)"
+                                                       OnClick="ImportPlaylistItemsAsync">
+                                                @if (_isImportingPlaylist)
+                                                {
+                                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                                }
+                                                @Loc["Button_ImportPlaylist"]
+                                            </MudButton>
+                                        </div>
+                                    </MudTabPanel>
+                                </MudTabs>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudItem>
+
+                    <!-- PAINEL DA DIREITA: ROTEIRO EM CARDS VERTICAIS COM MUDDROPCONTAINER -->
+                    <MudItem xs="12" md="7" lg="8">
+                        <div class="d-flex justify-space-between align-center mb-3">
+                            <div class="d-flex align-center gap-2">
+                                <MudText Typo="Typo.h6" Class="font-weight-bold">@Loc["Header_PlaylistScript"]</MudText>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary">
+                                    @_items.Count
+                                </MudChip>
+                            </div>
+                        </div>
+
+                        @if (_items.Count == 0)
+                        {
+                            <MudPaper Class="pa-8 d-flex flex-column align-center justify-center text-center my-4" Elevation="0" Outlined="true">
+                                <MudIcon Icon="@Icons.Material.Filled.PlaylistPlay" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
+                                <MudText Typo="Typo.h6" Class="mb-1">@Loc["Empty_Script_Title"]</MudText>
+                                <MudText Typo="Typo.body2" Class="text-muted">@Loc["Empty_Script_Description"]</MudText>
+                            </MudPaper>
+                        }
+                        else
+                        {
+                            <MudDropContainer T="PlaylistItemEditModel"
+                                              Items="_items"
+                                              ItemsSelector="@((item, zone) => zone == "playlist-items-zone")"
+                                              ItemDropped="OnItemDropped"
+                                              @ref="_dropContainer"
+                                              Class="d-flex flex-column gap-3">
+                                <ChildContent>
+                                    <MudDropZone T="PlaylistItemEditModel"
+                                                 Identifier="playlist-items-zone"
+                                                 Class="d-flex flex-column gap-3"
+                                                 Style="min-height: 200px;" />
+                                </ChildContent>
+                                <ItemRenderer>
+                                    <MudPaper Elevation="1"
+                                              Outlined="true"
+                                              Class="d-flex flex-column pa-3 rounded mud-drop-item"
+                                              Style="border-color: var(--mud-palette-lines-default); background-color: var(--mud-palette-surface);">
+                                        <!-- TOPO DO CARD: ALÇA DE ARRASTO, TÍTULO, TIPO, AÇÕES -->
+                                        <div class="d-flex align-center justify-space-between gap-2 mb-2">
+                                            <div class="d-flex align-center gap-2 flex-grow-1 overflow-hidden">
+                                                <div class="d-flex align-center cursor-grab" style="cursor: grab;" title="@Loc["DragHandle_Tooltip"]">
+                                                    <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Medium" Color="Color.Default" Class="mr-1 text-muted" />
+                                                    <MudText Typo="Typo.caption" Class="font-weight-bold" Style="min-width: 28px;">
+                                                        #@(context.Index + 1)
+                                                    </MudText>
+                                                </div>
+                                                <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-truncate">
+                                                    @context.Title
+                                                </MudText>
+                                                <MudChip T="string"
+                                                         Size="Size.Small"
+                                                         Variant="Variant.Outlined"
+                                                         Color="@GetTypeColor(context.CollectionType)"
+                                                         Class="px-2 py-0"
+                                                         Style="height: 20px; font-size: 0.75rem;">
+                                                    @GetTypeLocalized(context.CollectionType)
+                                                </MudChip>
+                                            </div>
+
+                                            <div class="d-flex align-center gap-1 flex-shrink-0">
+                                                <MudTooltip Text="@Loc["Action_MoveUp"]">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
+                                                                   Size="Size.Small"
+                                                                   Disabled="@(context.Index <= 0)"
+                                                                   OnClick="@(() => MoveItemUp(context))" />
+                                                </MudTooltip>
+                                                <MudTooltip Text="@Loc["Action_MoveDown"]">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
+                                                                   Size="Size.Small"
+                                                                   Disabled="@(context.Index >= _items.Count - 1)"
+                                                                   OnClick="@(() => MoveItemDown(context))" />
+                                                </MudTooltip>
+                                                <MudTooltip Text="@Loc["Action_ManageCutouts"]">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.ContentCut"
+                                                                   Size="Size.Small"
+                                                                   Color="Color.Default"
+                                                                   OnClick="@(() => ManageCutouts(context))" />
+                                                </MudTooltip>
+                                                <MudTooltip Text="@Loc["Action_Remove"]">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                                   Size="Size.Small"
+                                                                   Color="Color.Error"
+                                                                   OnClick="@(() => RemoveItem(context))" />
+                                                </MudTooltip>
+                                            </div>
+                                        </div>
+
+                                        <!-- LINHA DE CONFIGURAÇÕES: ITEMCOUNT, PLAYBACKORDER, REPRISE -->
+                                        <div class="d-flex align-center flex-wrap gap-4 pt-1">
+                                            <div style="width: 120px;">
+                                                <MudNumericField @bind-Value="context.ItemCount"
+                                                                 Label="@Loc["Label_ItemCount"]"
+                                                                 Variant="Variant.Outlined"
+                                                                 Margin="Margin.Dense"
+                                                                 Min="1"
+                                                                 Clearable="true" />
+                                            </div>
+
+                                            <div style="min-width: 200px;">
+                                                <MudSelect T="PlaybackOrder"
+                                                           @bind-Value="context.PlaybackOrder"
+                                                           Label="@Loc["Label_PlaybackOrder"]"
+                                                           Variant="Variant.Outlined"
+                                                           Margin="Margin.Dense">
+                                                    <MudSelectItem Value="@PlaybackOrder.Chronological">@Loc["Order_Chronological"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.Shuffle">@Loc["Order_Shuffle"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.Random">@Loc["Order_Random"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.ShuffleInOrder">@Loc["Order_ShuffleInOrder"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.SeasonEpisode">@Loc["Order_SeasonEpisode"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.MultiEpisodeShuffle">@Loc["Order_MultiEpisodeShuffle"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.RandomRotation">@Loc["Order_RandomRotation"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.Marathon">@Loc["Order_Marathon"]</MudSelectItem>
+                                                    <MudSelectItem Value="@PlaybackOrder.DeterministicByDay">@Loc["Order_DeterministicByDay"]</MudSelectItem>
+                                                </MudSelect>
+                                            </div>
+
+                                            <div class="d-flex align-center gap-2">
+                                                <MudSwitch @bind-Value="context.IsRerun"
+                                                           Color="Color.Primary"
+                                                           Label="@Loc["Label_IsRerun"]" />
+
+                                                @if (context.IsRerun)
+                                                {
+                                                    <div style="width: 100px;">
+                                                        <MudNumericField @bind-Value="context.RerunWindowDays"
+                                                                         Label="@Loc["Label_RerunWindowDays"]"
+                                                                         Variant="Variant.Outlined"
+                                                                         Margin="Margin.Dense"
+                                                                         Min="1" />
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </MudPaper>
+                                </ItemRenderer>
+                            </MudDropContainer>
+                        }
+                    </MudItem>
+                </MudGrid>
+            }
+        </MudContainer>
+    </div>
+</MudForm>
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private string _playlistName = string.Empty;
+    private bool _isLoading = true;
+    private bool _isSaving;
+    private int _activeSourceTab;
+
+    // Itens do Roteiro
+    private List<PlaylistItemEditModel> _items = [];
+    private MudDropContainer<PlaylistItemEditModel> _dropContainer;
+
+    // Aba 1: Mídia
+    private string _mediaSearchQuery = string.Empty;
+    private string _mediaTypeFilter = "ALL";
+    private bool _isSearchingMedia;
+    private List<MediaSearchResultItem> _mediaSearchResults = [];
+
+    // Aba 2: Biblioteca
+    private List<LibraryViewModel> _libraries = [];
+    private LibraryViewModel _selectedLibrary;
+    private List<MediaCardViewModel> _libraryItems = [];
+    private bool _isLoadingLibraryItems;
+
+    // Aba 3: Coleções
+    private List<MediaCollectionViewModel> _manualCollections = [];
+    private List<SmartCollectionViewModel> _smartCollections = [];
+    private MediaCollectionViewModel _selectedManualCollection;
+    private SmartCollectionViewModel _selectedSmartCollection;
+
+    // Aba 4: Playlists
+    private List<PlaylistViewModel> _availablePlaylists = [];
+    private PlaylistViewModel _selectedSourcePlaylist;
+    private bool _isImportingPlaylist;
+
+    public class PlaylistItemEditModel
+    {
+        public Guid Key { get; } = Guid.NewGuid();
+        public int Index { get; set; }
+        public CollectionType CollectionType { get; set; }
+        public int? CollectionId { get; set; }
+        public string CollectionName { get; set; }
+        public int? SmartCollectionId { get; set; }
+        public string SmartCollectionName { get; set; }
+        public int? MediaItemId { get; set; }
+        public string MediaItemTitle { get; set; }
+        public PlaybackOrder PlaybackOrder { get; set; } = PlaybackOrder.Shuffle;
+        public int? ItemCount { get; set; }
+        public bool PlayAll { get; set; } = true;
+        public bool IncludeInProgramGuide { get; set; } = true;
+        public bool IsRerun { get; set; }
+        public int? RerunWindowDays { get; set; }
+
+        public string Title => MediaItemTitle ?? CollectionName ?? SmartCollectionName ?? $"Item #{Index + 1}";
+    }
+
+    public record MediaSearchResultItem(int Id, string Name, CollectionType Type);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlaylistAsync();
+        await LoadSourcesAsync();
+    }
+
+    private async Task LoadPlaylistAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var playlistOpt = await Mediator.Send(new GetPlaylistById(Id), _cts.Token);
+            await playlistOpt.Match(
+                Some: async playlist =>
+                {
+                    _playlistName = playlist.Name;
+                    var items = await Mediator.Send(new GetPlaylistItems(Id), _cts.Token);
+                    _items = items.OrderBy(i => i.Index).Select(vm => new PlaylistItemEditModel
+                    {
+                        Index = vm.Index,
+                        CollectionType = vm.CollectionType,
+                        CollectionId = vm.Collection?.Id,
+                        CollectionName = vm.Collection?.Name,
+                        SmartCollectionId = vm.SmartCollection?.Id,
+                        SmartCollectionName = vm.SmartCollection?.Name,
+                        MediaItemId = vm.MediaItem?.MediaItemId,
+                        MediaItemTitle = vm.MediaItem?.Name,
+                        PlaybackOrder = vm.PlaybackOrder,
+                        ItemCount = vm.Count,
+                        PlayAll = vm.PlayAll,
+                        IncludeInProgramGuide = vm.IncludeInProgramGuide,
+                        IsRerun = vm.IsRerun,
+                        RerunWindowDays = vm.RerunWindowDays
+                    }).ToList();
+                },
+                None: () =>
+                {
+                    Snackbar.Add(Loc["Snackbar_PlaylistNotFound"], Severity.Error);
+                    NavigationManager.NavigateTo("/playlists");
+                    return Task.CompletedTask;
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(string.Format(Loc["Snackbar_SaveError"], ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadSourcesAsync()
+    {
+        try
+        {
+            var libs = await Mediator.Send(new GetConfiguredLibraries(), _cts.Token);
+            _libraries = libs.Where(l => l is LocalLibraryViewModel || l.LibraryKind == "Local").ToList();
+
+            _manualCollections = await Mediator.Send(new GetAllCollections(), _cts.Token);
+            _smartCollections = await Mediator.Send(new GetAllSmartCollections(), _cts.Token);
+
+            var allPlaylists = await Mediator.Send(new GetAllPlaylists(), _cts.Token);
+            _availablePlaylists = allPlaylists.Where(p => p.Id != Id).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+    }
+
+    // ================= ABA 1: MÍDIA =================
+    private async Task SearchMediaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_mediaSearchQuery)) return;
+
+        _isSearchingMedia = true;
+        _mediaSearchResults.Clear();
+        try
+        {
+            string query = _mediaSearchQuery.Trim();
+            switch (_mediaTypeFilter)
+            {
+                case "MOVIE":
+                    var movies = await Mediator.Send(new SearchMovies(query), _cts.Token);
+                    _mediaSearchResults = movies.Select(m => new MediaSearchResultItem(m.MediaItemId, m.Name, CollectionType.Movie)).ToList();
+                    break;
+                case "SHOW":
+                    var shows = await Mediator.Send(new SearchTelevisionShows(query), _cts.Token);
+                    _mediaSearchResults = shows.Select(s => new MediaSearchResultItem(s.MediaItemId, s.Name, CollectionType.TelevisionShow)).ToList();
+                    break;
+                case "SEASON":
+                    var seasons = await Mediator.Send(new SearchTelevisionSeasons(query), _cts.Token);
+                    _mediaSearchResults = seasons.Select(s => new MediaSearchResultItem(s.MediaItemId, s.Name, CollectionType.TelevisionSeason)).ToList();
+                    break;
+                case "ARTIST":
+                    var artists = await Mediator.Send(new SearchArtists(query), _cts.Token);
+                    _mediaSearchResults = artists.Select(a => new MediaSearchResultItem(a.MediaItemId, a.Name, CollectionType.Artist)).ToList();
+                    break;
+                default:
+                    var mTask = Mediator.Send(new SearchMovies(query), _cts.Token);
+                    var sTask = Mediator.Send(new SearchTelevisionShows(query), _cts.Token);
+                    var aTask = Mediator.Send(new SearchArtists(query), _cts.Token);
+                    await Task.WhenAll(mTask, sTask, aTask);
+                    _mediaSearchResults.AddRange((await mTask).Select(m => new MediaSearchResultItem(m.MediaItemId, m.Name, CollectionType.Movie)));
+                    _mediaSearchResults.AddRange((await sTask).Select(s => new MediaSearchResultItem(s.MediaItemId, s.Name, CollectionType.TelevisionShow)));
+                    _mediaSearchResults.AddRange((await aTask).Select(a => new MediaSearchResultItem(a.MediaItemId, a.Name, CollectionType.Artist)));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSearchingMedia = false;
+        }
+    }
+
+    private void AddMediaItemToScript(MediaSearchResultItem result)
+    {
+        var item = new PlaylistItemEditModel
+        {
+            Index = _items.Count,
+            CollectionType = result.Type,
+            MediaItemId = result.Id,
+            MediaItemTitle = result.Name,
+            PlaybackOrder = PlaybackOrder.Shuffle,
+            PlayAll = true,
+            IncludeInProgramGuide = true
+        };
+        _items.Add(item);
+        _dropContainer?.Refresh();
+        Snackbar.Add(Loc["Snackbar_ItemAdded"], Severity.Info);
+    }
+
+    // ================= ABA 2: BIBLIOTECA =================
+    private async Task OnSelectedLibraryChanged(LibraryViewModel library)
+    {
+        _selectedLibrary = library;
+        _libraryItems.Clear();
+        if (library == null) return;
+
+        _isLoadingLibraryItems = true;
+        try
+        {
+            var contents = await Mediator.Send(new GetLibraryFolderContents(library.Id, null), _cts.Token);
+            _libraryItems = contents?.Items ?? [];
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _isLoadingLibraryItems = false;
+        }
+    }
+
+    private void AddLibraryItemToScript(MediaCardViewModel card)
+    {
+        CollectionType type = card switch
+        {
+            MovieCardViewModel => CollectionType.Movie,
+            TelevisionShowCardViewModel => CollectionType.TelevisionShow,
+            TelevisionSeasonCardViewModel => CollectionType.TelevisionSeason,
+            TelevisionEpisodeCardViewModel => CollectionType.Episode,
+            ArtistCardViewModel => CollectionType.Artist,
+            MusicVideoCardViewModel => CollectionType.MusicVideo,
+            OtherVideoCardViewModel => CollectionType.OtherVideo,
+            SongCardViewModel => CollectionType.Song,
+            ImageCardViewModel => CollectionType.Image,
+            _ => CollectionType.Movie
+        };
+
+        var item = new PlaylistItemEditModel
+        {
+            Index = _items.Count,
+            CollectionType = type,
+            MediaItemId = card.MediaItemId,
+            MediaItemTitle = card.Title,
+            PlaybackOrder = PlaybackOrder.Shuffle,
+            PlayAll = true,
+            IncludeInProgramGuide = true
+        };
+        _items.Add(item);
+        _dropContainer?.Refresh();
+        Snackbar.Add(Loc["Snackbar_ItemAdded"], Severity.Info);
+    }
+
+    private void AddAllLibraryItemsToScript()
+    {
+        if (_libraryItems.Count == 0) return;
+
+        foreach (var card in _libraryItems)
+        {
+            AddLibraryItemToScript(card);
+        }
+    }
+
+    // ================= ABA 3: COLEÇÃO =================
+    private void AddSelectedCollectionToScript()
+    {
+        if (_selectedManualCollection != null)
+        {
+            var item = new PlaylistItemEditModel
+            {
+                Index = _items.Count,
+                CollectionType = CollectionType.Collection,
+                CollectionId = _selectedManualCollection.Id,
+                CollectionName = _selectedManualCollection.Name,
+                PlaybackOrder = PlaybackOrder.Shuffle,
+                PlayAll = true,
+                IncludeInProgramGuide = true
+            };
+            _items.Add(item);
+            _selectedManualCollection = null;
+            _dropContainer?.Refresh();
+            Snackbar.Add(Loc["Snackbar_ItemAdded"], Severity.Info);
+        }
+        else if (_selectedSmartCollection != null)
+        {
+            var item = new PlaylistItemEditModel
+            {
+                Index = _items.Count,
+                CollectionType = CollectionType.SmartCollection,
+                SmartCollectionId = _selectedSmartCollection.Id,
+                SmartCollectionName = _selectedSmartCollection.Name,
+                PlaybackOrder = PlaybackOrder.Shuffle,
+                PlayAll = true,
+                IncludeInProgramGuide = true
+            };
+            _items.Add(item);
+            _selectedSmartCollection = null;
+            _dropContainer?.Refresh();
+            Snackbar.Add(Loc["Snackbar_ItemAdded"], Severity.Info);
+        }
+    }
+
+    // ================= ABA 4: PLAYLIST =================
+    private async Task ImportPlaylistItemsAsync()
+    {
+        if (_selectedSourcePlaylist == null) return;
+
+        _isImportingPlaylist = true;
+        try
+        {
+            var items = await Mediator.Send(new GetPlaylistItems(_selectedSourcePlaylist.Id), _cts.Token);
+            if (items.Count == 0)
+            {
+                Snackbar.Add(Loc["Snackbar_NoItemsToImport"], Severity.Warning);
+                return;
+            }
+
+            foreach (var vm in items.OrderBy(i => i.Index))
+            {
+                var item = new PlaylistItemEditModel
+                {
+                    Index = _items.Count,
+                    CollectionType = vm.CollectionType,
+                    CollectionId = vm.Collection?.Id,
+                    CollectionName = vm.Collection?.Name,
+                    SmartCollectionId = vm.SmartCollection?.Id,
+                    SmartCollectionName = vm.SmartCollection?.Name,
+                    MediaItemId = vm.MediaItem?.MediaItemId,
+                    MediaItemTitle = vm.MediaItem?.Name,
+                    PlaybackOrder = vm.PlaybackOrder,
+                    ItemCount = vm.Count,
+                    PlayAll = vm.PlayAll,
+                    IncludeInProgramGuide = vm.IncludeInProgramGuide,
+                    IsRerun = vm.IsRerun,
+                    RerunWindowDays = vm.RerunWindowDays
+                };
+                _items.Add(item);
+            }
+
+            _dropContainer?.Refresh();
+            Snackbar.Add(string.Format(Loc["Snackbar_ItemsImported"], items.Count), Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isImportingPlaylist = false;
+        }
+    }
+
+    // ================= ROTEIRO & REORDENAÇÃO =================
+    private async Task OnItemDropped(MudItemDropInfo<PlaylistItemEditModel> dropInfo)
+    {
+        if (dropInfo.Item == null) return;
+
+        int oldIndex = _items.IndexOf(dropInfo.Item);
+        int newIndex = dropInfo.IndexInZone;
+
+        if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex)
+        {
+            return;
+        }
+
+        _items.RemoveAt(oldIndex);
+        if (newIndex >= _items.Count)
+        {
+            _items.Add(dropInfo.Item);
+        }
+        else
+        {
+            _items.Insert(newIndex, dropInfo.Item);
+        }
+
+        Reindex();
+        _dropContainer?.Refresh();
+        await PersistBatchAsync();
+    }
+
+    private async Task MoveItemUp(PlaylistItemEditModel item)
+    {
+        int index = _items.IndexOf(item);
+        if (index > 0)
+        {
+            _items.RemoveAt(index);
+            _items.Insert(index - 1, item);
+            Reindex();
+            _dropContainer?.Refresh();
+            await PersistBatchAsync();
+        }
+    }
+
+    private async Task MoveItemDown(PlaylistItemEditModel item)
+    {
+        int index = _items.IndexOf(item);
+        if (index >= 0 && index < _items.Count - 1)
+        {
+            _items.RemoveAt(index);
+            _items.Insert(index + 1, item);
+            Reindex();
+            _dropContainer?.Refresh();
+            await PersistBatchAsync();
+        }
+    }
+
+    private void RemoveItem(PlaylistItemEditModel item)
+    {
+        _items.Remove(item);
+        Reindex();
+        _dropContainer?.Refresh();
+        Snackbar.Add(Loc["Snackbar_ItemRemoved"], Severity.Info);
+    }
+
+    private void Reindex()
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            _items[i].Index = i;
+        }
+    }
+
+    private async Task<bool> PersistBatchAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_playlistName)) return false;
+
+        var itemsToReplace = _items.Select((it, idx) => new ReplacePlaylistItem(
+            idx,
+            it.CollectionType,
+            it.CollectionId,
+            it.SmartCollectionId,
+            it.MediaItemId,
+            it.PlaybackOrder,
+            it.ItemCount,
+            it.PlayAll,
+            it.IncludeInProgramGuide,
+            it.IsRerun,
+            it.RerunWindowDays)).ToList();
+
+        var result = await Mediator.Send(new ReplacePlaylistItems(Id, _playlistName.Trim(), itemsToReplace), _cts.Token);
+        return result.Match(
+            Left: error =>
+            {
+                Snackbar.Add(string.Format(Loc["Snackbar_SaveError"], error.Value), Severity.Error);
+                return false;
+            },
+            Right: _ =>
+            {
+                Snackbar.Add(Loc["Snackbar_OrderUpdated"], Severity.Success);
+                return true;
+            });
+    }
+
+    private async Task SavePlaylistAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_playlistName))
+        {
+            Snackbar.Add(Loc["Error_PlaylistNameRequired"], Severity.Warning);
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            var itemsToReplace = _items.Select((it, idx) => new ReplacePlaylistItem(
+                idx,
+                it.CollectionType,
+                it.CollectionId,
+                it.SmartCollectionId,
+                it.MediaItemId,
+                it.PlaybackOrder,
+                it.ItemCount,
+                it.PlayAll,
+                it.IncludeInProgramGuide,
+                it.IsRerun,
+                it.RerunWindowDays)).ToList();
+
+            var result = await Mediator.Send(new ReplacePlaylistItems(Id, _playlistName.Trim(), itemsToReplace), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(string.Format(Loc["Snackbar_SaveError"], error.Value), Severity.Error);
+                    return LanguageExt.Unit.Default;
+                },
+                Right: _ =>
+                {
+                    Snackbar.Add(Loc["Snackbar_SaveSuccess"], Severity.Success);
+                    return LanguageExt.Unit.Default;
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(string.Format(Loc["Snackbar_SaveError"], ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task ManageCutouts(PlaylistItemEditModel item)
+    {
+        if (item.MediaItemId == null)
+        {
+            Snackbar.Add(Loc["Action_ManageCutouts"], Severity.Info);
+            return;
+        }
+
+        var parameters = new DialogParameters
+        {
+            { "MediaItemId", item.MediaItemId.Value }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
+        await DialogService.ShowAsync<CutoutDialog>(Loc["Action_ManageCutouts"], parameters, options);
+    }
+
+    private Color GetTypeColor(CollectionType type) => type switch
+    {
+        CollectionType.Movie => Color.Primary,
+        CollectionType.TelevisionShow => Color.Secondary,
+        CollectionType.TelevisionSeason => Color.Info,
+        CollectionType.Episode => Color.Tertiary,
+        CollectionType.Artist => Color.Warning,
+        CollectionType.MusicVideo => Color.Success,
+        CollectionType.OtherVideo => Color.Dark,
+        CollectionType.Song => Color.Secondary,
+        CollectionType.Image => Color.Info,
+        CollectionType.Collection => Color.Primary,
+        CollectionType.SmartCollection => Color.Secondary,
+        CollectionType.Playlist => Color.Success,
+        _ => Color.Default
+    };
+
+    private string GetTypeLocalized(CollectionType type) => type switch
+    {
+        CollectionType.Movie => Loc["Type_Movie"],
+        CollectionType.TelevisionShow => Loc["Type_Show"],
+        CollectionType.TelevisionSeason => Loc["Type_Season"],
+        CollectionType.Episode => Loc["Type_Episode"],
+        CollectionType.Artist => Loc["Type_Artist"],
+        CollectionType.MusicVideo => Loc["Type_MusicVideo"],
+        CollectionType.OtherVideo => Loc["Type_OtherVideo"],
+        CollectionType.Song => Loc["Type_Song"],
+        CollectionType.Image => Loc["Type_Image"],
+        CollectionType.Collection => Loc["Type_Collection"],
+        CollectionType.SmartCollection => Loc["Type_SmartCollection"],
+        CollectionType.Playlist => Loc["Type_Playlist"],
+        _ => type.ToString()
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

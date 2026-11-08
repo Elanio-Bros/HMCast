@@ -142,6 +142,10 @@ public class PreviewPlaylistPlayoutHandler(
             MediaItemId = item.MediaItemId,
             SmartCollectionId = item.SmartCollectionId,
             PlaybackOrder = item.PlaybackOrder,
-            PlayAll = item.PlayAll
+            Count = item.Count,
+            PlayAll = item.PlayAll,
+            IncludeInProgramGuide = item.IncludeInProgramGuide,
+            IsRerun = item.IsRerun,
+            RerunWindowDays = item.RerunWindowDays
         };
 }

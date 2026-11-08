@@ -15,6 +15,8 @@ public class GetAllPlaylistsHandler(IDbContextFactory<TvContext> dbContextFactor
 
         return await dbContext.Playlists
             .AsNoTracking()
+            .Include(p => p.Items)
+            .OrderBy(p => p.Name)
             .ToListAsync(cancellationToken)
             .Map(items => items.Map(Mapper.ProjectToViewModel).ToList());
     }

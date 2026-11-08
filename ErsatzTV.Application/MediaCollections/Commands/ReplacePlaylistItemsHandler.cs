@@ -25,14 +25,60 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
         CancellationToken cancellationToken)
     {
         playlist.Name = request.Name;
-        //playlist.DateUpdated = DateTime.UtcNow;
 
         dbContext.RemoveRange(playlist.Items);
-        playlist.Items = request.Items.Map(i => BuildItem(playlist, i.Index, i)).ToList();
+        var ordered = request.Items.OrderBy(i => i.Index).ToList();
+        playlist.Items = ordered.Select((item, idx) => BuildItem(playlist, idx, item)).ToList();
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return playlist.Items.Map(Mapper.ProjectToViewModel).ToList();
+        List<PlaylistItem> allItems = await dbContext.PlaylistItems
+            .AsNoTracking()
+            .Where(i => i.PlaylistId == playlist.Id)
+            .OrderBy(i => i.Index)
+            .Include(i => i.Collection)
+            .Include(i => i.SmartCollection)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Show).ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Artist).ArtistMetadata)
+            .ThenInclude(am => am.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Movie).MovieMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).MusicVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).Artist)
+            .ThenInclude(a => a.ArtistMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as OtherVideo).OtherVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Song).SongMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Image).ImageMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .ToListAsync(cancellationToken);
+
+        return allItems.Map(Mapper.ProjectToViewModel).ToList();
     }
 
     private static PlaylistItem BuildItem(Playlist playlist, int index, ReplacePlaylistItem item) =>
@@ -47,7 +93,9 @@ public class ReplacePlaylistItemsHandler(IDbContextFactory<TvContext> dbContextF
             PlaybackOrder = item.PlaybackOrder,
             Count = item.Count,
             PlayAll = item.PlayAll,
-            IncludeInProgramGuide = item.IncludeInProgramGuide
+            IncludeInProgramGuide = item.IncludeInProgramGuide,
+            IsRerun = item.IsRerun,
+            RerunWindowDays = item.RerunWindowDays
         };
 
     private static Task<Validation<BaseError, Playlist>> Validate(

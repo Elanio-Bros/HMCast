@@ -24,7 +24,7 @@ internal static class Mapper
 
 
     internal static PlaylistViewModel ProjectToViewModel(Playlist playlist) =>
-        new(playlist.Id, playlist.Name, playlist.IsSystem);
+        new(playlist.Id, playlist.Name, playlist.IsSystem, playlist.Items?.Count ?? 0);
 
     internal static PlaylistItemViewModel ProjectToViewModel(PlaylistItem playlistItem) =>
         new(

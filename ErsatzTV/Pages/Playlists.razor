@@ -1,0 +1,258 @@
+@page "/playlists"
+@using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Core
+@implements IDisposable
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.Playlists> Loc
+
+<MudForm Style="max-height: 100%">
+    <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8 pb-10">
+            <!-- HEADER -->
+            <div class="d-flex justify-space-between align-center mb-4">
+                <div>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">@Loc["Page_Title"]</MudText>
+                    <MudText Typo="Typo.body2" Class="text-muted">@Loc["Page_Subtitle"]</MudText>
+                </div>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenCreateDialog">
+                    @Loc["Button_NewPlaylist"]
+                </MudButton>
+            </div>
+
+            <MudDivider Class="mb-4" />
+
+            <!-- BUSCA E TABELA -->
+            @if (_isLoading)
+            {
+                <div class="d-flex justify-center my-12">
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                </div>
+            }
+            else
+            {
+                <MudTable T="PlaylistViewModel"
+                          Items="@FilteredPlaylists"
+                          Hover="true"
+                          Dense="false"
+                          Elevation="0"
+                          Outlined="true"
+                          RowClass="cursor-pointer"
+                          OnRowClick="@(args => NavigationManager.NavigateTo($"/playlists/{args.Item.Id}"))">
+                    <ToolBarContent>
+                        <MudTextField @bind-Value="_searchQuery"
+                                      Placeholder="@Loc["Search_Placeholder"]"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Clearable="true"
+                                      Margin="Margin.Dense"
+                                      Variant="Variant.Outlined"
+                                      Immediate="true"
+                                      Style="max-width: 400px;" />
+                    </ToolBarContent>
+                    <HeaderContent>
+                        <MudTh>@Loc["Column_Name"]</MudTh>
+                        <MudTh Style="width: 150px;">@Loc["Column_Items"]</MudTh>
+                        <MudTh Style="width: 120px; text-align: right;">@Loc["Column_Actions"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="@Loc["Column_Name"]" Class="py-3 px-4">
+                            <div class="d-flex align-center">
+                                <MudIcon Icon="@Icons.Material.Filled.PlaylistPlay" Color="Color.Primary" Class="mr-3" />
+                                <div>
+                                    <MudText Typo="Typo.subtitle1" Class="font-weight-medium">@context.Name</MudText>
+                                </div>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Column_Items"]" Class="py-3 px-4">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
+                                @FormatItemCount(context.ItemCount)
+                            </MudChip>
+                        </MudTd>
+                        <MudTd Style="text-align: right;" Class="py-3 px-4" @onclick:stopPropagation="true">
+                            <div style="display: flex; justify-content: flex-end; gap: 4px;">
+                                <MudTooltip Text="@Loc["Action_Edit"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => NavigationManager.NavigateTo($"/playlists/{context.Id}"))" />
+                                </MudTooltip>
+                                <MudTooltip Text="@Loc["Action_Delete"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Size="Size.Small"
+                                                   Color="Color.Error"
+                                                   OnClick="@(() => DeletePlaylistAsync(context))" />
+                                </MudTooltip>
+                            </div>
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <MudPaper Class="pa-8 d-flex flex-column align-center justify-center text-center my-6" Elevation="0">
+                            <MudIcon Icon="@Icons.Material.Filled.PlaylistPlay" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
+                            <MudText Typo="Typo.h6" Class="mb-1">@Loc["Empty_Title"]</MudText>
+                            <MudText Typo="Typo.body2" Class="text-muted mb-4">@Loc["Empty_Description"]</MudText>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.Add"
+                                       OnClick="OpenCreateDialog">
+                                @Loc["Button_NewPlaylist"]
+                            </MudButton>
+                        </MudPaper>
+                    </NoRecordsContent>
+                </MudTable>
+            }
+        </MudContainer>
+    </div>
+</MudForm>
+
+<!-- DIALOG DE CRIAÇÃO -->
+<MudDialog @bind-Visible="_isCreateDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@Loc["Dialog_NewPlaylist_Title"]</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-4 text-muted">@Loc["Dialog_NewPlaylist_Prompt"]</MudText>
+        <MudTextField @bind-Value="_newPlaylistName"
+                      Label="@Loc["Dialog_NewPlaylist_NameLabel"]"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      AutoFocus="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Default" OnClick="() => _isCreateDialogOpen = false">@Loc["Dialog_NewPlaylist_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Disabled="@(string.IsNullOrWhiteSpace(_newPlaylistName) || _isSaving)"
+                   OnClick="CreatePlaylistAsync">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @Loc["Dialog_NewPlaylist_Create"]
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private List<PlaylistViewModel> _playlists = [];
+    private string _searchQuery = string.Empty;
+    private bool _isLoading = true;
+    private bool _isCreateDialogOpen;
+    private string _newPlaylistName = string.Empty;
+    private bool _isSaving;
+
+    private readonly DialogOptions _dialogOptions = new()
+    {
+        CloseButton = true,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true
+    };
+
+    private IEnumerable<PlaylistViewModel> FilteredPlaylists =>
+        string.IsNullOrWhiteSpace(_searchQuery)
+            ? _playlists
+            : _playlists.Where(p => p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlaylistsAsync();
+    }
+
+    private async Task LoadPlaylistsAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _playlists = await Mediator.Send(new GetAllPlaylists(), _cts.Token);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(Loc["Snackbar_LoadError"], Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenCreateDialog()
+    {
+        _newPlaylistName = string.Empty;
+        _isCreateDialogOpen = true;
+    }
+
+    private async Task CreatePlaylistAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newPlaylistName)) return;
+
+        _isSaving = true;
+        try
+        {
+            var result = await Mediator.Send(new CreatePlaylist(_newPlaylistName.Trim()), _cts.Token);
+            result.Match(
+                Left: error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                    return LanguageExt.Unit.Default;
+                },
+                Right: playlist =>
+                {
+                    Snackbar.Add(string.Format(Loc["Snackbar_PlaylistCreated"], playlist.Name), Severity.Success);
+                    _isCreateDialogOpen = false;
+                    NavigationManager.NavigateTo($"/playlists/{playlist.Id}");
+                    return LanguageExt.Unit.Default;
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task DeletePlaylistAsync(PlaylistViewModel playlist)
+    {
+        var parameters = new DialogParameters
+        {
+            { "EntityType", Loc["Page_Title"].Value },
+            { "EntityName", playlist.Name }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+
+        IDialogReference dialog = await DialogService.ShowAsync<DeleteDialog>(Loc["Dialog_Delete_Title"], parameters, options);
+        DialogResult result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            var deleteResult = await Mediator.Send(new DeletePlaylist(playlist.Id), _cts.Token);
+            deleteResult.Match(
+                Some: error => Snackbar.Add(error.Value, Severity.Error),
+                None: () =>
+                {
+                    Snackbar.Add(string.Format(Loc["Snackbar_PlaylistDeleted"], playlist.Name), Severity.Success);
+                    _playlists.Remove(playlist);
+                    StateHasChanged();
+                });
+        }
+    }
+
+    private string FormatItemCount(int count) => count switch
+    {
+        0 => Loc["Label_ItemsCount_Zero"],
+        1 => Loc["Label_ItemsCount_One"],
+        _ => string.Format(Loc["Label_ItemsCount_Many"], count)
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

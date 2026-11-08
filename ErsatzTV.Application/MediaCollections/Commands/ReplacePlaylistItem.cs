@@ -11,4 +11,6 @@ public record ReplacePlaylistItem(
     PlaybackOrder PlaybackOrder,
     int? Count,
     bool PlayAll,
-    bool IncludeInProgramGuide);
+    bool IncludeInProgramGuide,
+    bool IsRerun = false,
+    int? RerunWindowDays = null);

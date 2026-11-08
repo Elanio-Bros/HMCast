@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Page_Title" xml:space="preserve">
+        <value>Playlists</value>
+    </data>
+    <data name="Page_Subtitle" xml:space="preserve">
+        <value>Create and manage sequential playlists with repeats and custom order.</value>
+    </data>
+    <data name="Button_NewPlaylist" xml:space="preserve">
+        <value>New Playlist</value>
+    </data>
+    <data name="Search_Placeholder" xml:space="preserve">
+        <value>Search playlists...</value>
+    </data>
+    <data name="Column_Name" xml:space="preserve">
+        <value>Name</value>
+    </data>
+    <data name="Column_Items" xml:space="preserve">
+        <value>Items</value>
+    </data>
+    <data name="Column_Actions" xml:space="preserve">
+        <value>Actions</value>
+    </data>
+    <data name="Action_Edit" xml:space="preserve">
+        <value>Edit Playlist</value>
+    </data>
+    <data name="Action_Delete" xml:space="preserve">
+        <value>Delete Playlist</value>
+    </data>
+    <data name="Dialog_NewPlaylist_Title" xml:space="preserve">
+        <value>New Playlist</value>
+    </data>
+    <data name="Dialog_NewPlaylist_Prompt" xml:space="preserve">
+        <value>Enter a name for the new playlist:</value>
+    </data>
+    <data name="Dialog_NewPlaylist_NameLabel" xml:space="preserve">
+        <value>Playlist Name</value>
+    </data>
+    <data name="Dialog_NewPlaylist_Create" xml:space="preserve">
+        <value>Create</value>
+    </data>
+    <data name="Dialog_NewPlaylist_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Dialog_Delete_Title" xml:space="preserve">
+        <value>Delete Playlist</value>
+    </data>
+    <data name="Dialog_Delete_Message" xml:space="preserve">
+        <value>Are you sure you want to delete playlist '{0}'? This action cannot be undone.</value>
+    </data>
+    <data name="Dialog_Delete_Confirm" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Dialog_Delete_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Snackbar_PlaylistCreated" xml:space="preserve">
+        <value>Playlist '{0}' created successfully.</value>
+    </data>
+    <data name="Snackbar_PlaylistDeleted" xml:space="preserve">
+        <value>Playlist '{0}' deleted successfully.</value>
+    </data>
+    <data name="Snackbar_LoadError" xml:space="preserve">
+        <value>Error loading playlists.</value>
+    </data>
+    <data name="Empty_Title" xml:space="preserve">
+        <value>No playlists found</value>
+    </data>
+    <data name="Empty_Description" xml:space="preserve">
+        <value>Create your first playlist to begin sequencing content.</value>
+    </data>
+    <data name="Label_ItemsCount_Zero" xml:space="preserve">
+        <value>0 items</value>
+    </data>
+    <data name="Label_ItemsCount_One" xml:space="preserve">
+        <value>1 item</value>
+    </data>
+    <data name="Label_ItemsCount_Many" xml:space="preserve">
+        <value>{0} items</value>
+    </data>
+</root>

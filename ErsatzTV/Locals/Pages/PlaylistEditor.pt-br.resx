@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Page_Title" xml:space="preserve">
+        <value>Editor de Playlist</value>
+    </data>
+    <data name="Button_Back" xml:space="preserve">
+        <value>Voltar</value>
+    </data>
+    <data name="Button_Save" xml:space="preserve">
+        <value>Salvar</value>
+    </data>
+    <data name="Label_PlaylistName" xml:space="preserve">
+        <value>Nome da Playlist</value>
+    </data>
+    <data name="Error_PlaylistNameRequired" xml:space="preserve">
+        <value>Nome da playlist é obrigatório.</value>
+    </data>
+    <data name="Snackbar_PlaylistNotFound" xml:space="preserve">
+        <value>Playlist não encontrada.</value>
+    </data>
+    <data name="Snackbar_SaveSuccess" xml:space="preserve">
+        <value>Playlist salva com sucesso.</value>
+    </data>
+    <data name="Snackbar_SaveError" xml:space="preserve">
+        <value>Erro ao salvar playlist: {0}</value>
+    </data>
+    <data name="Snackbar_OrderUpdated" xml:space="preserve">
+        <value>Itens da playlist reordenados.</value>
+    </data>
+    <data name="Snackbar_ItemAdded" xml:space="preserve">
+        <value>Item adicionado à playlist.</value>
+    </data>
+    <data name="Snackbar_ItemRemoved" xml:space="preserve">
+        <value>Item removido da playlist.</value>
+    </data>
+    <data name="Snackbar_ItemsImported" xml:space="preserve">
+        <value>{0} itens importados da playlist.</value>
+    </data>
+    <data name="Snackbar_NoItemsToImport" xml:space="preserve">
+        <value>A playlist selecionada não possui itens para importar.</value>
+    </data>
+    <data name="Tab_Media" xml:space="preserve">
+        <value>Mídia</value>
+    </data>
+    <data name="Tab_Library" xml:space="preserve">
+        <value>Biblioteca</value>
+    </data>
+    <data name="Tab_Collection" xml:space="preserve">
+        <value>Coleção</value>
+    </data>
+    <data name="Label_ManualCollection" xml:space="preserve">
+        <value>Coleção Manual</value>
+    </data>
+    <data name="Tab_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Label_SearchMedia" xml:space="preserve">
+        <value>Buscar mídias...</value>
+    </data>
+    <data name="Button_Search" xml:space="preserve">
+        <value>Buscar</value>
+    </data>
+    <data name="Label_FilterType" xml:space="preserve">
+        <value>Tipo de Mídia</value>
+    </data>
+    <data name="Filter_All" xml:space="preserve">
+        <value>Todos os Tipos</value>
+    </data>
+    <data name="Filter_Movie" xml:space="preserve">
+        <value>Filmes</value>
+    </data>
+    <data name="Filter_Show" xml:space="preserve">
+        <value>Séries de TV</value>
+    </data>
+    <data name="Filter_Season" xml:space="preserve">
+        <value>Temporadas</value>
+    </data>
+    <data name="Filter_Episode" xml:space="preserve">
+        <value>Episódios</value>
+    </data>
+    <data name="Filter_Artist" xml:space="preserve">
+        <value>Artistas</value>
+    </data>
+    <data name="Filter_MusicVideo" xml:space="preserve">
+        <value>Vídeos Musicais</value>
+    </data>
+    <data name="Filter_OtherVideo" xml:space="preserve">
+        <value>Outros Vídeos</value>
+    </data>
+    <data name="Filter_Song" xml:space="preserve">
+        <value>Músicas</value>
+    </data>
+    <data name="Filter_Image" xml:space="preserve">
+        <value>Imagens</value>
+    </data>
+    <data name="Label_SelectLibrary" xml:space="preserve">
+        <value>Selecionar Biblioteca</value>
+    </data>
+    <data name="Button_AddLibraryItems" xml:space="preserve">
+        <value>Adicionar Itens da Biblioteca</value>
+    </data>
+    <data name="Button_AddAllLibraryItems" xml:space="preserve">
+        <value>Adicionar Todos os Itens da Biblioteca</value>
+    </data>
+    <data name="Label_SelectCollection" xml:space="preserve">
+        <value>Selecionar Coleção</value>
+    </data>
+    <data name="Button_AddCollection" xml:space="preserve">
+        <value>Adicionar Coleção à Playlist</value>
+    </data>
+    <data name="Label_SelectPlaylist" xml:space="preserve">
+        <value>Selecionar Playlist para Importar</value>
+    </data>
+    <data name="Button_ImportPlaylist" xml:space="preserve">
+        <value>Importar Itens</value>
+    </data>
+    <data name="Button_Add" xml:space="preserve">
+        <value>Adicionar</value>
+    </data>
+    <data name="NoMediaFound" xml:space="preserve">
+        <value>Nenhum item de mídia encontrado.</value>
+    </data>
+    <data name="NoLibrariesFound" xml:space="preserve">
+        <value>Nenhuma biblioteca disponível.</value>
+    </data>
+    <data name="NoCollectionsFound" xml:space="preserve">
+        <value>Nenhuma coleção disponível.</value>
+    </data>
+    <data name="NoPlaylistsFound" xml:space="preserve">
+        <value>Nenhuma outra playlist disponível.</value>
+    </data>
+    <data name="Header_PlaylistScript" xml:space="preserve">
+        <value>Roteiro da Playlist</value>
+    </data>
+    <data name="Empty_Script_Title" xml:space="preserve">
+        <value>A playlist está vazia</value>
+    </data>
+    <data name="Empty_Script_Description" xml:space="preserve">
+        <value>Use as abas de origem para adicionar mídias, bibliotecas, coleções ou importar itens.</value>
+    </data>
+    <data name="DragHandle_Tooltip" xml:space="preserve">
+        <value>Arraste para reordenar</value>
+    </data>
+    <data name="Label_ItemCount" xml:space="preserve">
+        <value>Qtd Itens</value>
+    </data>
+    <data name="Label_PlaybackOrder" xml:space="preserve">
+        <value>Ordem de Reprodução</value>
+    </data>
+    <data name="Label_IsRerun" xml:space="preserve">
+        <value>Reprise</value>
+    </data>
+    <data name="Label_RerunWindowDays" xml:space="preserve">
+        <value>Dias</value>
+    </data>
+    <data name="Action_ManageCutouts" xml:space="preserve">
+        <value>Gerenciar Capítulos/Cortes</value>
+    </data>
+    <data name="Action_MoveUp" xml:space="preserve">
+        <value>Mover para Cima</value>
+    </data>
+    <data name="Action_MoveDown" xml:space="preserve">
+        <value>Mover para Baixo</value>
+    </data>
+    <data name="Action_Remove" xml:space="preserve">
+        <value>Remover da Playlist</value>
+    </data>
+    <data name="Type_Movie" xml:space="preserve">
+        <value>Filme</value>
+    </data>
+    <data name="Type_Show" xml:space="preserve">
+        <value>Série</value>
+    </data>
+    <data name="Type_Season" xml:space="preserve">
+        <value>Temporada</value>
+    </data>
+    <data name="Type_Episode" xml:space="preserve">
+        <value>Episódio</value>
+    </data>
+    <data name="Type_Artist" xml:space="preserve">
+        <value>Artista</value>
+    </data>
+    <data name="Type_MusicVideo" xml:space="preserve">
+        <value>Vídeo Musical</value>
+    </data>
+    <data name="Type_OtherVideo" xml:space="preserve">
+        <value>Outro Vídeo</value>
+    </data>
+    <data name="Type_Song" xml:space="preserve">
+        <value>Música</value>
+    </data>
+    <data name="Type_Image" xml:space="preserve">
+        <value>Imagem</value>
+    </data>
+    <data name="Type_Collection" xml:space="preserve">
+        <value>Coleção</value>
+    </data>
+    <data name="Type_SmartCollection" xml:space="preserve">
+        <value>Coleção Inteligente</value>
+    </data>
+    <data name="Type_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Order_Chronological" xml:space="preserve">
+        <value>Cronológica</value>
+    </data>
+    <data name="Order_Random" xml:space="preserve">
+        <value>Aleatória</value>
+    </data>
+    <data name="Order_Shuffle" xml:space="preserve">
+        <value>Embaralhada (Shuffle)</value>
+    </data>
+    <data name="Order_ShuffleInOrder" xml:space="preserve">
+        <value>Embaralhada em Ordem</value>
+    </data>
+    <data name="Order_MultiEpisodeShuffle" xml:space="preserve">
+        <value>Shuffle Multi-Episódios</value>
+    </data>
+    <data name="Order_SeasonEpisode" xml:space="preserve">
+        <value>Temporada / Episódio</value>
+    </data>
+    <data name="Order_RandomRotation" xml:space="preserve">
+        <value>Rotação Aleatória</value>
+    </data>
+    <data name="Order_Marathon" xml:space="preserve">
+        <value>Maratona</value>
+    </data>
+    <data name="Order_DeterministicByDay" xml:space="preserve">
+        <value>Determinística por Dia</value>
+    </data>
+</root>
