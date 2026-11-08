@@ -35,7 +35,8 @@ public record ReplaceProgramScheduleItem(
     ScheduleItemDurationMode DurationMode = ScheduleItemDurationMode.ContentDriven,
     TimeSpan? TargetDuration = null,
     bool RespectMediaSkipChapters = true,
-    bool FillCommercialGapsWithFillers = true) : IProgramScheduleItemRequest;
+    bool FillCommercialGapsWithFillers = true,
+    int? ScreenLayoutId = null) : IProgramScheduleItemRequest;
 
 public record ReplaceProgramScheduleItems(int ProgramScheduleId, List<ReplaceProgramScheduleItem> Items) : IRequest<
     Either<BaseError, IEnumerable<ProgramScheduleItemViewModel>>>;

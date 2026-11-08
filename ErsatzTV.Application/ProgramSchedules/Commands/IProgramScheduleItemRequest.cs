@@ -35,4 +35,5 @@ public interface IProgramScheduleItemRequest
     TimeSpan? TargetDuration { get; }
     bool RespectMediaSkipChapters { get; }
     bool FillCommercialGapsWithFillers { get; }
+    int? ScreenLayoutId { get; }
 }

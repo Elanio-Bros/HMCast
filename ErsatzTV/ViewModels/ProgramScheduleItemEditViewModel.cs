@@ -165,6 +165,8 @@ public class ProgramScheduleItemEditViewModel : INotifyPropertyChanged
     }
 
     public bool FillCommercialGapsWithFillers { get; set; } = true;
+    public int? ScreenLayoutId { get; set; }
+    public string ScreenLayoutName { get; set; }
 
     public event PropertyChangedEventHandler PropertyChanged;
 

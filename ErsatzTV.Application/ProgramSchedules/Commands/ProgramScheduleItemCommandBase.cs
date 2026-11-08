@@ -127,7 +127,8 @@ public abstract class ProgramScheduleItemCommandBase
             PreferredSubtitleLanguageCode = item.PreferredSubtitleLanguageCode,
             SubtitleMode = item.SubtitleMode,
             RespectMediaSkipChapters = item.RespectMediaSkipChapters,
-            FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers
+            FillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers,
+            ScreenLayoutId = item.ScreenLayoutId
         };
     }
 

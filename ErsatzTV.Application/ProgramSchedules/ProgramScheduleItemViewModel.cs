@@ -39,6 +39,7 @@ public record ProgramScheduleItemViewModel(
     public bool RespectMediaSkipChapters { get; init; } = true;
     public bool FillCommercialGapsWithFillers { get; init; } = true;
     public int? ScreenLayoutId { get; init; }
+    public string ScreenLayoutName { get; init; }
 
     public string Name => CollectionType switch
     {

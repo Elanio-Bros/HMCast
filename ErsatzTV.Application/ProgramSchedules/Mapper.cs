@@ -70,7 +70,8 @@ internal static class Mapper
             TargetDuration = programScheduleItem.TargetDuration,
             RespectMediaSkipChapters = programScheduleItem.RespectMediaSkipChapters,
             FillCommercialGapsWithFillers = programScheduleItem.FillCommercialGapsWithFillers,
-            ScreenLayoutId = programScheduleItem.ScreenLayoutId
+            ScreenLayoutId = programScheduleItem.ScreenLayoutId,
+            ScreenLayoutName = programScheduleItem.ScreenLayout?.Name
         };
     }
 }

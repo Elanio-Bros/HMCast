@@ -1,0 +1,846 @@
+@page "/schedules/{Id:int}/items"
+@using System.Globalization
+@using ErsatzTV.Application.Artists
+@using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Application.MediaItems
+@using ErsatzTV.Application.ProgramSchedules
+@using ErsatzTV.Application.ScreenLayouts.Queries
+@using ErsatzTV.Application.Television
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Core.Scheduling
+@using ErsatzTV.ViewModels
+@implements IDisposable
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IDialogService Dialog
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.ScheduleItemsEditor> Loc
+
+<MudForm Style="max-height: 100%">
+    <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
+        <div style="display: flex; flex-direction: row; margin-bottom: auto; margin-top: auto; width: 100%; align-items: center" class="ml-6 mr-6">
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       OnClick="@BackToSchedules"
+                       Class="mr-4">
+                @Loc["Header_BackToSchedules"]
+            </MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Save"
+                       OnClick="@SaveScheduleItemsAsync"
+                       Class="mr-3">
+                @Loc["Header_Save"]
+            </MudButton>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@OpenAddItemDialog">
+                @Loc["Header_AddItem"]
+            </MudButton>
+        </div>
+    </MudPaper>
+
+    <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8 pb-12">
+            <MudText Typo="Typo.h5" Class="mb-1">
+                @string.Format(Loc["Title_ScheduleItems"], _scheduleName)
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mb-4 text-secondary">
+                @Loc["Subtitle_ScheduleItems"]
+            </MudText>
+            <MudDivider Class="mb-6"/>
+
+            @if (_items.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-4">
+                    @Loc["Table_Empty"]
+                </MudAlert>
+            }
+            else
+            {
+                <MudTable Items="@_items" Hover="true" Dense="true" Elevation="1">
+                    <HeaderContent>
+                        <MudTh Style="width: 50px;">@Loc["Table_Index"]</MudTh>
+                        <MudTh>@Loc["Table_StartTime"]</MudTh>
+                        <MudTh>@Loc["Table_Duration"]</MudTh>
+                        <MudTh>@Loc["Table_Source"]</MudTh>
+                        <MudTh>@Loc["Table_Count"]</MudTh>
+                        <MudTh>@Loc["Table_PlaybackOrder"]</MudTh>
+                        <MudTh>@Loc["Table_ScreenLayout"]</MudTh>
+                        <MudTh>@Loc["Table_Flags"]</MudTh>
+                        <MudTh Style="width: 200px;">@Loc["Table_Actions"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="@Loc["Table_Index"]">
+                            @(context.Index + 1)
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_StartTime"]">
+                            @if (context.StartType == StartType.Fixed && context.StartTime.HasValue)
+                            {
+                                <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Outlined">
+                                    @string.Format(Loc["StartType_Fixed"], FormatTimeSpan(context.StartTime.Value))
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2">@Loc["StartType_Dynamic"]</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_Duration"]">
+                            @if (context.DurationMode == ScheduleItemDurationMode.FixedTimeBlock && context.TargetDuration.HasValue)
+                            {
+                                <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Outlined">
+                                    @string.Format(Loc["Duration_FixedBlock"], FormatDuration(context.TargetDuration.Value))
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2">@Loc["Duration_ContentDriven"]</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_Source"]">
+                            <div class="d-flex flex-column">
+                                <MudText Typo="Typo.subtitle2">@GetItemSourceDisplayName(context)</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary">@GetSourceKindLabel(context.CollectionType)</MudText>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_Count"]">
+                            @(context.Count.HasValue ? context.Count.Value.ToString() : Loc["Count_All"])
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_PlaybackOrder"]">
+                            @GetPlaybackOrderLabel(context.PlaybackOrder)
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_ScreenLayout"]">
+                            @(string.IsNullOrWhiteSpace(context.ScreenLayoutName) ? Loc["Layout_None"] : context.ScreenLayoutName)
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_Flags"]">
+                            <div class="d-flex gap-1 flex-wrap">
+                                @if (context.RespectMediaSkipChapters)
+                                {
+                                    <MudChip T="string" Color="Color.Success" Size="Size.Small">@Loc["Flag_MediaSkip"]</MudChip>
+                                }
+                                @if (context.FillCommercialGapsWithFillers)
+                                {
+                                    <MudChip T="string" Color="Color.Primary" Size="Size.Small">@Loc["Flag_CommercialGap"]</MudChip>
+                                }
+                                @if (context.IsRerun)
+                                {
+                                    <MudChip T="string" Color="Color.Secondary" Size="Size.Small">@Loc["Flag_Rerun"]</MudChip>
+                                }
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="@Loc["Table_Actions"]">
+                            <div class="d-flex align-center">
+                                <MudTooltip Text="@Loc["Tooltip_MoveUp"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
+                                                   Size="Size.Small"
+                                                   Disabled="@(context.Index == 0)"
+                                                   OnClick="@(() => MoveItemUp(context.Index))" />
+                                </MudTooltip>
+                                <MudTooltip Text="@Loc["Tooltip_MoveDown"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
+                                                   Size="Size.Small"
+                                                   Disabled="@(context.Index >= _items.Count - 1)"
+                                                   OnClick="@(() => MoveItemDown(context.Index))" />
+                                </MudTooltip>
+                                <MudTooltip Text="@Loc["Tooltip_Edit"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                                   Size="Size.Small"
+                                                   Color="Color.Primary"
+                                                   OnClick="@(() => OpenEditItemDialog(context.Index))" />
+                                </MudTooltip>
+                                <MudTooltip Text="@Loc["Tooltip_Delete"]">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Size="Size.Small"
+                                                   Color="Color.Error"
+                                                   OnClick="@(() => RemoveItem(context.Index))" />
+                                </MudTooltip>
+                            </div>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudContainer>
+    </div>
+</MudForm>
+
+<MudDialog @bind-Visible="_isDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(_editingIndex.HasValue ? Loc["Dialog_Title_Edit"] : Loc["Dialog_Title_Add"])
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudContainer Style="max-height: 600px; overflow-y: auto;">
+            <!-- SEÇÃO 1: INÍCIO -->
+            <MudText Typo="Typo.subtitle1" Class="mb-2 font-weight-bold">@Loc["Section_Start"]</MudText>
+            <MudRadioGroup T="StartType" @bind-Value="_dialogStartType" Class="mb-3">
+                <MudRadio Value="StartType.Dynamic" Color="Color.Primary">@Loc["StartType_Option_Dynamic"]</MudRadio>
+                <MudRadio Value="StartType.Fixed" Color="Color.Primary">@Loc["StartType_Option_Fixed"]</MudRadio>
+            </MudRadioGroup>
+
+            @if (_dialogStartType == StartType.Fixed)
+            {
+                <div class="d-flex gap-4 mb-4">
+                    <MudTimePicker Label="@Loc["Label_StartTime"]"
+                                   @bind-Time="_dialogStartTime"
+                                   TimeEditMode="TimeEditMode.Normal"
+                                   Class="flex-grow-1" />
+                    <MudSelect T="FixedStartTimeBehavior"
+                               @bind-Value="_dialogFixedStartTimeBehavior"
+                               Label="@Loc["Label_FixedStartTimeBehavior"]"
+                               Class="flex-grow-1">
+                        <MudSelectItem Value="FixedStartTimeBehavior.WaitUntilNext">@Loc["Behavior_WaitUntilNext"]</MudSelectItem>
+                        <MudSelectItem Value="FixedStartTimeBehavior.CutOffCurrent">@Loc["Behavior_CutOffCurrent"]</MudSelectItem>
+                        <MudSelectItem Value="FixedStartTimeBehavior.Flexible">@Loc["Behavior_Flexible"]</MudSelectItem>
+                        <MudSelectItem Value="FixedStartTimeBehavior.Strict">@Loc["Behavior_Strict"]</MudSelectItem>
+                    </MudSelect>
+                </div>
+            }
+
+            <MudDivider Class="my-4"/>
+
+            <!-- SEÇÃO 2: DURAÇÃO -->
+            <MudText Typo="Typo.subtitle1" Class="mb-2 font-weight-bold">@Loc["Section_Duration"]</MudText>
+            <MudRadioGroup T="ScheduleItemDurationMode" @bind-Value="_dialogDurationMode" Class="mb-3">
+                <MudRadio Value="ScheduleItemDurationMode.ContentDriven" Color="Color.Primary">@Loc["DurationMode_ContentDriven"]</MudRadio>
+                <MudRadio Value="ScheduleItemDurationMode.FixedTimeBlock" Color="Color.Primary">@Loc["DurationMode_FixedTimeBlock"]</MudRadio>
+            </MudRadioGroup>
+
+            @if (_dialogDurationMode == ScheduleItemDurationMode.FixedTimeBlock)
+            {
+                <div class="d-flex gap-4 mb-4">
+                    <MudNumericField T="int?"
+                                     @bind-Value="_dialogTargetDurationHours"
+                                     Label="@Loc["Label_TargetDurationHours"]"
+                                     Min="0"
+                                     Max="168"
+                                     Class="flex-grow-1" />
+                    <MudNumericField T="int?"
+                                     @bind-Value="_dialogTargetDurationMinutes"
+                                     Label="@Loc["Label_TargetDurationMinutes"]"
+                                     Min="0"
+                                     Max="59"
+                                     Class="flex-grow-1" />
+                </div>
+            }
+
+            <MudDivider Class="my-4"/>
+
+            <!-- SEÇÃO 3: FONTE -->
+            <MudText Typo="Typo.subtitle1" Class="mb-2 font-weight-bold">@Loc["Section_Source"]</MudText>
+            <MudRadioGroup T="string" @bind-Value="_dialogSourceKind" Class="mb-3">
+                <MudRadio Value="@("Collection")" Color="Color.Primary">@Loc["Source_Collection"]</MudRadio>
+                <MudRadio Value="@("SmartCollection")" Color="Color.Primary">@Loc["Source_SmartCollection"]</MudRadio>
+                <MudRadio Value="@("Playlist")" Color="Color.Primary">@Loc["Source_Playlist"]</MudRadio>
+                <MudRadio Value="@("MediaItem")" Color="Color.Primary">@Loc["Source_MediaItem"]</MudRadio>
+            </MudRadioGroup>
+
+            @if (_dialogSourceKind == "Collection")
+            {
+                <MudSelect T="int?" @bind-Value="_dialogCollectionId" Label="@Loc["Label_Collection"]" Class="mb-4">
+                    @foreach (MediaCollectionViewModel collection in _collections)
+                    {
+                        <MudSelectItem T="int?" Value="@collection.Id">@collection.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else if (_dialogSourceKind == "SmartCollection")
+            {
+                <MudSelect T="int?" @bind-Value="_dialogSmartCollectionId" Label="@Loc["Label_SmartCollection"]" Class="mb-4">
+                    @foreach (SmartCollectionViewModel sc in _smartCollections)
+                    {
+                        <MudSelectItem T="int?" Value="@sc.Id">@sc.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else if (_dialogSourceKind == "Playlist")
+            {
+                <MudSelect T="int?" @bind-Value="_dialogPlaylistId" Label="@Loc["Label_Playlist"]" Class="mb-4">
+                    @foreach (PlaylistViewModel pl in _playlists)
+                    {
+                        <MudSelectItem T="int?" Value="@pl.Id">@pl.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else if (_dialogSourceKind == "MediaItem")
+            {
+                <div class="d-flex gap-4 mb-4">
+                    <MudSelect T="string" @bind-Value="_dialogMediaItemCategory" Label="@Loc["Label_MediaItemCategory"]" Class="flex-grow-1">
+                        <MudSelectItem Value="@("Show")">@Loc["Category_Show"]</MudSelectItem>
+                        <MudSelectItem Value="@("Season")">@Loc["Category_Season"]</MudSelectItem>
+                        <MudSelectItem Value="@("Artist")">@Loc["Category_Artist"]</MudSelectItem>
+                    </MudSelect>
+
+                    @if (_dialogMediaItemCategory == "Show")
+                    {
+                        <MudSelect T="int?" @bind-Value="_dialogMediaItemId" Label="@Loc["Label_MediaItem"]" Class="flex-grow-1">
+                            @foreach (NamedMediaItemViewModel show in _shows)
+                            {
+                                <MudSelectItem T="int?" Value="@show.MediaItemId">@show.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else if (_dialogMediaItemCategory == "Season")
+                    {
+                        <MudSelect T="int?" @bind-Value="_dialogMediaItemId" Label="@Loc["Label_MediaItem"]" Class="flex-grow-1">
+                            @foreach (NamedMediaItemViewModel season in _seasons)
+                            {
+                                <MudSelectItem T="int?" Value="@season.MediaItemId">@season.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else if (_dialogMediaItemCategory == "Artist")
+                    {
+                        <MudSelect T="int?" @bind-Value="_dialogMediaItemId" Label="@Loc["Label_MediaItem"]" Class="flex-grow-1">
+                            @foreach (NamedMediaItemViewModel artist in _artists)
+                            {
+                                <MudSelectItem T="int?" Value="@artist.MediaItemId">@artist.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                </div>
+            }
+
+            <MudNumericField T="int?"
+                             @bind-Value="_dialogCount"
+                             Label="@Loc["Label_Count"]"
+                             HelperText="@Loc["Helper_Count"]"
+                             Min="1"
+                             Clearable="true"
+                             Class="mb-4" />
+
+            <MudDivider Class="my-4"/>
+
+            <!-- SEÇÃO 4: PLAYBACK, LAYOUT & INTEGRAÇÕES -->
+            <MudText Typo="Typo.subtitle1" Class="mb-2 font-weight-bold">@Loc["Section_PlaybackAndLayout"]</MudText>
+
+            <div class="d-flex gap-4 mb-4">
+                <MudSelect T="PlaybackOrder" @bind-Value="_dialogPlaybackOrder" Label="@Loc["Label_PlaybackOrder"]" Class="flex-grow-1">
+                    <MudSelectItem Value="PlaybackOrder.Chronological">@Loc["Order_Chronological"]</MudSelectItem>
+                    <MudSelectItem Value="PlaybackOrder.Random">@Loc["Order_Random"]</MudSelectItem>
+                    <MudSelectItem Value="PlaybackOrder.Shuffle">@Loc["Order_Shuffle"]</MudSelectItem>
+                </MudSelect>
+
+                <MudSelect T="int?" @bind-Value="_dialogScreenLayoutId" Label="@Loc["Label_ScreenLayout"]" Clearable="true" Class="flex-grow-1">
+                    <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Layout_None"]</MudSelectItem>
+                    @foreach (ScreenLayoutViewModel screenLayout in _screenLayouts)
+                    {
+                        <MudSelectItem T="int?" Value="@screenLayout.Id">@screenLayout.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+
+            <div class="d-flex flex-column gap-2 mb-3">
+                <MudSwitch T="bool" @bind-Value="_dialogRespectMediaSkipChapters" Color="Color.Primary" Label="@Loc["Label_RespectMediaSkip"]" />
+                <MudText Typo="Typo.caption" Class="text-secondary ml-8 mb-2">@Loc["Helper_RespectMediaSkip"]</MudText>
+
+                <MudSwitch T="bool" @bind-Value="_dialogFillCommercialGapsWithFillers" Color="Color.Primary" Label="@Loc["Label_FillCommercialGaps"]" />
+                <MudText Typo="Typo.caption" Class="text-secondary ml-8 mb-2">@Loc["Helper_FillCommercialGaps"]</MudText>
+
+                <MudSwitch T="bool" @bind-Value="_dialogIsRerun" Color="Color.Primary" Label="@Loc["Label_IsRerun"]" />
+                @if (_dialogIsRerun)
+                {
+                    <div class="ml-8 mb-2">
+                        <MudNumericField T="int?"
+                                         @bind-Value="_dialogRerunWindowDays"
+                                         Label="@Loc["Label_RerunWindowDays"]"
+                                         HelperText="@Loc["Helper_RerunWindowDays"]"
+                                         Min="1"
+                                         Max="365" />
+                    </div>
+                }
+            </div>
+        </MudContainer>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CancelDialog">@Loc["Dialog_Button_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyDialog">@Loc["Dialog_Button_Apply"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CancellationTokenSource _cts;
+    private string _scheduleName = string.Empty;
+    private List<ProgramScheduleItemEditViewModel> _items = [];
+
+    private List<MediaCollectionViewModel> _collections = [];
+    private List<SmartCollectionViewModel> _smartCollections = [];
+    private List<PlaylistViewModel> _playlists = [];
+    private List<ScreenLayoutViewModel> _screenLayouts = [];
+    private List<NamedMediaItemViewModel> _shows = [];
+    private List<NamedMediaItemViewModel> _seasons = [];
+    private List<NamedMediaItemViewModel> _artists = [];
+
+    // Modal state
+    private bool _isDialogOpen;
+    private int? _editingIndex;
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+    private StartType _dialogStartType = StartType.Dynamic;
+    private TimeSpan? _dialogStartTime = new TimeSpan(8, 0, 0);
+    private FixedStartTimeBehavior _dialogFixedStartTimeBehavior = FixedStartTimeBehavior.WaitUntilNext;
+
+    private ScheduleItemDurationMode _dialogDurationMode = ScheduleItemDurationMode.ContentDriven;
+    private int? _dialogTargetDurationHours = 1;
+    private int? _dialogTargetDurationMinutes = 0;
+
+    private string _dialogSourceKind = "Collection";
+    private int? _dialogCollectionId;
+    private int? _dialogSmartCollectionId;
+    private int? _dialogPlaylistId;
+    private string _dialogMediaItemCategory = "Show";
+    private int? _dialogMediaItemId;
+
+    private int? _dialogCount;
+    private PlaybackOrder _dialogPlaybackOrder = PlaybackOrder.Shuffle;
+    private bool _dialogRespectMediaSkipChapters = true;
+    private bool _dialogFillCommercialGapsWithFillers = true;
+    private bool _dialogIsRerun;
+    private int? _dialogRerunWindowDays = 7;
+    private int? _dialogScreenLayoutId;
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        CancellationToken token = _cts.Token;
+
+        try
+        {
+            Option<ProgramScheduleViewModel> scheduleOpt = await Mediator.Send(new GetProgramScheduleById(Id), token);
+            scheduleOpt.Match(
+                s => _scheduleName = s.Name,
+                () => NavigationManager.NavigateTo("schedules"));
+
+            List<ProgramScheduleItemViewModel> scheduleItems = await Mediator.Send(new GetProgramScheduleItems(Id), token);
+
+            _collections = await Mediator.Send(new GetAllCollections(), token);
+            _smartCollections = await Mediator.Send(new GetAllSmartCollections(), token);
+            _playlists = await Mediator.Send(new GetAllPlaylists(), token);
+            _screenLayouts = await Mediator.Send(new GetScreenLayouts(), token);
+            _shows = await Mediator.Send(new GetAllTelevisionShows(), token);
+            _seasons = await Mediator.Send(new GetAllTelevisionSeasons(), token);
+            _artists = await Mediator.Send(new GetAllArtists(), token);
+
+            _items = scheduleItems.OrderBy(i => i.Index).Select(ProjectToEditViewModel).ToList();
+        }
+        catch (OperationCanceledException)
+        {
+            // do nothing
+        }
+    }
+
+    private ProgramScheduleItemEditViewModel ProjectToEditViewModel(ProgramScheduleItemViewModel vm)
+    {
+        return new ProgramScheduleItemEditViewModel
+        {
+            Id = vm.Id,
+            Index = vm.Index,
+            StartType = vm.StartType,
+            StartTime = vm.StartTime,
+            FixedStartTimeBehavior = vm.FixedStartTimeBehavior,
+            DurationMode = vm.DurationMode,
+            TargetDuration = vm.TargetDuration,
+            CollectionType = vm.CollectionType,
+            Collection = vm.Collection,
+            SmartCollection = vm.SmartCollection,
+            Playlist = vm.Playlist,
+            MediaItem = vm.MediaItem,
+            SearchTitle = vm.SearchTitle,
+            SearchQuery = vm.SearchQuery,
+            Count = vm.Count,
+            PlaybackOrder = vm.PlaybackOrder,
+            MarathonGroupBy = vm.MarathonGroupBy,
+            MarathonShuffleGroups = vm.MarathonShuffleGroups,
+            MarathonShuffleItems = vm.MarathonShuffleItems,
+            FillWithGroupMode = vm.FillWithGroupMode,
+            CustomTitle = vm.CustomTitle,
+            GuideMode = vm.GuideMode,
+            PreferredAudioLanguageCode = vm.PreferredAudioLanguageCode,
+            PreferredAudioTitle = vm.PreferredAudioTitle,
+            PreferredSubtitleLanguageCode = vm.PreferredSubtitleLanguageCode,
+            SubtitleMode = vm.SubtitleMode,
+            RespectMediaSkipChapters = vm.RespectMediaSkipChapters,
+            FillCommercialGapsWithFillers = vm.FillCommercialGapsWithFillers,
+            IsRerun = vm.IsRerun,
+            RerunWindowDays = vm.RerunWindowDays,
+            ScreenLayoutId = vm.ScreenLayoutId,
+            ScreenLayoutName = vm.ScreenLayoutName ?? _screenLayouts.FirstOrDefault(l => l.Id == vm.ScreenLayoutId)?.Name
+        };
+    }
+
+    private void BackToSchedules()
+    {
+        NavigationManager.NavigateTo("schedules");
+    }
+
+    private void MoveItemUp(int index)
+    {
+        if (index <= 0 || index >= _items.Count) return;
+        ProgramScheduleItemEditViewModel item = _items[index];
+        ProgramScheduleItemEditViewModel prev = _items[index - 1];
+        _items[index - 1] = item;
+        _items[index] = prev;
+        ReindexItems();
+    }
+
+    private void MoveItemDown(int index)
+    {
+        if (index < 0 || index >= _items.Count - 1) return;
+        ProgramScheduleItemEditViewModel item = _items[index];
+        ProgramScheduleItemEditViewModel next = _items[index + 1];
+        _items[index + 1] = item;
+        _items[index] = next;
+        ReindexItems();
+    }
+
+    private void RemoveItem(int index)
+    {
+        if (index < 0 || index >= _items.Count) return;
+        _items.RemoveAt(index);
+        ReindexItems();
+    }
+
+    private void ReindexItems()
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            _items[i].Index = i;
+        }
+    }
+
+    private void OpenAddItemDialog()
+    {
+        _editingIndex = null;
+        _dialogStartType = StartType.Dynamic;
+        _dialogStartTime = new TimeSpan(8, 0, 0);
+        _dialogFixedStartTimeBehavior = FixedStartTimeBehavior.WaitUntilNext;
+        _dialogDurationMode = ScheduleItemDurationMode.ContentDriven;
+        _dialogTargetDurationHours = 1;
+        _dialogTargetDurationMinutes = 0;
+        _dialogSourceKind = "Collection";
+        _dialogCollectionId = _collections.FirstOrDefault()?.Id;
+        _dialogSmartCollectionId = _smartCollections.FirstOrDefault()?.Id;
+        _dialogPlaylistId = _playlists.FirstOrDefault()?.Id;
+        _dialogMediaItemCategory = "Show";
+        _dialogMediaItemId = _shows.FirstOrDefault()?.MediaItemId;
+        _dialogCount = null;
+        _dialogPlaybackOrder = PlaybackOrder.Shuffle;
+        _dialogRespectMediaSkipChapters = true;
+        _dialogFillCommercialGapsWithFillers = true;
+        _dialogIsRerun = false;
+        _dialogRerunWindowDays = 7;
+        _dialogScreenLayoutId = null;
+
+        _isDialogOpen = true;
+    }
+
+    private void OpenEditItemDialog(int index)
+    {
+        if (index < 0 || index >= _items.Count) return;
+        _editingIndex = index;
+        ProgramScheduleItemEditViewModel item = _items[index];
+
+        _dialogStartType = item.StartType;
+        _dialogStartTime = item.StartTime ?? new TimeSpan(8, 0, 0);
+        _dialogFixedStartTimeBehavior = item.FixedStartTimeBehavior ?? FixedStartTimeBehavior.WaitUntilNext;
+
+        _dialogDurationMode = item.DurationMode;
+        if (item.TargetDuration.HasValue)
+        {
+            _dialogTargetDurationHours = (int)item.TargetDuration.Value.TotalHours;
+            _dialogTargetDurationMinutes = item.TargetDuration.Value.Minutes;
+        }
+        else
+        {
+            _dialogTargetDurationHours = 1;
+            _dialogTargetDurationMinutes = 0;
+        }
+
+        switch (item.CollectionType)
+        {
+            case CollectionType.Collection:
+                _dialogSourceKind = "Collection";
+                _dialogCollectionId = item.Collection?.Id;
+                break;
+            case CollectionType.SmartCollection:
+                _dialogSourceKind = "SmartCollection";
+                _dialogSmartCollectionId = item.SmartCollection?.Id;
+                break;
+            case CollectionType.Playlist:
+                _dialogSourceKind = "Playlist";
+                _dialogPlaylistId = item.Playlist?.Id;
+                break;
+            case CollectionType.TelevisionShow:
+                _dialogSourceKind = "MediaItem";
+                _dialogMediaItemCategory = "Show";
+                _dialogMediaItemId = item.MediaItem?.MediaItemId;
+                break;
+            case CollectionType.TelevisionSeason:
+                _dialogSourceKind = "MediaItem";
+                _dialogMediaItemCategory = "Season";
+                _dialogMediaItemId = item.MediaItem?.MediaItemId;
+                break;
+            case CollectionType.Artist:
+                _dialogSourceKind = "MediaItem";
+                _dialogMediaItemCategory = "Artist";
+                _dialogMediaItemId = item.MediaItem?.MediaItemId;
+                break;
+            default:
+                _dialogSourceKind = "Collection";
+                _dialogCollectionId = _collections.FirstOrDefault()?.Id;
+                break;
+        }
+
+        _dialogCount = item.Count;
+        _dialogPlaybackOrder = item.PlaybackOrder;
+        _dialogRespectMediaSkipChapters = item.RespectMediaSkipChapters;
+        _dialogFillCommercialGapsWithFillers = item.FillCommercialGapsWithFillers;
+        _dialogIsRerun = item.IsRerun;
+        _dialogRerunWindowDays = item.RerunWindowDays ?? 7;
+        _dialogScreenLayoutId = item.ScreenLayoutId;
+
+        _isDialogOpen = true;
+    }
+
+    private void CancelDialog()
+    {
+        _isDialogOpen = false;
+    }
+
+    private void ApplyDialog()
+    {
+        if (_dialogStartType == StartType.Fixed && !_dialogStartTime.HasValue)
+        {
+            Snackbar.Add(Loc["Snackbar_Validation_FixedTimeRequired"], Severity.Error);
+            return;
+        }
+
+        if (_dialogDurationMode == ScheduleItemDurationMode.FixedTimeBlock &&
+            (!_dialogTargetDurationHours.HasValue || _dialogTargetDurationHours.Value < 0) &&
+            (!_dialogTargetDurationMinutes.HasValue || _dialogTargetDurationMinutes.Value <= 0))
+        {
+            Snackbar.Add(Loc["Snackbar_Validation_TargetDurationRequired"], Severity.Error);
+            return;
+        }
+
+        CollectionType colType = CollectionType.Collection;
+        MediaCollectionViewModel col = null;
+        SmartCollectionViewModel sc = null;
+        PlaylistViewModel pl = null;
+        NamedMediaItemViewModel media = null;
+
+        if (_dialogSourceKind == "Collection")
+        {
+            colType = CollectionType.Collection;
+            col = _collections.FirstOrDefault(c => c.Id == _dialogCollectionId);
+            if (col == null)
+            {
+                Snackbar.Add(Loc["Snackbar_Validation_SourceRequired"], Severity.Error);
+                return;
+            }
+        }
+        else if (_dialogSourceKind == "SmartCollection")
+        {
+            colType = CollectionType.SmartCollection;
+            sc = _smartCollections.FirstOrDefault(s => s.Id == _dialogSmartCollectionId);
+            if (sc == null)
+            {
+                Snackbar.Add(Loc["Snackbar_Validation_SourceRequired"], Severity.Error);
+                return;
+            }
+        }
+        else if (_dialogSourceKind == "Playlist")
+        {
+            colType = CollectionType.Playlist;
+            pl = _playlists.FirstOrDefault(p => p.Id == _dialogPlaylistId);
+            if (pl == null)
+            {
+                Snackbar.Add(Loc["Snackbar_Validation_SourceRequired"], Severity.Error);
+                return;
+            }
+        }
+        else if (_dialogSourceKind == "MediaItem")
+        {
+            if (_dialogMediaItemCategory == "Show")
+            {
+                colType = CollectionType.TelevisionShow;
+                media = _shows.FirstOrDefault(s => s.MediaItemId == _dialogMediaItemId);
+            }
+            else if (_dialogMediaItemCategory == "Season")
+            {
+                colType = CollectionType.TelevisionSeason;
+                media = _seasons.FirstOrDefault(s => s.MediaItemId == _dialogMediaItemId);
+            }
+            else if (_dialogMediaItemCategory == "Artist")
+            {
+                colType = CollectionType.Artist;
+                media = _artists.FirstOrDefault(a => a.MediaItemId == _dialogMediaItemId);
+            }
+
+            if (media == null)
+            {
+                Snackbar.Add(Loc["Snackbar_Validation_SourceRequired"], Severity.Error);
+                return;
+            }
+        }
+
+        TimeSpan? targetDuration = null;
+        if (_dialogDurationMode == ScheduleItemDurationMode.FixedTimeBlock)
+        {
+            targetDuration = TimeSpan.FromHours(_dialogTargetDurationHours ?? 0) +
+                             TimeSpan.FromMinutes(_dialogTargetDurationMinutes ?? 0);
+        }
+
+        int targetIndex = _editingIndex ?? _items.Count;
+
+        var editedItem = new ProgramScheduleItemEditViewModel
+        {
+            Index = targetIndex,
+            StartType = _dialogStartType,
+            StartTime = _dialogStartType == StartType.Fixed ? _dialogStartTime : null,
+            FixedStartTimeBehavior = _dialogStartType == StartType.Fixed ? _dialogFixedStartTimeBehavior : null,
+            DurationMode = _dialogDurationMode,
+            TargetDuration = targetDuration,
+            CollectionType = colType,
+            Collection = col,
+            SmartCollection = sc,
+            Playlist = pl,
+            MediaItem = media,
+            Count = _dialogCount,
+            PlaybackOrder = colType == CollectionType.Playlist ? PlaybackOrder.None : _dialogPlaybackOrder,
+            RespectMediaSkipChapters = _dialogRespectMediaSkipChapters,
+            FillCommercialGapsWithFillers = _dialogFillCommercialGapsWithFillers,
+            IsRerun = _dialogIsRerun,
+            RerunWindowDays = _dialogIsRerun ? _dialogRerunWindowDays : null,
+            ScreenLayoutId = _dialogScreenLayoutId,
+            ScreenLayoutName = _screenLayouts.FirstOrDefault(l => l.Id == _dialogScreenLayoutId)?.Name
+        };
+
+        if (_editingIndex.HasValue)
+        {
+            editedItem.Id = _items[_editingIndex.Value].Id;
+            _items[_editingIndex.Value] = editedItem;
+        }
+        else
+        {
+            _items.Add(editedItem);
+        }
+
+        ReindexItems();
+        _isDialogOpen = false;
+    }
+
+    private async Task SaveScheduleItemsAsync()
+    {
+        var replaceItems = _items.Select((item, index) => new ReplaceProgramScheduleItem(
+            Index: index,
+            StartType: item.StartType,
+            StartTime: item.StartTime,
+            FixedStartTimeBehavior: item.FixedStartTimeBehavior,
+            PlayoutMode: item.DurationMode == ScheduleItemDurationMode.FixedTimeBlock
+                ? PlayoutMode.Duration
+                : item.Count switch
+                {
+                    1 => PlayoutMode.One,
+                    > 1 => PlayoutMode.Multiple,
+                    _ => PlayoutMode.Flood
+                },
+            CollectionType: item.CollectionType,
+            CollectionId: item.Collection?.Id,
+            SmartCollectionId: item.SmartCollection?.Id,
+            MediaItemId: item.MediaItem?.MediaItemId,
+            PlaylistId: item.Playlist?.Id,
+            SearchTitle: item.SearchTitle,
+            SearchQuery: item.SearchQuery,
+            PlaybackOrder: item.PlaybackOrder,
+            MarathonGroupBy: item.MarathonGroupBy,
+            MarathonShuffleGroups: item.MarathonShuffleGroups,
+            MarathonShuffleItems: item.MarathonShuffleItems,
+            FillWithGroupMode: item.FillWithGroupMode,
+            MultipleCount: item.Count?.ToString(),
+            Count: item.Count,
+            IsRerun: item.IsRerun,
+            RerunWindowDays: item.RerunWindowDays,
+            CustomTitle: item.CustomTitle,
+            GuideMode: item.GuideMode,
+            PreferredAudioLanguageCode: item.PreferredAudioLanguageCode,
+            PreferredAudioTitle: item.PreferredAudioTitle,
+            PreferredSubtitleLanguageCode: item.PreferredSubtitleLanguageCode,
+            SubtitleMode: item.SubtitleMode,
+            DurationMode: item.DurationMode,
+            TargetDuration: item.TargetDuration,
+            RespectMediaSkipChapters: item.RespectMediaSkipChapters,
+            FillCommercialGapsWithFillers: item.FillCommercialGapsWithFillers,
+            ScreenLayoutId: item.ScreenLayoutId
+        )).ToList();
+
+        var result = await Mediator.Send(new ReplaceProgramScheduleItems(Id, replaceItems), _cts.Token);
+        result.Match(
+            savedItems =>
+            {
+                Snackbar.Add(Loc["Snackbar_SavedSuccess"], Severity.Success);
+                _items = savedItems.OrderBy(i => i.Index).Select(ProjectToEditViewModel).ToList();
+            },
+            error =>
+            {
+                Snackbar.Add(string.Format(Loc["Snackbar_SaveError"], error.Value), Severity.Error);
+            });
+    }
+
+    private string GetItemSourceDisplayName(ProgramScheduleItemEditViewModel item) => item.CollectionType switch
+    {
+        CollectionType.Collection => item.Collection?.Name ?? string.Empty,
+        CollectionType.SmartCollection => item.SmartCollection?.Name ?? string.Empty,
+        CollectionType.Playlist => item.Playlist?.Name ?? string.Empty,
+        CollectionType.TelevisionShow => item.MediaItem?.Name ?? string.Empty,
+        CollectionType.TelevisionSeason => item.MediaItem?.Name ?? string.Empty,
+        CollectionType.Artist => item.MediaItem?.Name ?? string.Empty,
+        _ => string.Empty
+    };
+
+    private string GetSourceKindLabel(CollectionType type) => type switch
+    {
+        CollectionType.Collection => Loc["Source_Collection"],
+        CollectionType.SmartCollection => Loc["Source_SmartCollection"],
+        CollectionType.Playlist => Loc["Source_Playlist"],
+        CollectionType.TelevisionShow => Loc["Category_Show"],
+        CollectionType.TelevisionSeason => Loc["Category_Season"],
+        CollectionType.Artist => Loc["Category_Artist"],
+        _ => string.Empty
+    };
+
+    private string GetPlaybackOrderLabel(PlaybackOrder order) => order switch
+    {
+        PlaybackOrder.Chronological => Loc["Order_Chronological"],
+        PlaybackOrder.Random => Loc["Order_Random"],
+        PlaybackOrder.Shuffle => Loc["Order_Shuffle"],
+        _ => order.ToString()
+    };
+
+    private static string FormatTimeSpan(TimeSpan time)
+    {
+        return $"{time.Hours:D2}:{time.Minutes:D2}";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalHours >= 1)
+        {
+            return $"{(int)duration.TotalHours}h {duration.Minutes:D2}m";
+        }
+        return $"{duration.Minutes}m";
+    }
+}

@@ -1,0 +1,260 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Header_BackToSchedules" xml:space="preserve">
+        <value>Voltar às Grades</value>
+    </data>
+    <data name="Header_Save" xml:space="preserve">
+        <value>Salvar Alterações</value>
+    </data>
+    <data name="Header_AddItem" xml:space="preserve">
+        <value>Adicionar Faixa</value>
+    </data>
+    <data name="Title_ScheduleItems" xml:space="preserve">
+        <value>Faixas da Grade</value>
+    </data>
+    <data name="Subtitle_ScheduleItems" xml:space="preserve">
+        <value>Configure as faixas de programação, blocos de tempo e ordem de reprodução para esta grade.</value>
+    </data>
+    <data name="Table_Index" xml:space="preserve">
+        <value>#</value>
+    </data>
+    <data name="Table_StartTime" xml:space="preserve">
+        <value>Início</value>
+    </data>
+    <data name="Table_Duration" xml:space="preserve">
+        <value>Duração</value>
+    </data>
+    <data name="Table_Source" xml:space="preserve">
+        <value>Fonte</value>
+    </data>
+    <data name="Table_Count" xml:space="preserve">
+        <value>Quantidade</value>
+    </data>
+    <data name="Table_PlaybackOrder" xml:space="preserve">
+        <value>Ordem</value>
+    </data>
+    <data name="Table_ScreenLayout" xml:space="preserve">
+        <value>Layout de Tela</value>
+    </data>
+    <data name="Table_Flags" xml:space="preserve">
+        <value>Recursos</value>
+    </data>
+    <data name="Table_Actions" xml:space="preserve">
+        <value>Ações</value>
+    </data>
+    <data name="Table_Empty" xml:space="preserve">
+        <value>Nenhuma faixa de programação definida. Clique em 'Adicionar Faixa' para adicionar uma.</value>
+    </data>
+    <data name="Flag_MediaSkip" xml:space="preserve">
+        <value>MediaSkip</value>
+    </data>
+    <data name="Flag_CommercialGap" xml:space="preserve">
+        <value>Preencher Lacunas</value>
+    </data>
+    <data name="Flag_Rerun" xml:space="preserve">
+        <value>Reprise</value>
+    </data>
+    <data name="Count_All" xml:space="preserve">
+        <value>Todos</value>
+    </data>
+    <data name="Duration_ContentDriven" xml:space="preserve">
+        <value>Guiado por Conteúdo</value>
+    </data>
+    <data name="Duration_FixedBlock" xml:space="preserve">
+        <value>Bloco Fixo ({0})</value>
+    </data>
+    <data name="StartType_Dynamic" xml:space="preserve">
+        <value>Dinâmico</value>
+    </data>
+    <data name="StartType_Fixed" xml:space="preserve">
+        <value>Fixo ({0})</value>
+    </data>
+    <data name="Tooltip_MoveUp" xml:space="preserve">
+        <value>Subir</value>
+    </data>
+    <data name="Tooltip_MoveDown" xml:space="preserve">
+        <value>Descer</value>
+    </data>
+    <data name="Tooltip_Edit" xml:space="preserve">
+        <value>Editar</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Excluir</value>
+    </data>
+    <data name="Dialog_Title_Add" xml:space="preserve">
+        <value>Adicionar Faixa de Programação</value>
+    </data>
+    <data name="Dialog_Title_Edit" xml:space="preserve">
+        <value>Editar Faixa de Programação</value>
+    </data>
+    <data name="Dialog_Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Dialog_Button_Apply" xml:space="preserve">
+        <value>Aplicar</value>
+    </data>
+    <data name="Section_Start" xml:space="preserve">
+        <value>Configurações de Início</value>
+    </data>
+    <data name="Label_StartType" xml:space="preserve">
+        <value>Tipo de Início</value>
+    </data>
+    <data name="StartType_Option_Dynamic" xml:space="preserve">
+        <value>Dinâmico (sequencial)</value>
+    </data>
+    <data name="StartType_Option_Fixed" xml:space="preserve">
+        <value>Horário Fixo</value>
+    </data>
+    <data name="Label_StartTime" xml:space="preserve">
+        <value>Horário de Início</value>
+    </data>
+    <data name="Label_FixedStartTimeBehavior" xml:space="preserve">
+        <value>Comportamento no Horário Fixo</value>
+    </data>
+    <data name="Behavior_WaitUntilNext" xml:space="preserve">
+        <value>Aguardar Até o Próximo</value>
+    </data>
+    <data name="Behavior_CutOffCurrent" xml:space="preserve">
+        <value>Cortar Atual Imediatamente</value>
+    </data>
+    <data name="Behavior_Flexible" xml:space="preserve">
+        <value>Flexível</value>
+    </data>
+    <data name="Behavior_Strict" xml:space="preserve">
+        <value>Estrito</value>
+    </data>
+    <data name="Section_Duration" xml:space="preserve">
+        <value>Duração &amp; Modo</value>
+    </data>
+    <data name="Label_DurationMode" xml:space="preserve">
+        <value>Modo de Duração</value>
+    </data>
+    <data name="DurationMode_ContentDriven" xml:space="preserve">
+        <value>Guiado por Conteúdo</value>
+    </data>
+    <data name="DurationMode_FixedTimeBlock" xml:space="preserve">
+        <value>Bloco Fixo de Tempo</value>
+    </data>
+    <data name="Label_TargetDurationHours" xml:space="preserve">
+        <value>Duração Alvo (Horas)</value>
+    </data>
+    <data name="Label_TargetDurationMinutes" xml:space="preserve">
+        <value>Duração Alvo (Minutos)</value>
+    </data>
+    <data name="Section_Source" xml:space="preserve">
+        <value>Fonte de Conteúdo</value>
+    </data>
+    <data name="Label_SourceType" xml:space="preserve">
+        <value>Tipo de Fonte</value>
+    </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Coleção Manual</value>
+    </data>
+    <data name="Source_SmartCollection" xml:space="preserve">
+        <value>Coleção Inteligente (Smart)</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Mídia Única</value>
+    </data>
+    <data name="Source_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>Selecionar Coleção</value>
+    </data>
+    <data name="Label_SmartCollection" xml:space="preserve">
+        <value>Selecionar Smart Collection</value>
+    </data>
+    <data name="Label_Playlist" xml:space="preserve">
+        <value>Selecionar Playlist</value>
+    </data>
+    <data name="Label_MediaItemCategory" xml:space="preserve">
+        <value>Categoria de Mídia</value>
+    </data>
+    <data name="Category_Show" xml:space="preserve">
+        <value>Série / Programa de TV</value>
+    </data>
+    <data name="Category_Season" xml:space="preserve">
+        <value>Temporada de TV</value>
+    </data>
+    <data name="Category_Artist" xml:space="preserve">
+        <value>Artista</value>
+    </data>
+    <data name="Label_MediaItem" xml:space="preserve">
+        <value>Selecionar Mídia</value>
+    </data>
+    <data name="Label_Count" xml:space="preserve">
+        <value>Quantidade de Itens (Vazio = Todos)</value>
+    </data>
+    <data name="Helper_Count" xml:space="preserve">
+        <value>Número de itens a reproduzir desta fonte. Deixe em branco para reproduzir todos os itens.</value>
+    </data>
+    <data name="Section_PlaybackAndLayout" xml:space="preserve">
+        <value>Reprodução, Layout &amp; Integrações</value>
+    </data>
+    <data name="Label_PlaybackOrder" xml:space="preserve">
+        <value>Ordem de Reprodução</value>
+    </data>
+    <data name="Order_Chronological" xml:space="preserve">
+        <value>Cronológica</value>
+    </data>
+    <data name="Order_Random" xml:space="preserve">
+        <value>Aleatória</value>
+    </data>
+    <data name="Order_Shuffle" xml:space="preserve">
+        <value>Embaralhada (Shuffle)</value>
+    </data>
+    <data name="Label_ScreenLayout" xml:space="preserve">
+        <value>Layout de Tela</value>
+    </data>
+    <data name="Layout_None" xml:space="preserve">
+        <value>Nenhum / Padrão</value>
+    </data>
+    <data name="Label_RespectMediaSkip" xml:space="preserve">
+        <value>Respeitar Capítulos do MediaSkip (Cutouts)</value>
+    </data>
+    <data name="Helper_RespectMediaSkip" xml:space="preserve">
+        <value>Pula automaticamente aberturas, encerramentos e intervalos marcados</value>
+    </data>
+    <data name="Label_FillCommercialGaps" xml:space="preserve">
+        <value>Preencher Lacunas Comerciais com Fillers</value>
+    </data>
+    <data name="Helper_FillCommercialGaps" xml:space="preserve">
+        <value>Usa vinhetas/fillers para completar os blocos de horário quando necessário</value>
+    </data>
+    <data name="Label_IsRerun" xml:space="preserve">
+        <value>Proteção de Reprise</value>
+    </data>
+    <data name="Label_RerunWindowDays" xml:space="preserve">
+        <value>Janela de Reprise (Dias)</value>
+    </data>
+    <data name="Helper_RerunWindowDays" xml:space="preserve">
+        <value>Não repetir itens transmitidos dentro desta janela de dias</value>
+    </data>
+    <data name="Snackbar_SavedSuccess" xml:space="preserve">
+        <value>Faixas da grade salvas com sucesso.</value>
+    </data>
+    <data name="Snackbar_SaveError" xml:space="preserve">
+        <value>Erro ao salvar faixas da grade: {0}</value>
+    </data>
+    <data name="Snackbar_Validation_SourceRequired" xml:space="preserve">
+        <value>Uma fonte deve ser selecionada para cada faixa de programação.</value>
+    </data>
+    <data name="Snackbar_Validation_FixedTimeRequired" xml:space="preserve">
+        <value>Horário de início é obrigatório para itens com horário fixo.</value>
+    </data>
+    <data name="Snackbar_Validation_TargetDurationRequired" xml:space="preserve">
+        <value>Duração alvo é obrigatória para blocos de tempo fixo.</value>
+    </data>
+</root>

@@ -35,7 +35,8 @@ public record AddProgramScheduleItem(
     ScheduleItemDurationMode DurationMode = ScheduleItemDurationMode.ContentDriven,
     TimeSpan? TargetDuration = null,
     bool RespectMediaSkipChapters = true,
-    bool FillCommercialGapsWithFillers = true) : IRequest<Either<BaseError, ProgramScheduleItemViewModel>>,
+    bool FillCommercialGapsWithFillers = true,
+    int? ScreenLayoutId = null) : IRequest<Either<BaseError, ProgramScheduleItemViewModel>>,
     IProgramScheduleItemRequest
 {
     public static AddProgramScheduleItem ForMediaItem(int scheduleId, CollectionType collectionType, int mediaItemId)

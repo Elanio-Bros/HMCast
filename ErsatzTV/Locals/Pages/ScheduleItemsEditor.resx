@@ -1,0 +1,260 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Header_BackToSchedules" xml:space="preserve">
+        <value>Back to Schedules</value>
+    </data>
+    <data name="Header_Save" xml:space="preserve">
+        <value>Save Changes</value>
+    </data>
+    <data name="Header_AddItem" xml:space="preserve">
+        <value>Add Schedule Item</value>
+    </data>
+    <data name="Title_ScheduleItems" xml:space="preserve">
+        <value>Schedule Items</value>
+    </data>
+    <data name="Subtitle_ScheduleItems" xml:space="preserve">
+        <value>Configure programming items, time blocks, and playback order for this schedule.</value>
+    </data>
+    <data name="Table_Index" xml:space="preserve">
+        <value>#</value>
+    </data>
+    <data name="Table_StartTime" xml:space="preserve">
+        <value>Start Time</value>
+    </data>
+    <data name="Table_Duration" xml:space="preserve">
+        <value>Duration</value>
+    </data>
+    <data name="Table_Source" xml:space="preserve">
+        <value>Source</value>
+    </data>
+    <data name="Table_Count" xml:space="preserve">
+        <value>Count</value>
+    </data>
+    <data name="Table_PlaybackOrder" xml:space="preserve">
+        <value>Playback Order</value>
+    </data>
+    <data name="Table_ScreenLayout" xml:space="preserve">
+        <value>Screen Layout</value>
+    </data>
+    <data name="Table_Flags" xml:space="preserve">
+        <value>Flags</value>
+    </data>
+    <data name="Table_Actions" xml:space="preserve">
+        <value>Actions</value>
+    </data>
+    <data name="Table_Empty" xml:space="preserve">
+        <value>No schedule items defined. Click 'Add Schedule Item' to add one.</value>
+    </data>
+    <data name="Flag_MediaSkip" xml:space="preserve">
+        <value>MediaSkip</value>
+    </data>
+    <data name="Flag_CommercialGap" xml:space="preserve">
+        <value>Filler Gap</value>
+    </data>
+    <data name="Flag_Rerun" xml:space="preserve">
+        <value>Rerun</value>
+    </data>
+    <data name="Count_All" xml:space="preserve">
+        <value>All</value>
+    </data>
+    <data name="Duration_ContentDriven" xml:space="preserve">
+        <value>Content-Driven</value>
+    </data>
+    <data name="Duration_FixedBlock" xml:space="preserve">
+        <value>Fixed Block ({0})</value>
+    </data>
+    <data name="StartType_Dynamic" xml:space="preserve">
+        <value>Dynamic</value>
+    </data>
+    <data name="StartType_Fixed" xml:space="preserve">
+        <value>Fixed ({0})</value>
+    </data>
+    <data name="Tooltip_MoveUp" xml:space="preserve">
+        <value>Move Up</value>
+    </data>
+    <data name="Tooltip_MoveDown" xml:space="preserve">
+        <value>Move Down</value>
+    </data>
+    <data name="Tooltip_Edit" xml:space="preserve">
+        <value>Edit</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Dialog_Title_Add" xml:space="preserve">
+        <value>Add Schedule Item</value>
+    </data>
+    <data name="Dialog_Title_Edit" xml:space="preserve">
+        <value>Edit Schedule Item</value>
+    </data>
+    <data name="Dialog_Button_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Dialog_Button_Apply" xml:space="preserve">
+        <value>Apply</value>
+    </data>
+    <data name="Section_Start" xml:space="preserve">
+        <value>Start Settings</value>
+    </data>
+    <data name="Label_StartType" xml:space="preserve">
+        <value>Start Type</value>
+    </data>
+    <data name="StartType_Option_Dynamic" xml:space="preserve">
+        <value>Dynamic (sequential)</value>
+    </data>
+    <data name="StartType_Option_Fixed" xml:space="preserve">
+        <value>Fixed Time</value>
+    </data>
+    <data name="Label_StartTime" xml:space="preserve">
+        <value>Start Time</value>
+    </data>
+    <data name="Label_FixedStartTimeBehavior" xml:space="preserve">
+        <value>Fixed Start Time Behavior</value>
+    </data>
+    <data name="Behavior_WaitUntilNext" xml:space="preserve">
+        <value>Wait Until Next</value>
+    </data>
+    <data name="Behavior_CutOffCurrent" xml:space="preserve">
+        <value>Cut Off Current</value>
+    </data>
+    <data name="Behavior_Flexible" xml:space="preserve">
+        <value>Flexible</value>
+    </data>
+    <data name="Behavior_Strict" xml:space="preserve">
+        <value>Strict</value>
+    </data>
+    <data name="Section_Duration" xml:space="preserve">
+        <value>Duration &amp; Mode</value>
+    </data>
+    <data name="Label_DurationMode" xml:space="preserve">
+        <value>Duration Mode</value>
+    </data>
+    <data name="DurationMode_ContentDriven" xml:space="preserve">
+        <value>Content-Driven</value>
+    </data>
+    <data name="DurationMode_FixedTimeBlock" xml:space="preserve">
+        <value>Fixed Time Block</value>
+    </data>
+    <data name="Label_TargetDurationHours" xml:space="preserve">
+        <value>Target Duration (Hours)</value>
+    </data>
+    <data name="Label_TargetDurationMinutes" xml:space="preserve">
+        <value>Target Duration (Minutes)</value>
+    </data>
+    <data name="Section_Source" xml:space="preserve">
+        <value>Source &amp; Content</value>
+    </data>
+    <data name="Label_SourceType" xml:space="preserve">
+        <value>Source Type</value>
+    </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Manual Collection</value>
+    </data>
+    <data name="Source_SmartCollection" xml:space="preserve">
+        <value>Smart Collection</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Single Media Item</value>
+    </data>
+    <data name="Source_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>Select Collection</value>
+    </data>
+    <data name="Label_SmartCollection" xml:space="preserve">
+        <value>Select Smart Collection</value>
+    </data>
+    <data name="Label_Playlist" xml:space="preserve">
+        <value>Select Playlist</value>
+    </data>
+    <data name="Label_MediaItemCategory" xml:space="preserve">
+        <value>Media Category</value>
+    </data>
+    <data name="Category_Show" xml:space="preserve">
+        <value>TV Show</value>
+    </data>
+    <data name="Category_Season" xml:space="preserve">
+        <value>TV Season</value>
+    </data>
+    <data name="Category_Artist" xml:space="preserve">
+        <value>Artist</value>
+    </data>
+    <data name="Label_MediaItem" xml:space="preserve">
+        <value>Select Media Item</value>
+    </data>
+    <data name="Label_Count" xml:space="preserve">
+        <value>Item Count (Empty = All)</value>
+    </data>
+    <data name="Helper_Count" xml:space="preserve">
+        <value>Number of items to play from this source. Leave empty to play all items.</value>
+    </data>
+    <data name="Section_PlaybackAndLayout" xml:space="preserve">
+        <value>Playback, Layout &amp; Integrations</value>
+    </data>
+    <data name="Label_PlaybackOrder" xml:space="preserve">
+        <value>Playback Order</value>
+    </data>
+    <data name="Order_Chronological" xml:space="preserve">
+        <value>Chronological</value>
+    </data>
+    <data name="Order_Random" xml:space="preserve">
+        <value>Random</value>
+    </data>
+    <data name="Order_Shuffle" xml:space="preserve">
+        <value>Shuffle</value>
+    </data>
+    <data name="Label_ScreenLayout" xml:space="preserve">
+        <value>Screen Layout</value>
+    </data>
+    <data name="Layout_None" xml:space="preserve">
+        <value>None / Default</value>
+    </data>
+    <data name="Label_RespectMediaSkip" xml:space="preserve">
+        <value>Respect MediaSkip Chapters (Cutouts)</value>
+    </data>
+    <data name="Helper_RespectMediaSkip" xml:space="preserve">
+        <value>Automatically skip marked opening/ending/commercial chapters</value>
+    </data>
+    <data name="Label_FillCommercialGaps" xml:space="preserve">
+        <value>Fill Commercial Gaps With Fillers</value>
+    </data>
+    <data name="Helper_FillCommercialGaps" xml:space="preserve">
+        <value>Use fillers to complete schedule time blocks when needed</value>
+    </data>
+    <data name="Label_IsRerun" xml:space="preserve">
+        <value>Rerun Protection</value>
+    </data>
+    <data name="Label_RerunWindowDays" xml:space="preserve">
+        <value>Rerun Window (Days)</value>
+    </data>
+    <data name="Helper_RerunWindowDays" xml:space="preserve">
+        <value>Do not replay media items broadcasted within this window</value>
+    </data>
+    <data name="Snackbar_SavedSuccess" xml:space="preserve">
+        <value>Schedule items saved successfully.</value>
+    </data>
+    <data name="Snackbar_SaveError" xml:space="preserve">
+        <value>Error saving schedule items: {0}</value>
+    </data>
+    <data name="Snackbar_Validation_SourceRequired" xml:space="preserve">
+        <value>A source must be selected for every schedule item.</value>
+    </data>
+    <data name="Snackbar_Validation_FixedTimeRequired" xml:space="preserve">
+        <value>Start time is required for fixed time items.</value>
+    </data>
+    <data name="Snackbar_Validation_TargetDurationRequired" xml:space="preserve">
+        <value>Target duration is required for fixed time blocks.</value>
+    </data>
+</root>
