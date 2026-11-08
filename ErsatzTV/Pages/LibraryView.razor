@@ -6,10 +6,12 @@
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Application.MediaCollections
 @using LanguageExt
+@using Microsoft.Extensions.Localization
 @inject IMediator Mediator
 @inject NavigationManager NavigationManager
 @inject IDialogService Dialog
 @inject ISnackbar Snackbar
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.LibraryView> Loc
 
 <MudForm Style="max-height: 100%">
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
@@ -18,7 +20,7 @@
             @* Top Navigation & Library Header *@
             <div class="d-flex align-center justify-space-between mb-2">
                 <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="media/libraries" Class="mb-1">
-                    Back to Libraries
+                    @Loc["Btn_BackToLibraries"]
                 </MudButton>
 
                 <div class="d-flex align-center gap-2">
@@ -27,13 +29,13 @@
                                    Variant="@(_isFolderView ? Variant.Filled : Variant.Outlined)"
                                    StartIcon="@Icons.Material.Filled.Folder"
                                    OnClick="@(() => OnViewModeChanged(true))">
-                            Folders
+                            @Loc["Btn_Folders"]
                         </MudButton>
                         <MudButton Color="@(!_isFolderView ? Color.Primary : Color.Default)"
                                    Variant="@(!_isFolderView ? Variant.Filled : Variant.Outlined)"
                                    StartIcon="@Icons.Material.Filled.List"
                                    OnClick="@(() => OnViewModeChanged(false))">
-                            Flat List
+                            @Loc["Btn_FlatList"]
                         </MudButton>
                     </MudButtonGroup>
                 </div>
@@ -46,10 +48,10 @@
                     </MudAvatar>
                     <div>
                         <MudText Typo="Typo.h5" Class="font-weight-bold">
-                            @(_library?.Name ?? "Loading Library...")
+                            @(_library?.Name ?? Loc["Loading_Library"])
                         </MudText>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">
-                            @(_libraryContents?.TotalItemsInLibrary ?? _flatItems.Count) total items • Type: @(_library?.MediaKind.ToString() ?? "")
+                            @(_libraryContents?.TotalItemsInLibrary ?? _flatItems.Count) @Loc["Label_TotalItems"] • @Loc["Label_Type"]: @(_library?.MediaKind.ToString() ?? "")
                         </MudText>
                     </div>
                 </div>
@@ -59,7 +61,7 @@
             @if (_isFolderView && _libraryContents != null)
             {
                 <MudPaper Class="px-4 py-2 mb-4 d-flex align-center flex-wrap gap-2" Elevation="0" Outlined="true" Style="border-radius: 8px; background-color: var(--mud-palette-background-grey);">
-                    <MudTooltip Text="Library Root">
+                    <MudTooltip Text="@Loc["Tooltip_LibraryRoot"]">
                         <MudIconButton Icon="@Icons.Material.Filled.Home"
                                        Size="Size.Small"
                                        Color="Color.Primary"
@@ -100,15 +102,28 @@
                         }
                     }
 
+                    <div class="flex-grow-1"></div>
+
+                    @if (_libraryContents.CurrentFolderId.HasValue || FolderId.HasValue)
+                    {
+                        <MudButton StartIcon="@Icons.Material.Filled.Refresh"
+                                   Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   OnClick="@(() => ScanCurrentFolderAsync())"
+                                   Class="text-transform-none mr-2">
+                            @Loc["Btn_ScanFolder"]
+                        </MudButton>
+                    }
+
                     @if (_libraryContents.ParentFolderId.HasValue || FolderId.HasValue)
                     {
-                        <div class="flex-grow-1"></div>
                         <MudButton Variant="Variant.Outlined"
                                    Size="Size.Small"
                                    StartIcon="@Icons.Material.Filled.ArrowUpward"
                                    OnClick="@NavigateUp"
                                    Class="text-transform-none">
-                            Up One Level
+                            @Loc["Btn_UpOneLevel"]
                         </MudButton>
                     }
                 </MudPaper>
@@ -120,7 +135,7 @@
                 <MudPaper Class="pa-3 mb-5 d-flex align-center flex-wrap gap-3" Elevation="3" Style="background: linear-gradient(90deg, rgba(33,150,243,0.12) 0%, rgba(30,136,229,0.05) 100%); border: 1px solid var(--mud-palette-primary); border-radius: 8px;">
                     <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Primary" />
                     <MudText Typo="Typo.subtitle1" Class="font-weight-bold" Color="Color.Primary">
-                        @_selectedItems.Count @(_selectedItems.Count == 1 ? "item selected" : "items selected")
+                        @_selectedItems.Count @(_selectedItems.Count == 1 ? Loc["Label_ItemSelected"] : Loc["Label_ItemsSelected"])
                     </MudText>
 
                     <div class="flex-grow-1"></div>
@@ -130,7 +145,7 @@
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.Add"
                                OnClick="@AddSelectedToCollection">
-                        Add Selected To Collection
+                        @Loc["Btn_AddSelectedToCollection"]
                     </MudButton>
 
                     <MudButton Variant="Variant.Filled"
@@ -138,7 +153,7 @@
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.PlaylistAdd"
                                OnClick="@AddSelectedToPlaylist">
-                        Add Selected To Playlist
+                        @Loc["Btn_AddSelectedToPlaylist"]
                     </MudButton>
 
                     <MudButton Variant="Variant.Text"
@@ -146,7 +161,7 @@
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.Clear"
                                OnClick="@ClearSelection">
-                        Clear Selection
+                        @Loc["Btn_ClearSelection"]
                     </MudButton>
                 </MudPaper>
             }
@@ -167,7 +182,7 @@
                     <div class="d-flex align-center justify-space-between mb-3">
                         <MudText Typo="Typo.h6" Class="font-weight-bold d-flex align-center gap-2">
                             <MudIcon Icon="@Icons.Material.Filled.Folder" Color="Color.Warning" />
-                            Folders (@FilteredSubFolders.Count)
+                            @Loc["Title_Folders"] (@FilteredSubFolders.Count)
                         </MudText>
                     </div>
 
@@ -203,10 +218,10 @@
                                                 </MudText>
                                             </MudTooltip>
                                             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                @sub.TotalItemCount @(sub.TotalItemCount == 1 ? "item" : "items")
+                                                @sub.TotalItemCount @(sub.TotalItemCount == 1 ? Loc["Label_Item"] : Loc["Label_Items"])
                                                 @if (sub.SubFolderCount > 0)
                                                 {
-                                                    @: • @sub.SubFolderCount @(sub.SubFolderCount == 1 ? "folder" : "folders")
+                                                    @: • @sub.SubFolderCount @(sub.SubFolderCount == 1 ? Loc["Label_Folder"] : Loc["Label_Folders"])
                                                 }
                                             </MudText>
                                         </div>
@@ -215,16 +230,19 @@
                                     <div class="d-flex align-center" @onclick:stopPropagation="true">
                                         <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
                                             <MudMenuItem Icon="@Icons.Material.Filled.FolderOpen" OnClick="@(() => NavigateToFolder(sub.Id))">
-                                                Open Folder
+                                                @Loc["Menu_OpenFolder"]
+                                            </MudMenuItem>
+                                            <MudMenuItem Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => ScanFolderAsync(sub.Id))">
+                                                @Loc["Menu_ScanFolder"]
                                             </MudMenuItem>
                                             <MudMenuItem Icon="@Icons.Material.Filled.Checklist" OnClick="@(() => ToggleFolderSelection(sub))">
-                                                @(folderCheckState == true ? "Deselect Folder Contents" : "Select Folder Contents")
+                                                @(folderCheckState == true ? Loc["Menu_DeselectFolderContents"] : Loc["Menu_SelectFolderContents"])
                                             </MudMenuItem>
                                             <MudMenuItem Icon="@Icons.Material.Filled.PlaylistAdd" OnClick="@(() => AddFolderDirectToPlaylist(sub))">
-                                                Add Folder To Playlist
+                                                @Loc["Menu_AddFolderToPlaylist"]
                                             </MudMenuItem>
                                             <MudMenuItem Icon="@Icons.Material.Filled.Add" OnClick="@(() => AddFolderDirectToCollection(sub))">
-                                                Add Folder To Collection
+                                                @Loc["Menu_AddFolderToCollection"]
                                             </MudMenuItem>
                                         </MudMenu>
                                     </div>
@@ -242,19 +260,19 @@
                 else if (!string.IsNullOrWhiteSpace(_searchString))
                 {
                     <MudAlert Severity="Severity.Info" Class="my-4">
-                        No media items found matching "@_searchString".
+                        @Loc["Alert_NoMediaFoundMatching", _searchString]
                     </MudAlert>
                 }
                 else if (!FilteredSubFolders.Any())
                 {
                     <MudPaper Class="pa-8 d-flex flex-column align-center justify-center my-6" Elevation="0" Outlined="true" Style="border-radius: 8px;">
                         <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
-                        <MudText Typo="Typo.h6" Color="Color.Secondary">This folder is empty</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">There are no media files or subfolders in this directory.</MudText>
+                        <MudText Typo="Typo.h6" Color="Color.Secondary">@Loc["Title_EmptyFolder"]</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">@Loc["Desc_EmptyFolder"]</MudText>
                         @if (FolderId.HasValue)
                         {
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowUpward" OnClick="@NavigateUp">
-                                Go to Parent Folder
+                                @Loc["Btn_GoToParentFolder"]
                             </MudButton>
                         }
                     </MudPaper>
@@ -272,11 +290,11 @@
                     <MudAlert Severity="Severity.Info" Class="mt-4">
                         @if (!string.IsNullOrWhiteSpace(_searchString))
                         {
-                            @:No media items found matching "@_searchString".
+                            @Loc["Alert_NoMediaFoundMatching", _searchString]
                         }
                         else
                         {
-                            @:No items found in this library.
+                            @Loc["Alert_NoItemsInLibrary"]
                         }
                     </MudAlert>
                 }
@@ -373,7 +391,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error loading library: {ex.Message}", Severity.Error);
+            Snackbar.Add(Loc["Snackbar_ErrorLoadingLibrary", ex.Message], Severity.Error);
         }
         finally
         {
@@ -444,6 +462,23 @@
         }
     }
 
+    private async Task ScanCurrentFolderAsync()
+    {
+        int? folderId = FolderId ?? _libraryContents?.CurrentFolderId;
+        if (folderId.HasValue)
+        {
+            await ScanFolderAsync(folderId.Value);
+        }
+    }
+
+    private async Task ScanFolderAsync(int folderId)
+    {
+        var result = await Mediator.Send(new ScanFolder(LibraryId, folderId), CancellationToken.None);
+        result.Match(
+            Right: msg => Snackbar.Add(msg, Severity.Success),
+            Left: error => Snackbar.Add(error.Value, Severity.Error));
+    }
+
     // ================= SELECTION & CHECKBOX MANAGEMENT (TRI-STATE) =================
 
     private bool? GetFolderCheckState(LibrarySubFolderViewModel folder)
@@ -470,9 +505,9 @@
 
     private string GetFolderTooltipText(LibrarySubFolderViewModel sub, bool? checkState) => checkState switch
     {
-        true => "All items in this folder are selected. Click to deselect.",
-        null => "Some items in this folder are selected (-). Click to select all.",
-        false => "Click to select all items in this folder."
+        true => Loc["Tooltip_AllItemsSelected"],
+        null => Loc["Tooltip_SomeItemsSelected"],
+        false => Loc["Tooltip_SelectAllItems"]
     };
 
     private async Task ToggleFolderSelection(LibrarySubFolderViewModel sub)
@@ -528,7 +563,7 @@
 
         if (!items.Any())
         {
-            Snackbar.Add("This folder contains no media items", Severity.Warning);
+            Snackbar.Add(Loc["Snackbar_FolderEmpty"], Severity.Warning);
             return;
         }
 
@@ -550,7 +585,7 @@
 
         if (!items.Any())
         {
-            Snackbar.Add("This folder contains no media items", Severity.Warning);
+            Snackbar.Add(Loc["Snackbar_FolderEmpty"], Severity.Warning);
             return;
         }
 
@@ -578,20 +613,20 @@
                 <MudText Typo="Typo.h6">
                     @if (!string.IsNullOrWhiteSpace(_searchString))
                     {
-                        @:Search Results (@items.Count)
+                        @Loc["Title_SearchResults", items.Count]
                     }
                     else if (_isFolderView)
                     {
-                        @:Media in this folder (@items.Count)
+                        @Loc["Title_MediaInFolder", items.Count]
                     }
                     else
                     {
-                        @:All Library Items (@items.Count)
+                        @Loc["Title_AllLibraryItems", items.Count]
                     }
                 </MudText>
                 <MudSpacer />
                 <MudTextField @bind-Value="_searchString"
-                              Placeholder="Search media..."
+                              Placeholder="@Loc["Placeholder_SearchMedia"]"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Search"
                               IconSize="Size.Small"
@@ -602,10 +637,10 @@
                               Style="max-width: 280px;" />
             </ToolBarContent>
             <HeaderContent>
-                <MudTh Style="width: 70px;">Poster</MudTh>
-                <MudTh>Title</MudTh>
-                <MudTh>Subtitle / Year</MudTh>
-                <MudTh Style="width: 160px; text-align: right;">Actions</MudTh>
+                <MudTh Style="width: 70px;">@Loc["Column_Poster"]</MudTh>
+                <MudTh>@Loc["Column_Title"]</MudTh>
+                <MudTh>@Loc["Column_SubtitleYear"]</MudTh>
+                <MudTh Style="width: 160px; text-align: right;">@Loc["Column_Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Poster">
@@ -630,21 +665,21 @@
                     <div class="d-inline-flex align-center gap-1">
                         @if (context is MovieCardViewModel || context is TelevisionShowCardViewModel || context is TelevisionSeasonCardViewModel || context is TelevisionEpisodeCardViewModel || context is ArtistCardViewModel)
                         {
-                            <MudTooltip Text="View Details">
+                            <MudTooltip Text="@Loc["Tooltip_ViewDetails"]">
                                 <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Default" OnClick="@(() => NavigateToDetails(context))" />
                             </MudTooltip>
                         }
 
-                        <MudTooltip Text="Manage Cutouts">
+                        <MudTooltip Text="@Loc["Tooltip_ManageCutouts"]">
                             <MudIconButton Icon="@Icons.Material.Filled.ContentCut" Size="Size.Small" Color="Color.Primary" OnClick="@(() => ShowManageCutouts(context))" />
                         </MudTooltip>
 
                         @if (context.HasMediaInfo)
                         {
-                            <MudTooltip Text="Media Info">
+                            <MudTooltip Text="@Loc["Tooltip_MediaInfo"]">
                                 <MudIconButton Icon="@Icons.Material.Filled.Info" Size="Size.Small" Color="Color.Info" OnClick="@(() => ShowMediaInfo(context))" />
                             </MudTooltip>
-                            <MudTooltip Text="Troubleshoot Playback">
+                            <MudTooltip Text="@Loc["Tooltip_TroubleshootPlayback"]">
                                 <MudIconButton Icon="@Icons.Material.Filled.Troubleshoot" Size="Size.Small" Color="Color.Warning" OnClick="@(() => TroubleshootPlayback(context))" />
                             </MudTooltip>
                         }
@@ -652,7 +687,7 @@
                 </MudTd>
             </RowTemplate>
             <PagerContent>
-                <MudTablePager RowsPerPageString="Items per page:" />
+                <MudTablePager RowsPerPageString="@Loc["Pager_RowsPerPage"]" />
             </PagerContent>
         </MudTable>
     };
@@ -691,7 +726,7 @@
             { "LibraryItems", availableItems }
         };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
-        await Dialog.ShowAsync<ErsatzTV.Shared.CutoutDialog>("Manage Cutouts", parameters, options);
+        await Dialog.ShowAsync<ErsatzTV.Shared.CutoutDialog>(Loc["Dialog_ManageCutouts"], parameters, options);
     }
 
     private async Task AddSelectedToCollection()
@@ -711,10 +746,10 @@
 
         int count = _selectedItems.Count;
 
-        var parameters = new DialogParameters { { "EntityType", count.ToString() }, { "EntityName", "selected items" } };
+        var parameters = new DialogParameters { { "EntityType", count.ToString() }, { "EntityName", (string)Loc["Label_SelectedItemsEntity"] } };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
 
-        IDialogReference dialog = await Dialog.ShowAsync<ErsatzTV.Shared.AddToCollectionDialog>("Add To Collection", parameters, options);
+        IDialogReference dialog = await Dialog.ShowAsync<ErsatzTV.Shared.AddToCollectionDialog>(Loc["Dialog_AddToCollection"], parameters, options);
         DialogResult result = await dialog.Result;
 
         if (result is { Canceled: false, Data: MediaCollectionViewModel collection })
@@ -725,10 +760,10 @@
             var addResult = await Mediator.Send(request, System.Threading.CancellationToken.None);
 
             addResult.Match(
-                Left: error => Snackbar.Add($"Error adding items: {error.Value}", Severity.Error),
+                Left: error => Snackbar.Add(Loc["Snackbar_ErrorAddingItems", error.Value], Severity.Error),
                 Right: _ =>
                 {
-                    Snackbar.Add($"Added {count} items to collection {collection.Name}", Severity.Success);
+                    Snackbar.Add(Loc["Snackbar_AddedToCollection", count, collection.Name], Severity.Success);
                     _selectedItems.Clear();
                 });
         }
@@ -751,10 +786,10 @@
 
         int count = _selectedItems.Count;
 
-        var parameters = new DialogParameters { { "EntityType", count.ToString() }, { "EntityName", "selected items" } };
+        var parameters = new DialogParameters { { "EntityType", count.ToString() }, { "EntityName", (string)Loc["Label_SelectedItemsEntity"] } };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
 
-        IDialogReference dialog = await Dialog.ShowAsync<ErsatzTV.Shared.AddToPlaylistDialog>("Add To Playlist", parameters, options);
+        IDialogReference dialog = await Dialog.ShowAsync<ErsatzTV.Shared.AddToPlaylistDialog>(Loc["Dialog_AddToPlaylist"], parameters, options);
         DialogResult result = await dialog.Result;
 
         if (result is { Canceled: false, Data: PlaylistViewModel playlist })
@@ -765,10 +800,10 @@
             var addResult = await Mediator.Send(request, System.Threading.CancellationToken.None);
 
             addResult.Match(
-                Left: error => Snackbar.Add($"Error adding items: {error.Value}", Severity.Error),
+                Left: error => Snackbar.Add(Loc["Snackbar_ErrorAddingItems", error.Value], Severity.Error),
                 Right: _ =>
                 {
-                    Snackbar.Add($"Added {count} items to playlist {playlist.Name}", Severity.Success);
+                    Snackbar.Add(Loc["Snackbar_AddedToPlaylist", count, playlist.Name], Severity.Success);
                     _selectedItems.Clear();
                 });
         }
