@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core;
@@ -31,6 +32,11 @@ public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
             return BaseError.New("O nome do comercial/vinheta é obrigatório.");
         }
 
+        if (!request.CollectionId.HasValue && !request.MediaItemId.HasValue)
+        {
+            return BaseError.New("Selecione uma coleção ou uma mídia específica.");
+        }
+
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var preset = new CommercialPreset
@@ -52,9 +58,19 @@ public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
         if (preset.CollectionId.HasValue)
         {
             collectionName = await dbContext.Collections
+                .AsNoTracking()
                 .Where(c => c.Id == preset.CollectionId.Value)
                 .Select(c => c.Name)
                 .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        string mediaItemTitle = null;
+        if (preset.MediaItemId.HasValue)
+        {
+            mediaItemTitle = await CommercialMediaItemHelper.GetMediaItemTitleAsync(
+                dbContext,
+                preset.MediaItemId.Value,
+                cancellationToken);
         }
 
         return new CommercialPresetViewModel(
@@ -64,7 +80,7 @@ public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
             preset.CollectionId,
             collectionName,
             preset.MediaItemId,
-            preset.MediaItemId?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            mediaItemTitle,
             preset.TargetDuration,
             preset.PadSeconds,
             preset.StrictDuration,

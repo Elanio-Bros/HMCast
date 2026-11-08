@@ -1,3 +1,4 @@
+@page "/commercials"
 @page "/media/commercials"
 @using ErsatzTV.Application.Commercials
 @using ErsatzTV.Core.Domain
@@ -7,7 +8,6 @@
 @inject IMediator Mediator
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ErsatzTV.Locals.Pages.Commercials> Loc
-@inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc
 
 <MudForm Style="max-height: 100%">
     <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
@@ -26,7 +26,7 @@
                 <div style="min-width: 300px;">
                     <MudTextField T="string"
                                   @bind-Value="_searchQuery"
-                                  Placeholder="Filtrar comerciais..."
+                                  Placeholder="@Loc["Placeholder_Search"]"
                                   Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Search"
                                   Immediate="true"
@@ -35,6 +35,47 @@
                                   Margin="Margin.Dense" />
                 </div>
             </div>
+
+            <!-- CHIPS DE FILTRO POR TIPO DE COMERCIAL -->
+            <div class="d-flex gap-2 flex-wrap mb-4 align-center">
+                <MudChip T="string"
+                         Color="@(_selectedKind == null ? Color.Primary : Color.Default)"
+                         Variant="@(_selectedKind == null ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = null)">
+                    @Loc["Filter_All"]
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(_selectedKind == CommercialKind.Filler ? Color.Dark : Color.Default)"
+                         Variant="@(_selectedKind == CommercialKind.Filler ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = CommercialKind.Filler)">
+                    @Loc["Kind_Filler"]
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(_selectedKind == CommercialKind.Preroll ? Color.Primary : Color.Default)"
+                         Variant="@(_selectedKind == CommercialKind.Preroll ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = CommercialKind.Preroll)">
+                    @Loc["Kind_Preroll"]
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(_selectedKind == CommercialKind.Midroll ? Color.Secondary : Color.Default)"
+                         Variant="@(_selectedKind == CommercialKind.Midroll ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = CommercialKind.Midroll)">
+                    @Loc["Kind_Midroll"]
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(_selectedKind == CommercialKind.Postroll ? Color.Info : Color.Default)"
+                         Variant="@(_selectedKind == CommercialKind.Postroll ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = CommercialKind.Postroll)">
+                    @Loc["Kind_Postroll"]
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(_selectedKind == CommercialKind.Pad ? Color.Warning : Color.Default)"
+                         Variant="@(_selectedKind == CommercialKind.Pad ? Variant.Filled : Variant.Outlined)"
+                         OnClick="@(() => _selectedKind = CommercialKind.Pad)">
+                    @Loc["Kind_Pad"]
+                </MudChip>
+            </div>
+
             <MudDivider Class="mb-6"/>
 
             @if (_loading)
@@ -46,7 +87,7 @@
             else if (_presets.Count == 0)
             {
                 <MudAlert Severity="Severity.Info" Class="my-4">
-                    Nenhum comercial ou vinheta cadastrado. Clique no botão acima para adicionar um novo preset.
+                    @Loc["Alert_Empty"]
                 </MudAlert>
             }
             else
@@ -55,60 +96,77 @@
                     <HeaderContent>
                         <MudTh>@Loc["Header_Name"]</MudTh>
                         <MudTh>@Loc["Header_Kind"]</MudTh>
-                        <MudTh>@Loc["Header_Collection"]</MudTh>
+                        <MudTh>@Loc["Header_Source"]</MudTh>
                         <MudTh>@Loc["Header_TargetDuration"]</MudTh>
                         <MudTh>@Loc["Header_PadSeconds"]</MudTh>
                         <MudTh>@Loc["Header_PlaybackOrder"]</MudTh>
                         <MudTh Style="text-align: right">@Loc["Header_Actions"]</MudTh>
                     </HeaderContent>
                     <RowTemplate>
-                        <MudTd DataLabel="Nome">
+                        <MudTd DataLabel="@Loc["Header_Name"]">
                             <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">@context.Name</MudText>
                         </MudTd>
-                        <MudTd DataLabel="Tipo">
+                        <MudTd DataLabel="@Loc["Header_Kind"]">
                             @switch (context.Kind)
                             {
                                 case CommercialKind.Preroll:
-                                    <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Filled">Pré-Roll</MudChip>
+                                    <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Filled">@Loc["Kind_Preroll"]</MudChip>
                                     break;
                                 case CommercialKind.Midroll:
-                                    <MudChip T="string" Color="Color.Secondary" Size="Size.Small" Variant="Variant.Filled">Mid-Roll</MudChip>
+                                    <MudChip T="string" Color="Color.Secondary" Size="Size.Small" Variant="Variant.Filled">@Loc["Kind_Midroll"]</MudChip>
                                     break;
                                 case CommercialKind.Postroll:
-                                    <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Filled">Pós-Roll</MudChip>
+                                    <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Filled">@Loc["Kind_Postroll"]</MudChip>
                                     break;
                                 case CommercialKind.Pad:
-                                    <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Filled">Pad</MudChip>
+                                    <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Filled">@Loc["Kind_Pad"]</MudChip>
                                     break;
                                 default:
-                                    <MudChip T="string" Color="Color.Dark" Size="Size.Small" Variant="Variant.Outlined">Filler</MudChip>
+                                    <MudChip T="string" Color="Color.Dark" Size="Size.Small" Variant="Variant.Filled">@Loc["Kind_Filler"]</MudChip>
                                     break;
                             }
                         </MudTd>
-                        <MudTd DataLabel="Coleção">
+                        <MudTd DataLabel="@Loc["Header_Source"]">
                             @if (!string.IsNullOrWhiteSpace(context.CollectionName))
                             {
-                                <MudText Typo="Typo.body2">@context.CollectionName</MudText>
+                                <div class="d-flex align-center gap-1">
+                                    <MudIcon Icon="@Icons.Material.Filled.Collections" Size="Size.Small" Color="Color.Primary" />
+                                    <MudText Typo="Typo.body2">@context.CollectionName</MudText>
+                                </div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(context.MediaItemTitle))
+                            {
+                                <div class="d-flex align-center gap-1">
+                                    <MudIcon Icon="@Icons.Material.Filled.Movie" Size="Size.Small" Color="Color.Secondary" />
+                                    <MudText Typo="Typo.body2">@context.MediaItemTitle</MudText>
+                                </div>
+                            }
+                            else if (context.MediaItemId.HasValue)
+                            {
+                                <div class="d-flex align-center gap-1">
+                                    <MudIcon Icon="@Icons.Material.Filled.Movie" Size="Size.Small" Color="Color.Secondary" />
+                                    <MudText Typo="Typo.body2">@context.MediaItemId.Value</MudText>
+                                </div>
                             }
                             else
                             {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Item Específico</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Source_None"]</MudText>
                             }
                         </MudTd>
-                        <MudTd DataLabel="Duração Alvo">
-                            @(context.TargetDuration.HasValue ? context.TargetDuration.Value.ToString(@"mm\:ss") : "Livre")
+                        <MudTd DataLabel="@Loc["Header_TargetDuration"]">
+                            @(context.TargetDuration.HasValue ? context.TargetDuration.Value.ToString(@"mm\:ss") : Loc["Duration_Free"])
                         </MudTd>
-                        <MudTd DataLabel="Pad">
+                        <MudTd DataLabel="@Loc["Header_PadSeconds"]">
                             @(context.PadSeconds.HasValue ? $"{context.PadSeconds.Value}s" : "-")
                         </MudTd>
-                        <MudTd DataLabel="Ordem">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@context.PlaybackOrder</MudChip>
+                        <MudTd DataLabel="@Loc["Header_PlaybackOrder"]">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.PlaybackOrder</MudChip>
                         </MudTd>
                         <MudTd Style="text-align: right">
-                            <MudTooltip Text="Editar">
+                            <MudTooltip Text="@Loc["Tooltip_Edit"]">
                                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditCommercialPresetAsync(context))" />
                             </MudTooltip>
-                            <MudTooltip Text="Excluir">
+                            <MudTooltip Text="@Loc["Tooltip_Delete"]">
                                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteCommercialPresetAsync(context))" />
                             </MudTooltip>
                         </MudTd>
@@ -123,13 +181,16 @@
     private CancellationTokenSource _cts;
     private List<CommercialPresetViewModel> _presets = [];
     private string _searchQuery = string.Empty;
+    private CommercialKind? _selectedKind;
     private bool _loading = true;
 
     private IEnumerable<CommercialPresetViewModel> FilteredPresets =>
-        string.IsNullOrWhiteSpace(_searchQuery)
-            ? _presets
-            : _presets.Where(p => p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                                  (p.CollectionName?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false));
+        _presets
+            .Where(p => !_selectedKind.HasValue || p.Kind == _selectedKind.Value)
+            .Where(p => string.IsNullOrWhiteSpace(_searchQuery) ||
+                        p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                        (p.CollectionName?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                        (p.MediaItemTitle?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false));
 
     protected override async Task OnInitializedAsync()
     {
@@ -185,11 +246,11 @@
     {
         var parameters = new DialogParameters
         {
-            { "EntityType", "comercial" },
+            { "EntityType", Loc["Entity_Commercial"] },
             { "EntityName", preset.Name }
         };
         var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
-        IDialogReference dialog = await Dialog.ShowAsync<DeleteDialog>("Excluir Comercial", parameters, options);
+        IDialogReference dialog = await Dialog.ShowAsync<DeleteDialog>(Loc["Dialog_DeleteTitle"], parameters, options);
         DialogResult result = await dialog.Result;
         if (result is { Canceled: false })
         {

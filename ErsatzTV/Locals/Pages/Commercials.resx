@@ -20,14 +20,38 @@
     <data name="Button_AddCommercial" xml:space="preserve">
         <value>Add Commercial / Bumper</value>
     </data>
+    <data name="Placeholder_Search" xml:space="preserve">
+        <value>Filter commercials...</value>
+    </data>
+    <data name="Alert_Empty" xml:space="preserve">
+        <value>No commercials or bumpers registered. Click the button above to add a new preset.</value>
+    </data>
+    <data name="Filter_All" xml:space="preserve">
+        <value>All</value>
+    </data>
+    <data name="Kind_Filler" xml:space="preserve">
+        <value>Filler</value>
+    </data>
+    <data name="Kind_Preroll" xml:space="preserve">
+        <value>Pre-Roll</value>
+    </data>
+    <data name="Kind_Midroll" xml:space="preserve">
+        <value>Mid-Roll</value>
+    </data>
+    <data name="Kind_Postroll" xml:space="preserve">
+        <value>Post-Roll</value>
+    </data>
+    <data name="Kind_Pad" xml:space="preserve">
+        <value>Pad</value>
+    </data>
     <data name="Header_Name" xml:space="preserve">
         <value>Name</value>
     </data>
     <data name="Header_Kind" xml:space="preserve">
         <value>Kind</value>
     </data>
-    <data name="Header_Collection" xml:space="preserve">
-        <value>Collection</value>
+    <data name="Header_Source" xml:space="preserve">
+        <value>Source</value>
     </data>
     <data name="Header_TargetDuration" xml:space="preserve">
         <value>Target Duration</value>
@@ -41,11 +65,35 @@
     <data name="Header_Actions" xml:space="preserve">
         <value>Actions</value>
     </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Collection</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Media</value>
+    </data>
+    <data name="Source_None" xml:space="preserve">
+        <value>None</value>
+    </data>
+    <data name="Duration_Free" xml:space="preserve">
+        <value>Free</value>
+    </data>
+    <data name="Tooltip_Edit" xml:space="preserve">
+        <value>Edit</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
     <data name="Dialog_AddTitle" xml:space="preserve">
         <value>Add Commercial / Bumper</value>
     </data>
     <data name="Dialog_EditTitle" xml:space="preserve">
         <value>Edit Commercial / Bumper</value>
+    </data>
+    <data name="Dialog_DeleteTitle" xml:space="preserve">
+        <value>Delete Commercial</value>
+    </data>
+    <data name="Entity_Commercial" xml:space="preserve">
+        <value>commercial preset</value>
     </data>
     <data name="Msg_Saved" xml:space="preserve">
         <value>Commercial preset saved successfully.</value>

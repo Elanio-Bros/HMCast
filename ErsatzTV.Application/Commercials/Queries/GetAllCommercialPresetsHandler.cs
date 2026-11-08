@@ -30,6 +30,16 @@ public class GetAllCommercialPresetsHandler : IRequestHandler<GetAllCommercialPr
             .Include(c => c.MediaItem)
             .ToListAsync(cancellationToken);
 
+        var mediaItemIds = presets
+            .Where(p => p.MediaItemId.HasValue)
+            .Select(p => p.MediaItemId.Value)
+            .Distinct();
+
+        var titleMap = await CommercialMediaItemHelper.GetMediaItemTitlesAsync(
+            dbContext,
+            mediaItemIds,
+            cancellationToken);
+
         return presets.Select(p => new CommercialPresetViewModel(
             p.Id,
             p.Name,
@@ -37,7 +47,9 @@ public class GetAllCommercialPresetsHandler : IRequestHandler<GetAllCommercialPr
             p.CollectionId,
             p.Collection?.Name,
             p.MediaItemId,
-            p.MediaItem?.Id.ToString(CultureInfo.InvariantCulture),
+            p.MediaItemId.HasValue && titleMap.TryGetValue(p.MediaItemId.Value, out var title)
+                ? title
+                : p.MediaItemId?.ToString(CultureInfo.InvariantCulture),
             p.TargetDuration,
             p.PadSeconds,
             p.StrictDuration,

@@ -1,0 +1,98 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Label_Name" xml:space="preserve">
+        <value>Commercial / Bumper Name</value>
+    </data>
+    <data name="Error_NameRequired" xml:space="preserve">
+        <value>Name is required</value>
+    </data>
+    <data name="Label_Kind" xml:space="preserve">
+        <value>Commercial / Bumper Type</value>
+    </data>
+    <data name="Kind_Filler" xml:space="preserve">
+        <value>Filler (General gap filling)</value>
+    </data>
+    <data name="Kind_Preroll" xml:space="preserve">
+        <value>Pre-Roll (Immediately before content)</value>
+    </data>
+    <data name="Kind_Midroll" xml:space="preserve">
+        <value>Mid-Roll (Break in the middle of content)</value>
+    </data>
+    <data name="Kind_Postroll" xml:space="preserve">
+        <value>Post-Roll (Immediately after content)</value>
+    </data>
+    <data name="Kind_Pad" xml:space="preserve">
+        <value>Pad (Fixed padding to next full hour)</value>
+    </data>
+    <data name="Label_SourceType" xml:space="preserve">
+        <value>Media Source</value>
+    </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Media Collection</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Specific Media Item</value>
+    </data>
+    <data name="Label_Collection" xml:space="preserve">
+        <value>Source Collection</value>
+    </data>
+    <data name="Error_CollectionRequired" xml:space="preserve">
+        <value>A collection is required</value>
+    </data>
+    <data name="Label_MediaItem" xml:space="preserve">
+        <value>Search or select specific media</value>
+    </data>
+    <data name="Error_MediaItemRequired" xml:space="preserve">
+        <value>A media item is required</value>
+    </data>
+    <data name="Label_TargetDurationMinutes" xml:space="preserve">
+        <value>Target Duration (Min)</value>
+    </data>
+    <data name="Helper_TargetDurationMinutes" xml:space="preserve">
+        <value>Minutes (0 for free)</value>
+    </data>
+    <data name="Label_TargetDurationSeconds" xml:space="preserve">
+        <value>Target Duration (Sec)</value>
+    </data>
+    <data name="Helper_TargetDurationSeconds" xml:space="preserve">
+        <value>Seconds (0-59)</value>
+    </data>
+    <data name="Label_PadSeconds" xml:space="preserve">
+        <value>Pad (Seconds)</value>
+    </data>
+    <data name="Helper_PadSeconds" xml:space="preserve">
+        <value>Safety margin for slot</value>
+    </data>
+    <data name="Label_PlaybackOrder" xml:space="preserve">
+        <value>Playback Order</value>
+    </data>
+    <data name="PlaybackOrder_Random" xml:space="preserve">
+        <value>Random</value>
+    </data>
+    <data name="PlaybackOrder_Shuffle" xml:space="preserve">
+        <value>Shuffle</value>
+    </data>
+    <data name="PlaybackOrder_Chronological" xml:space="preserve">
+        <value>Chronological / Sequential</value>
+    </data>
+    <data name="Label_StrictDuration" xml:space="preserve">
+        <value>Require Strict Duration (Cut excess content)</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Button_Save" xml:space="preserve">
+        <value>Save</value>
+    </data>
+</root>

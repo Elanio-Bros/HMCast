@@ -20,14 +20,38 @@
     <data name="Button_AddCommercial" xml:space="preserve">
         <value>Novo Comercial / Vinheta</value>
     </data>
+    <data name="Placeholder_Search" xml:space="preserve">
+        <value>Filtrar comerciais...</value>
+    </data>
+    <data name="Alert_Empty" xml:space="preserve">
+        <value>Nenhum comercial ou vinheta cadastrado. Clique no botão acima para adicionar um novo preset.</value>
+    </data>
+    <data name="Filter_All" xml:space="preserve">
+        <value>Todos</value>
+    </data>
+    <data name="Kind_Filler" xml:space="preserve">
+        <value>Filler</value>
+    </data>
+    <data name="Kind_Preroll" xml:space="preserve">
+        <value>Pré-Roll</value>
+    </data>
+    <data name="Kind_Midroll" xml:space="preserve">
+        <value>Mid-Roll</value>
+    </data>
+    <data name="Kind_Postroll" xml:space="preserve">
+        <value>Pós-Roll</value>
+    </data>
+    <data name="Kind_Pad" xml:space="preserve">
+        <value>Pad</value>
+    </data>
     <data name="Header_Name" xml:space="preserve">
         <value>Nome</value>
     </data>
     <data name="Header_Kind" xml:space="preserve">
         <value>Tipo</value>
     </data>
-    <data name="Header_Collection" xml:space="preserve">
-        <value>Coleção de Mídia</value>
+    <data name="Header_Source" xml:space="preserve">
+        <value>Fonte</value>
     </data>
     <data name="Header_TargetDuration" xml:space="preserve">
         <value>Duração Alvo</value>
@@ -41,11 +65,35 @@
     <data name="Header_Actions" xml:space="preserve">
         <value>Ações</value>
     </data>
+    <data name="Source_Collection" xml:space="preserve">
+        <value>Coleção</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Mídia</value>
+    </data>
+    <data name="Source_None" xml:space="preserve">
+        <value>Nenhuma</value>
+    </data>
+    <data name="Duration_Free" xml:space="preserve">
+        <value>Livre</value>
+    </data>
+    <data name="Tooltip_Edit" xml:space="preserve">
+        <value>Editar</value>
+    </data>
+    <data name="Tooltip_Delete" xml:space="preserve">
+        <value>Excluir</value>
+    </data>
     <data name="Dialog_AddTitle" xml:space="preserve">
         <value>Novo Comercial / Vinheta</value>
     </data>
     <data name="Dialog_EditTitle" xml:space="preserve">
         <value>Editar Comercial / Vinheta</value>
+    </data>
+    <data name="Dialog_DeleteTitle" xml:space="preserve">
+        <value>Excluir Comercial</value>
+    </data>
+    <data name="Entity_Commercial" xml:space="preserve">
+        <value>comercial</value>
     </data>
     <data name="Msg_Saved" xml:space="preserve">
         <value>Comercial salvo com sucesso.</value>

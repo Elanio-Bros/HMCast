@@ -1,62 +1,93 @@
 @using ErsatzTV.Application.Commercials
 @using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Core.Domain
 @implements IDisposable
 @inject IMediator Mediator
 @inject ISnackbar Snackbar
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.CommercialPresetDialog> Loc
 
 <MudDialog>
     <DialogContent>
         <MudForm @ref="_form">
             <MudTextField @bind-Value="_name"
-                          Label="Nome do Comercial / Vinheta"
+                          Label="@Loc["Label_Name"]"
                           Required="true"
-                          RequiredError="O nome é obrigatório"
+                          RequiredError="@Loc["Error_NameRequired"]"
                           Class="mb-4" />
 
-            <MudSelect T="CommercialKind" @bind-Value="_kind" Label="Tipo de Publicidade / Vinheta" Class="mb-4">
-                <MudSelectItem Value="CommercialKind.Filler">Filler (Preenchimento Geral de Lacunas)</MudSelectItem>
-                <MudSelectItem Value="CommercialKind.Preroll">Pré-Roll (Executado Imediatamente Antes do Conteúdo)</MudSelectItem>
-                <MudSelectItem Value="CommercialKind.Midroll">Mid-Roll (Intervalo no Meio do Conteúdo)</MudSelectItem>
-                <MudSelectItem Value="CommercialKind.Postroll">Pós-Roll (Executado Logo Após o Término)</MudSelectItem>
-                <MudSelectItem Value="CommercialKind.Pad">Pad (Preenchimento Rígido até a Próxima Hora Cheia)</MudSelectItem>
+            <MudSelect T="CommercialKind" @bind-Value="_kind" Label="@Loc["Label_Kind"]" Class="mb-4">
+                <MudSelectItem Value="CommercialKind.Filler">@Loc["Kind_Filler"]</MudSelectItem>
+                <MudSelectItem Value="CommercialKind.Preroll">@Loc["Kind_Preroll"]</MudSelectItem>
+                <MudSelectItem Value="CommercialKind.Midroll">@Loc["Kind_Midroll"]</MudSelectItem>
+                <MudSelectItem Value="CommercialKind.Postroll">@Loc["Kind_Postroll"]</MudSelectItem>
+                <MudSelectItem Value="CommercialKind.Pad">@Loc["Kind_Pad"]</MudSelectItem>
             </MudSelect>
 
-            <MudSelect T="int?" @bind-Value="_collectionId" Label="Coleção de Mídia Fonte" Clearable="true" Class="mb-4">
-                <MudSelectItem T="int?" Value="@((int?)null)">(Nenhuma - Usar Mídia Específica)</MudSelectItem>
-                @foreach (MediaCollectionViewModel collection in _collections)
-                {
-                    <MudSelectItem T="int?" Value="@collection.Id">@collection.Name</MudSelectItem>
-                }
-            </MudSelect>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@Loc["Label_SourceType"]</MudText>
+            <MudRadioGroup T="string" @bind-Value="_sourceType" Class="mb-3">
+                <MudRadio Value="@("Collection")" Color="Color.Primary">@Loc["Source_Collection"]</MudRadio>
+                <MudRadio Value="@("MediaItem")" Color="Color.Primary">@Loc["Source_MediaItem"]</MudRadio>
+            </MudRadioGroup>
+
+            @if (_sourceType == "Collection")
+            {
+                <MudSelect T="int?" @bind-Value="_collectionId" Label="@Loc["Label_Collection"]" Required="true" RequiredError="@Loc["Error_CollectionRequired"]" Class="mb-4">
+                    @foreach (MediaCollectionViewModel collection in _collections)
+                    {
+                        <MudSelectItem T="int?" Value="@collection.Id">@collection.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudAutocomplete T="NamedMediaItemViewModel"
+                                 @bind-Value="_selectedMediaItem"
+                                 Label="@Loc["Label_MediaItem"]"
+                                 SearchFunc="@SearchMediaItemsAsync"
+                                 ToStringFunc="@(item => item?.Name ?? string.Empty)"
+                                 Required="true"
+                                 RequiredError="@Loc["Error_MediaItemRequired"]"
+                                 Clearable="true"
+                                 ResetValueOnEmptyText="true"
+                                 CoerceText="true"
+                                 CoerceValue="false"
+                                 Class="mb-4" />
+            }
 
             <div class="d-flex gap-4 mb-4">
                 <MudNumericField T="int?"
                                  @bind-Value="_targetDurationMinutes"
-                                 Label="Duração Alvo (Minutos)"
+                                 Label="@Loc["Label_TargetDurationMinutes"]"
                                  Min="0"
-                                 Max="120"
-                                 HelperText="Deixe em branco para livre" />
+                                 Max="1440"
+                                 HelperText="@Loc["Helper_TargetDurationMinutes"]" />
+                <MudNumericField T="int?"
+                                 @bind-Value="_targetDurationSeconds"
+                                 Label="@Loc["Label_TargetDurationSeconds"]"
+                                 Min="0"
+                                 Max="59"
+                                 HelperText="@Loc["Helper_TargetDurationSeconds"]" />
                 <MudNumericField T="int?"
                                  @bind-Value="_padSeconds"
-                                 Label="Pad em Segundos"
+                                 Label="@Loc["Label_PadSeconds"]"
                                  Min="0"
-                                 Max="300"
-                                 HelperText="Margem de segurança para encaixe" />
+                                 Max="3600"
+                                 HelperText="@Loc["Helper_PadSeconds"]" />
             </div>
 
-            <MudSelect T="PlaybackOrder" @bind-Value="_playbackOrder" Label="Ordem de Reprodução" Class="mb-4">
-                <MudSelectItem Value="PlaybackOrder.Random">Aleatório (Random)</MudSelectItem>
-                <MudSelectItem Value="PlaybackOrder.Shuffle">Embaralhado (Shuffle)</MudSelectItem>
-                <MudSelectItem Value="PlaybackOrder.Chronological">Cronológico / Sequencial</MudSelectItem>
+            <MudSelect T="PlaybackOrder" @bind-Value="_playbackOrder" Label="@Loc["Label_PlaybackOrder"]" Class="mb-4">
+                <MudSelectItem Value="PlaybackOrder.Random">@Loc["PlaybackOrder_Random"]</MudSelectItem>
+                <MudSelectItem Value="PlaybackOrder.Shuffle">@Loc["PlaybackOrder_Shuffle"]</MudSelectItem>
+                <MudSelectItem Value="PlaybackOrder.Chronological">@Loc["PlaybackOrder_Chronological"]</MudSelectItem>
             </MudSelect>
 
-            <MudCheckBox T="bool" @bind-Value="_strictDuration" Color="Color.Primary" Label="Exigir Duração Estrita (Cortar excedente)" Dense="true" />
+            <MudCheckBox T="bool" @bind-Value="_strictDuration" Color="Color.Primary" Label="@Loc["Label_StrictDuration"]" Dense="true" />
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Cancelar</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync">Salvar</MudButton>
+        <MudButton OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync">@Loc["Button_Save"]</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -72,8 +103,11 @@
 
     private string _name;
     private CommercialKind _kind = CommercialKind.Filler;
+    private string _sourceType = "Collection";
     private int? _collectionId;
+    private NamedMediaItemViewModel _selectedMediaItem;
     private int? _targetDurationMinutes;
+    private int? _targetDurationSeconds;
     private int? _padSeconds;
     private bool _strictDuration;
     private PlaybackOrder _playbackOrder = PlaybackOrder.Random;
@@ -89,11 +123,36 @@
         {
             _name = Preset.Name;
             _kind = Preset.Kind;
-            _collectionId = Preset.CollectionId;
-            _targetDurationMinutes = Preset.TargetDuration.HasValue ? (int)Preset.TargetDuration.Value.TotalMinutes : null;
             _padSeconds = Preset.PadSeconds;
             _strictDuration = Preset.StrictDuration;
             _playbackOrder = Preset.PlaybackOrder;
+
+            if (Preset.TargetDuration.HasValue)
+            {
+                _targetDurationMinutes = (int)Preset.TargetDuration.Value.TotalMinutes;
+                _targetDurationSeconds = Preset.TargetDuration.Value.Seconds;
+            }
+
+            if (Preset.MediaItemId.HasValue)
+            {
+                _sourceType = "MediaItem";
+                _selectedMediaItem = new NamedMediaItemViewModel(
+                    Preset.MediaItemId.Value,
+                    !string.IsNullOrWhiteSpace(Preset.MediaItemTitle) ? Preset.MediaItemTitle : Preset.MediaItemId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                _sourceType = "Collection";
+                _collectionId = Preset.CollectionId;
+            }
+        }
+        else
+        {
+            _sourceType = "Collection";
+            if (_collections.Count > 0)
+            {
+                _collectionId = _collections[0].Id;
+            }
         }
     }
 
@@ -105,6 +164,11 @@
 
     private void Cancel() => MudDialog.Cancel();
 
+    private async Task<IEnumerable<NamedMediaItemViewModel>> SearchMediaItemsAsync(string value, CancellationToken cancellationToken)
+    {
+        return await Mediator.Send(new SearchCommercialMediaItems(value), cancellationToken);
+    }
+
     private async Task SubmitAsync()
     {
         await _form.ValidateAsync();
@@ -113,7 +177,27 @@
             return;
         }
 
-        TimeSpan? targetDuration = _targetDurationMinutes.HasValue ? TimeSpan.FromMinutes(_targetDurationMinutes.Value) : null;
+        if (_sourceType == "Collection" && !_collectionId.HasValue)
+        {
+            Snackbar.Add(Loc["Error_CollectionRequired"], Severity.Error);
+            return;
+        }
+
+        if (_sourceType == "MediaItem" && _selectedMediaItem == null)
+        {
+            Snackbar.Add(Loc["Error_MediaItemRequired"], Severity.Error);
+            return;
+        }
+
+        int? collectionId = _sourceType == "Collection" ? _collectionId : null;
+        int? mediaItemId = _sourceType == "MediaItem" ? _selectedMediaItem?.MediaItemId : null;
+
+        TimeSpan? targetDuration = null;
+        int totalSec = (_targetDurationMinutes ?? 0) * 60 + (_targetDurationSeconds ?? 0);
+        if (totalSec > 0)
+        {
+            targetDuration = TimeSpan.FromSeconds(totalSec);
+        }
 
         if (Preset != null && Preset.Id > 0)
         {
@@ -121,8 +205,8 @@
                 Preset.Id,
                 _name,
                 _kind,
-                _collectionId,
-                null,
+                collectionId,
+                mediaItemId,
                 targetDuration,
                 _padSeconds,
                 _strictDuration,
@@ -138,8 +222,8 @@
             var createCommand = new CreateCommercialPreset(
                 _name,
                 _kind,
-                _collectionId,
-                null,
+                collectionId,
+                mediaItemId,
                 targetDuration,
                 _padSeconds,
                 _strictDuration,
