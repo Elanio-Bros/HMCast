@@ -7,8 +7,9 @@
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Core.Interfaces.Streaming
 @using LanguageExt
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IMediator Mediator
+@inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject IDialogService Dialog
 @inject NavigationManager NavigationManager
@@ -111,21 +112,26 @@
                         </MudCardHeader>
                         <MudCardContent>
                             <div style="position: relative; width: 100%; padding-top: @(_selectedLayout?.AspectRatio == "4:3" ? "75%" : "56.25%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden;">
-                                <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
-                                    @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderBy(e => e.ZIndex))
+                                <div id="hmcast-studio-canvas" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
+                                    @for (int i = 0; i < _selectedLayout.Elements.Count; i++)
                                     {
-                                        string left = $"{el.X * 100}%";
-                                        string top = $"{el.Y * 100}%";
-                                        string w = el.Width > 0 ? $"{el.Width * 100}%" : "auto";
-                                        string h = el.Height > 0 ? $"{el.Height * 100}%" : "auto";
+                                        int index = i;
+                                        ScreenLayoutElementDto el = _selectedLayout.Elements[i];
+                                        string left = $"{el.X * 100:F2}%";
+                                        string top = $"{el.Y * 100:F2}%";
+                                        string w = el.Width > 0 ? $"{el.Width * 100:F2}%" : "auto";
+                                        string h = el.Height > 0 ? $"{el.Height * 100:F2}%" : "auto";
                                         string opacity = el.Opacity.ToString("F2", CultureInfo.InvariantCulture);
                                         bool isSelected = _selectedElement == el;
 
-                                        <div @onclick="@(() => SelectElementAsync(el))"
-                                             style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; border: @(isSelected ? "2px solid var(--mud-palette-primary)" : "1px dashed rgba(255, 255, 255, 0.4)"); padding: 4px; cursor: pointer; background: rgba(0,0,0,0.4); border-radius: 4px; transition: border 0.15s; overflow: hidden;">
+                                        <div class="studio-draggable @(isSelected ? "selected" : "")"
+                                             data-index="@index"
+                                             data-x="@el.X.ToString("F4", CultureInfo.InvariantCulture)"
+                                             data-y="@el.Y.ToString("F4", CultureInfo.InvariantCulture)"
+                                             style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; border: @(isSelected ? "2px solid var(--mud-palette-primary)" : "1px dashed rgba(255, 255, 255, 0.4)"); padding: 4px; cursor: grab; background: rgba(0,0,0,0.4); border-radius: 4px; transition: border 0.15s; overflow: hidden; touch-action: none; user-select: none;">
                                             @if (el.ElementType == ScreenLayoutElementType.Text)
                                             {
-                                                <span style="color: #ffffff; font-weight: bold; font-size: 13px; text-shadow: 1px 1px 3px #000; word-break: break-word;">
+                                                <span style="color: #ffffff; font-weight: bold; font-size: 13px; text-shadow: 1px 1px 3px #000; word-break: break-word; pointer-events: none;">
                                                     @(string.IsNullOrWhiteSpace(el.TextContent) ? el.Name : el.TextContent)
                                                 </span>
                                             }
@@ -137,14 +143,14 @@
                                             }
                                             else if (el.ElementType == ScreenLayoutElementType.Video)
                                             {
-                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #ffb74d; font-size: 11px; background: rgba(255, 183, 77, 0.1); border-radius: 2px;">
+                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #ffb74d; font-size: 11px; background: rgba(255, 183, 77, 0.1); border-radius: 2px; pointer-events: none;">
                                                     <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small"/>
                                                     <span>@(string.IsNullOrWhiteSpace(el.ContentPath) ? el.Name : Path.GetFileName(el.ContentPath))</span>
                                                 </div>
                                             }
                                             else
                                             {
-                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #42a5f5; font-size: 11px; background: rgba(66, 165, 245, 0.1); border-radius: 2px;">
+                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #42a5f5; font-size: 11px; background: rgba(66, 165, 245, 0.1); border-radius: 2px; pointer-events: none;">
                                                     <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small"/>
                                                     <span>@(string.IsNullOrWhiteSpace(el.ContentPath) ? el.Name : Path.GetFileName(el.ContentPath))</span>
                                                 </div>
@@ -177,18 +183,28 @@
                             {
                                 @foreach (ScreenLayoutRuleDto rule in _selectedLayout.Rules)
                                 {
-                                    <div class="d-flex align-center gap-3 mb-2 pa-2" style="background: rgba(255,255,255,0.03); border-radius: 4px;">
-                                        <MudSelect T="ScreenLayoutRuleTrigger" @bind-Value="rule.Trigger" Label="@Loc["Label_Trigger"]" Dense="true" Margin="Margin.Dense">
+                                    <div class="d-flex flex-wrap align-center gap-2 mb-2 pa-2" style="background: rgba(255,255,255,0.03); border-radius: 4px;">
+                                        <MudSelect T="int" @bind-Value="rule.ElementId" Label="@Loc["Label_TargetElement"]" Dense="true" Margin="Margin.Dense" Style="min-width: 140px;">
+                                            <MudSelectItem Value="0">@Loc["Label_AllElements"]</MudSelectItem>
+                                            @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements)
+                                            {
+                                                <MudSelectItem Value="@el.Id">@el.Name</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                        <MudSelect T="ScreenLayoutRuleTrigger" @bind-Value="rule.Trigger" Label="@Loc["Label_Trigger"]" Dense="true" Margin="Margin.Dense" Style="min-width: 150px;">
                                             <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramStart">@Loc["Trigger_ProgramStart"]</MudSelectItem>
                                             <MudSelectItem Value="ScreenLayoutRuleTrigger.ProgramEnd">@Loc["Trigger_ProgramEnd"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleTrigger.CommercialBreak">@Loc["Trigger_CommercialBreak"]</MudSelectItem>
                                             <MudSelectItem Value="ScreenLayoutRuleTrigger.Always">@Loc["Trigger_Always"]</MudSelectItem>
                                         </MudSelect>
-                                        <MudSelect T="ScreenLayoutRuleAction" @bind-Value="rule.Action" Label="@Loc["Label_Action"]" Dense="true" Margin="Margin.Dense">
+                                        <MudSelect T="ScreenLayoutRuleAction" @bind-Value="rule.Action" Label="@Loc["Label_Action"]" Dense="true" Margin="Margin.Dense" Style="min-width: 140px;">
                                             <MudSelectItem Value="ScreenLayoutRuleAction.Show">@Loc["Action_Show"]</MudSelectItem>
                                             <MudSelectItem Value="ScreenLayoutRuleAction.Hide">@Loc["Action_Hide"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleAction.AnimateFadeIn">@Loc["Action_AnimateFadeIn"]</MudSelectItem>
+                                            <MudSelectItem Value="ScreenLayoutRuleAction.AnimateFadeOut">@Loc["Action_AnimateFadeOut"]</MudSelectItem>
                                         </MudSelect>
-                                        <MudNumericField T="int" @bind-Value="rule.OffsetSeconds" Label="@Loc["Label_OffsetSeconds"]" Min="0" Margin="Margin.Dense" />
-                                        <MudNumericField T="int" @bind-Value="rule.DurationSeconds" Label="@Loc["Label_DurationSeconds"]" Min="0" Margin="Margin.Dense" />
+                                        <MudNumericField T="int" @bind-Value="rule.OffsetSeconds" Label="@Loc["Label_OffsetSeconds"]" Min="0" Margin="Margin.Dense" Style="max-width: 80px;" />
+                                        <MudNumericField T="int" @bind-Value="rule.DurationSeconds" Label="@Loc["Label_DurationSeconds"]" Min="0" Margin="Margin.Dense" Style="max-width: 80px;" />
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveRule(rule))" />
                                     </div>
                                 }
@@ -401,17 +417,33 @@
                                         <MudSlider T="double" @bind-Value="_selectedElement.Width" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">@Loc["Label_Width"] @($"{_selectedElement.Width * 100:F0}%")</MudSlider>
                                         <MudSlider T="double" @bind-Value="_selectedElement.Height" Min="0.05" Max="1.0" Step="0.05" Color="Color.Secondary">@Loc["Label_Height"] @($"{_selectedElement.Height * 100:F0}%")</MudSlider>
                                     </div>
+                                    <div class="d-flex gap-2 mb-3">
+                                        <MudSlider T="double" @bind-Value="_selectedElement.Opacity" Min="0.0" Max="1.0" Step="0.05" Color="Color.Info" Class="flex-grow-1">@Loc["Label_Opacity"] @($"{_selectedElement.Opacity * 100:F0}%")</MudSlider>
+                                        <MudNumericField T="int" @bind-Value="_selectedElement.ZIndex" Label="@Loc["Label_ZIndex"]" Min="1" Max="100" Margin="Margin.Dense" Style="max-width: 90px;" />
+                                    </div>
+                                    <div class="d-flex gap-2 mb-3">
+                                        <MudNumericField T="int" @bind-Value="_selectedElement.FadeInMs" Label="@Loc["Label_FadeInMs"]" Min="0" Step="100" Margin="Margin.Dense" Class="flex-grow-1" />
+                                        <MudNumericField T="int" @bind-Value="_selectedElement.FadeOutMs" Label="@Loc["Label_FadeOutMs"]" Min="0" Step="100" Margin="Margin.Dense" Class="flex-grow-1" />
+                                    </div>
                                     <div class="d-flex gap-2">
-                                        <MudSlider T="double" @bind-Value="_selectedElement.Opacity" Min="0.1" Max="1.0" Step="0.05" Color="Color.Info">@Loc["Label_Opacity"] @($"{_selectedElement.Opacity * 100:F0}%")</MudSlider>
-                                        <MudNumericField T="int" @bind-Value="_selectedElement.ZIndex" Label="@Loc["Label_ZIndex"]" Min="1" Max="100" Margin="Margin.Dense" Style="max-width: 100px;" />
+                                        <MudButton StartIcon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" OnClick="@(() => BringForward(_selectedElement))">
+                                            @Loc["Button_BringToFront"]
+                                        </MudButton>
+                                        <MudButton StartIcon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" OnClick="@(() => SendBackward(_selectedElement))">
+                                            @Loc["Button_SendToBack"]
+                                        </MudButton>
                                     </div>
                                 </MudPaper>
                             }
 
+                            <div class="d-flex justify-space-between align-center mb-2 mt-4">
+                                <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Label_LayerOrder"]</MudText>
+                            </div>
                             <MudList T="ScreenLayoutElementDto" ReadOnly="false" Dense="true">
-                                @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderBy(e => e.ZIndex))
+                                @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderByDescending(e => e.ZIndex))
                                 {
-                                    <MudListItem Value="@el" OnClick="@(() => SelectElementAsync(el))">
+                                    bool isElSelected = _selectedElement == el;
+                                    <MudListItem Value="@el" OnClick="@(() => SelectElementAsync(el))" Class="@(isElSelected ? "mud-theme-primary-text" : "")">
                                         <div class="d-flex justify-space-between align-center w-100">
                                             <div class="d-flex align-center gap-2">
                                                 @if (el.ElementType == ScreenLayoutElementType.Text)
@@ -430,9 +462,12 @@
                                                 {
                                                     <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small"/>
                                                 }
-                                                <MudText Typo="Typo.body2">@el.Name</MudText>
+                                                <MudText Typo="Typo.body2" Style="@(isElSelected ? "font-weight: 700;" : "")">@el.Name</MudText>
                                             </div>
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Z: @el.ZIndex</MudChip>
+                                            <div class="d-flex align-center gap-2">
+                                                <MudChip T="string" Size="Size.Small" Color="@(isElSelected ? Color.Primary : Color.Default)" Variant="Variant.Outlined">Z: @el.ZIndex</MudChip>
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@(Math.Round(el.Opacity * 100))%</MudChip>
+                                            </div>
                                         </div>
                                     </MudListItem>
                                 }
@@ -450,6 +485,7 @@
     public int? Id { get; set; }
 
     private CancellationTokenSource _cts;
+    private DotNetObjectReference<ScreenLayoutStudio> _dotNetHelper;
     private List<ScreenLayoutDetailViewModel> _layouts = [];
     private ScreenLayoutDetailViewModel _selectedLayout;
     private ScreenLayoutElementDto _selectedElement;
@@ -466,10 +502,61 @@
         await LoadMediaAssetsAsync();
     }
 
-    public void Dispose()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_selectedLayout != null)
+        {
+            _dotNetHelper ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("HMCastStudio.init", "hmcast-studio-canvas", _dotNetHelper);
+            }
+            catch
+            {
+                // Ignorado se DOM transitório ou JS desconectado
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
     {
         _cts?.Cancel();
         _cts?.Dispose();
+        try
+        {
+            await JS.InvokeVoidAsync("HMCastStudio.dispose", "hmcast-studio-canvas");
+        }
+        catch
+        {
+            // Ignorado se componente já foi descartado
+        }
+        _dotNetHelper?.Dispose();
+    }
+
+    [JSInvokable]
+    public Task OnElementDragEnd(int elementIndex, double normalizedX, double normalizedY)
+    {
+        if (_selectedLayout != null && elementIndex >= 0 && elementIndex < _selectedLayout.Elements.Count)
+        {
+            ScreenLayoutElementDto el = _selectedLayout.Elements[elementIndex];
+            el.X = Math.Round(normalizedX, 4);
+            el.Y = Math.Round(normalizedY, 4);
+            _selectedElement = el;
+            StateHasChanged();
+        }
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnElementSelected(int elementIndex)
+    {
+        if (_selectedLayout != null && elementIndex >= 0 && elementIndex < _selectedLayout.Elements.Count)
+        {
+            _selectedElement = _selectedLayout.Elements[elementIndex];
+            _ = UpdateCustomPageStatusAsync();
+            StateHasChanged();
+        }
+        return Task.CompletedTask;
     }
 
     private async Task LoadMediaAssetsAsync()
@@ -691,12 +778,27 @@
         }
     }
 
+    private void BringForward(ScreenLayoutElementDto el)
+    {
+        if (el == null) return;
+        el.ZIndex++;
+        StateHasChanged();
+    }
+
+    private void SendBackward(ScreenLayoutElementDto el)
+    {
+        if (el == null || el.ZIndex <= 1) return;
+        el.ZIndex--;
+        StateHasChanged();
+    }
+
     private void AddRule()
     {
         if (_selectedLayout == null) return;
 
         var rule = new ScreenLayoutRuleDto
         {
+            ElementId = _selectedElement?.Id ?? 0,
             Trigger = ScreenLayoutRuleTrigger.ProgramStart,
             Action = ScreenLayoutRuleAction.Show,
             OffsetSeconds = 0,

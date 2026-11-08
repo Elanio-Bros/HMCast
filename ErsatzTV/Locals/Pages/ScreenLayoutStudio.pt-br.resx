@@ -215,4 +215,37 @@
     <data name="Msg_FileUploaded" xml:space="preserve">
         <value>Arquivo carregado com sucesso.</value>
     </data>
+    <data name="Trigger_CommercialBreak" xml:space="preserve">
+        <value>Intervalo Comercial</value>
+    </data>
+    <data name="Action_AnimateFadeIn" xml:space="preserve">
+        <value>Animar Fade In</value>
+    </data>
+    <data name="Action_AnimateFadeOut" xml:space="preserve">
+        <value>Animar Fade Out</value>
+    </data>
+    <data name="Label_FadeInMs" xml:space="preserve">
+        <value>Fade In (ms)</value>
+    </data>
+    <data name="Label_FadeOutMs" xml:space="preserve">
+        <value>Fade Out (ms)</value>
+    </data>
+    <data name="Label_TargetElement" xml:space="preserve">
+        <value>Elemento Alvo</value>
+    </data>
+    <data name="Label_AllElements" xml:space="preserve">
+        <value>(Todos os Elementos)</value>
+    </data>
+    <data name="Button_BringToFront" xml:space="preserve">
+        <value>Avançar Camada</value>
+    </data>
+    <data name="Button_SendToBack" xml:space="preserve">
+        <value>Recuar Camada</value>
+    </data>
+    <data name="Label_SelectedLayer" xml:space="preserve">
+        <value>Camada Selecionada</value>
+    </data>
+    <data name="Label_LayerOrder" xml:space="preserve">
+        <value>Ordem das Camadas (Z-Index)</value>
+    </data>
 </root>

@@ -215,4 +215,37 @@
     <data name="Msg_FileUploaded" xml:space="preserve">
         <value>File uploaded successfully.</value>
     </data>
+    <data name="Trigger_CommercialBreak" xml:space="preserve">
+        <value>Commercial Break</value>
+    </data>
+    <data name="Action_AnimateFadeIn" xml:space="preserve">
+        <value>Animate Fade In</value>
+    </data>
+    <data name="Action_AnimateFadeOut" xml:space="preserve">
+        <value>Animate Fade Out</value>
+    </data>
+    <data name="Label_FadeInMs" xml:space="preserve">
+        <value>Fade In (ms)</value>
+    </data>
+    <data name="Label_FadeOutMs" xml:space="preserve">
+        <value>Fade Out (ms)</value>
+    </data>
+    <data name="Label_TargetElement" xml:space="preserve">
+        <value>Target Element</value>
+    </data>
+    <data name="Label_AllElements" xml:space="preserve">
+        <value>(All Elements)</value>
+    </data>
+    <data name="Button_BringToFront" xml:space="preserve">
+        <value>Bring Forward</value>
+    </data>
+    <data name="Button_SendToBack" xml:space="preserve">
+        <value>Send Backward</value>
+    </data>
+    <data name="Label_SelectedLayer" xml:space="preserve">
+        <value>Selected Layer</value>
+    </data>
+    <data name="Label_LayerOrder" xml:space="preserve">
+        <value>Layer Ordering (Z-Index)</value>
+    </data>
 </root>
