@@ -1,0 +1,341 @@
+@using System.Globalization
+@using ErsatzTV.Application.ProgramSchedules
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.ViewModels
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.ScheduleTimelineRuler> Loc
+
+<div class="hmcast-timeline-wrapper @Class" style="@Style">
+    <!-- CABEÇALHO: TÍTULO, DURAÇÃO TOTAL E BADGES DE STATUS -->
+    <div class="d-flex align-center justify-space-between mb-2 flex-wrap gap-2">
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.ViewTimeline" Size="Size.Small" Color="Color.Primary" />
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">
+                @Loc["Timeline_Header_Title"]
+            </MudText>
+            <MudText Typo="Typo.caption" Class="text-secondary">
+                @string.Format(Loc["Timeline_Scheduled_Summary"], FormatDuration(_timeline.TotalScheduledDuration))
+            </MudText>
+        </div>
+
+        <div class="d-flex align-center gap-2">
+            @if (_timeline.IsExact24Hours)
+            {
+                <MudChip T="string" Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.CheckCircle">
+                    @Loc["Badge_Full24Hours"]
+                </MudChip>
+            }
+            else if (_timeline.HasOverflow)
+            {
+                <MudChip T="string" Color="Color.Error" Size="Size.Small" Icon="@Icons.Material.Filled.Warning">
+                    @string.Format(Loc["Badge_Overflow"], _timeline.OverflowMinutes)
+                </MudChip>
+            }
+            else if (_timeline.TotalGapDuration > TimeSpan.Zero)
+            {
+                <MudChip T="string" Color="Color.Warning" Size="Size.Small" Icon="@Icons.Material.Filled.HourglassBottom">
+                    @string.Format(Loc["Badge_GapRemaining"], FormatDuration(_timeline.TotalGapDuration))
+                </MudChip>
+            }
+        </div>
+    </div>
+
+    <!-- RÉGUA COM MARCADORES HORÁRIOS (00h às 24h) -->
+    <div class="hmcast-timeline-hours-container mb-1">
+        @for (int hour = 0; hour <= 24; hour += 2)
+        {
+            var leftPercent = (hour / 24.0) * 100.0;
+            var alignmentClass = hour == 0 ? "tick-left" : (hour == 24 ? "tick-right" : "tick-center");
+            <span class="hmcast-timeline-hour-mark @alignmentClass"
+                  style="left: @(leftPercent.ToString("F2", CultureInfo.InvariantCulture))%;">
+                @($"{hour:D2}h")
+            </span>
+        }
+    </div>
+
+    <!-- CORPO DA TIMELINE COM SEGMENTOS PROPORCIONAIS -->
+    <div class="hmcast-timeline-track @(_timeline.HasOverflow ? "hmcast-timeline-track--overflow" : "")">
+        <!-- GRADE CSS GRID DE 24 COLUNAS DE FUNDO -->
+        <div class="hmcast-timeline-grid-overlay">
+            @for (int c = 0; c < 24; c++)
+            {
+                <div class="hmcast-timeline-hour-column"></div>
+            }
+        </div>
+
+        <!-- SEGMENTOS DA TIMELINE (BLOCOS E FOLGAS) -->
+        <div class="hmcast-timeline-segments-track">
+            @if (_timeline.Segments.Count == 0)
+            {
+                <div class="hmcast-timeline-empty-notice">
+                    @Loc["Timeline_Empty"]
+                </div>
+            }
+            else
+            {
+                @foreach (var segment in _timeline.Segments)
+                {
+                    @if (segment.IsGap)
+                    {
+                        var gapTooltip = string.Format(
+                            Loc["Tooltip_Gap"],
+                            FormatTime(segment.StartTime),
+                            FormatTime(segment.EndTime),
+                            segment.DurationMinutes);
+
+                        <div class="hmcast-timeline-segment hmcast-timeline-gap"
+                             style="width: @(segment.WidthPercent.ToString("F2", CultureInfo.InvariantCulture))%;"
+                             title="@gapTooltip">
+                            <span class="hmcast-timeline-gap-text">
+                                @string.Format(Loc["Segment_Gap"], segment.DurationMinutes)
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        var blockTooltip = string.Format(
+                            Loc["Tooltip_Block"],
+                            segment.Title,
+                            FormatTime(segment.StartTime),
+                            FormatTime(segment.EndTime),
+                            FormatDuration(segment.Duration));
+
+                        <div class="hmcast-timeline-segment hmcast-timeline-block"
+                             style="width: @(segment.WidthPercent.ToString("F2", CultureInfo.InvariantCulture))%; background-color: @segment.Color;"
+                             title="@blockTooltip">
+                            <span class="hmcast-timeline-block-text">
+                                @segment.Title
+                            </span>
+                        </div>
+                    }
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .hmcast-timeline-wrapper {
+        width: 100%;
+        padding: 12px 16px;
+        background: var(--mud-palette-surface);
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 8px;
+    }
+
+    .hmcast-timeline-hours-container {
+        position: relative;
+        width: 100%;
+        height: 18px;
+    }
+
+    .hmcast-timeline-hour-mark {
+        position: absolute;
+        top: 0;
+        font-size: 0.72rem;
+        color: var(--mud-palette-text-secondary);
+        font-weight: 500;
+        white-space: nowrap;
+        user-select: none;
+    }
+
+    .hmcast-timeline-hour-mark.tick-center {
+        transform: translateX(-50%);
+    }
+
+    .hmcast-timeline-hour-mark.tick-left {
+        transform: translateX(0);
+    }
+
+    .hmcast-timeline-hour-mark.tick-right {
+        transform: translateX(-100%);
+    }
+
+    .hmcast-timeline-track {
+        position: relative;
+        display: flex;
+        width: 100%;
+        height: 44px;
+        background-color: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 6px;
+        overflow: hidden;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hmcast-timeline-track--overflow {
+        border: 2px solid var(--mud-palette-error) !important;
+        box-shadow: 0 0 10px rgba(244, 67, 54, 0.45);
+    }
+
+    .hmcast-timeline-grid-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: repeat(24, 1fr);
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .hmcast-timeline-hour-column {
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        height: 100%;
+    }
+
+    .hmcast-timeline-hour-column:last-child {
+        border-right: none;
+    }
+
+    .hmcast-timeline-segments-track {
+        position: relative;
+        display: flex;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+    }
+
+    .hmcast-timeline-segment {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        padding: 0 4px;
+        box-sizing: border-box;
+        cursor: pointer;
+        transition: filter 0.15s ease;
+    }
+
+    .hmcast-timeline-segment:hover {
+        filter: brightness(1.15);
+    }
+
+    .hmcast-timeline-block {
+        color: #ffffff;
+        font-weight: 600;
+        border-right: 1px solid rgba(0, 0, 0, 0.3);
+    }
+
+    .hmcast-timeline-block-text {
+        font-size: 0.75rem;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+    }
+
+    .hmcast-timeline-gap {
+        background: repeating-linear-gradient(
+            45deg,
+            rgba(255, 255, 255, 0.06),
+            rgba(255, 255, 255, 0.06) 8px,
+            rgba(0, 0, 0, 0.18) 8px,
+            rgba(0, 0, 0, 0.18) 16px
+        );
+        color: var(--mud-palette-warning);
+        border-right: 1px dashed rgba(255, 255, 255, 0.15);
+    }
+
+    .hmcast-timeline-gap-text {
+        font-size: 0.7rem;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+        opacity: 0.9;
+    }
+
+    .hmcast-timeline-empty-notice {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--mud-palette-text-secondary);
+        font-size: 0.85rem;
+        font-style: italic;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<ProgramScheduleItemEditViewModel> Items { get; set; } = [];
+
+    [Parameter]
+    public ScheduleTimelineResult Timeline { get; set; }
+
+    [Parameter]
+    public string Class { get; set; }
+
+    [Parameter]
+    public string Style { get; set; }
+
+    private ScheduleTimelineResult _timeline;
+
+    protected override void OnParametersSet()
+    {
+        if (Timeline != null)
+        {
+            _timeline = Timeline;
+        }
+        else
+        {
+            _timeline = CalculateFromEditViewModels(Items);
+        }
+    }
+
+    private static ScheduleTimelineResult CalculateFromEditViewModels(IReadOnlyList<ProgramScheduleItemEditViewModel> items)
+    {
+        if (items == null || items.Count == 0)
+        {
+            return ScheduleTimelineCalculator.Calculate([]);
+        }
+
+        var inputs = items
+            .OrderBy(i => i.Index)
+            .Select(i =>
+            {
+                TimeSpan duration = i.TargetDuration ?? (i.DurationMode == ScheduleItemDurationMode.FixedTimeBlock
+                    ? TimeSpan.FromHours(i.TargetDurationHours) + TimeSpan.FromMinutes(i.TargetDurationMinutes)
+                    : TimeSpan.Zero);
+
+                string title = !string.IsNullOrWhiteSpace(i.CustomTitle)
+                    ? i.CustomTitle
+                    : (!string.IsNullOrWhiteSpace(i.CollectionName) ? i.CollectionName : $"Item {i.Index + 1}");
+
+                return new ScheduleTimelineItemInput(
+                    i.Index,
+                    title,
+                    i.StartType,
+                    i.StartTime,
+                    duration);
+            });
+
+        return ScheduleTimelineCalculator.Calculate(inputs);
+    }
+
+    private static string FormatTime(TimeSpan time)
+    {
+        return $"{(int)time.TotalHours:D2}:{time.Minutes:D2}";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        int hours = (int)duration.TotalHours;
+        int minutes = duration.Minutes;
+
+        if (hours > 0 && minutes > 0)
+        {
+            return $"{hours}h {minutes:D2}m";
+        }
+        if (hours > 0)
+        {
+            return $"{hours}h";
+        }
+        return $"{minutes}m";
+    }
+}

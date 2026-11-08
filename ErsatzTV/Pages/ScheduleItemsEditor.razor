@@ -53,6 +53,8 @@
             </MudText>
             <MudDivider Class="mb-6"/>
 
+            <ScheduleTimelineRuler Items="@_items" Class="mb-6" />
+
             @if (_items.Count == 0)
             {
                 <MudAlert Severity="Severity.Info" Class="mb-4">

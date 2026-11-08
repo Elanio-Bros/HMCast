@@ -1,0 +1,41 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Timeline_Header_Title" xml:space="preserve">
+        <value>24-Hour Timeline</value>
+    </data>
+    <data name="Timeline_Scheduled_Summary" xml:space="preserve">
+        <value>Scheduled: {0} of 24h</value>
+    </data>
+    <data name="Badge_Full24Hours" xml:space="preserve">
+        <value>Full 24h Schedule</value>
+    </data>
+    <data name="Badge_Overflow" xml:space="preserve">
+        <value>Time Overflow (+{0} min)</value>
+    </data>
+    <data name="Badge_GapRemaining" xml:space="preserve">
+        <value>Total Gap: {0}</value>
+    </data>
+    <data name="Segment_Gap" xml:space="preserve">
+        <value>Gap: {0} min</value>
+    </data>
+    <data name="Tooltip_Gap" xml:space="preserve">
+        <value>Gap: {0} to {1} ({2} min)</value>
+    </data>
+    <data name="Tooltip_Block" xml:space="preserve">
+        <value>{0} ({1} - {2}, {3})</value>
+    </data>
+    <data name="Timeline_Empty" xml:space="preserve">
+        <value>No items scheduled yet.</value>
+    </data>
+</root>
