@@ -24,6 +24,6 @@ public interface ICustomPageRenderer
     string ComputeHash(CustomPageRenderRequest request);
     CustomPageRenderResult GetCachedResult(CustomPageRenderRequest request);
     CustomPageRenderResult GetStatusByHash(string hash);
-    void EnqueueRender(CustomPageRenderRequest request);
+    void EnqueueRender(CustomPageRenderRequest request, bool force = false);
     Task<CustomPageRenderResult> RenderAsync(CustomPageRenderRequest request, CancellationToken cancellationToken = default);
 }

@@ -98,13 +98,16 @@ public class CustomPageRenderer : ICustomPageRenderer, IAsyncDisposable
         return new CustomPageRenderResult(hash, CustomPageRenderStatus.Pending, null, isVideo);
     }
 
-    public void EnqueueRender(CustomPageRenderRequest request)
+    public void EnqueueRender(CustomPageRenderRequest request, bool force = false)
     {
         string hash = ComputeHash(request);
-        CustomPageRenderResult cached = GetCachedResult(request);
-        if (cached.Status == CustomPageRenderStatus.Ready)
+        if (!force)
         {
-            return;
+            CustomPageRenderResult cached = GetCachedResult(request);
+            if (cached.Status == CustomPageRenderStatus.Ready)
+            {
+                return;
+            }
         }
 
         bool isVideo = request.AnimationDurationSeconds.HasValue && request.AnimationDurationSeconds.Value > 0;

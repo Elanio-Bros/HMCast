@@ -161,4 +161,58 @@
     <data name="Canvas_PreviewTitle" xml:space="preserve">
         <value>Pré-visualização do Canvas</value>
     </data>
+    <data name="Button_AddImage" xml:space="preserve">
+        <value>Adicionar Imagem</value>
+    </data>
+    <data name="Button_AddVideo" xml:space="preserve">
+        <value>Adicionar Vídeo</value>
+    </data>
+    <data name="Button_AddText" xml:space="preserve">
+        <value>Adicionar Texto</value>
+    </data>
+    <data name="Button_AddCustomPage" xml:space="preserve">
+        <value>Adicionar CustomPage</value>
+    </data>
+    <data name="Label_SelectMedia" xml:space="preserve">
+        <value>Selecionar Mídia da Biblioteca</value>
+    </data>
+    <data name="Label_SelectedPath" xml:space="preserve">
+        <value>Caminho Selecionado:</value>
+    </data>
+    <data name="Label_NoMediaAvailable" xml:space="preserve">
+        <value>Nenhuma mídia encontrada na biblioteca. Carregue um arquivo ou adicione pastas às fontes de mídia.</value>
+    </data>
+    <data name="Help_AnimationDuration" xml:space="preserve">
+        <value>A animação CSS deve repetir (fazer loop) dentro deste intervalo de tempo.</value>
+    </data>
+    <data name="Title_RenderStatus" xml:space="preserve">
+        <value>Status da Renderização:</value>
+    </data>
+    <data name="RenderStatus_Pending" xml:space="preserve">
+        <value>Pendente</value>
+    </data>
+    <data name="RenderStatus_Rendering" xml:space="preserve">
+        <value>Renderizando</value>
+    </data>
+    <data name="RenderStatus_Ready" xml:space="preserve">
+        <value>Pronto</value>
+    </data>
+    <data name="RenderStatus_Error" xml:space="preserve">
+        <value>Erro</value>
+    </data>
+    <data name="Button_ReRender" xml:space="preserve">
+        <value>Renderizar novamente</value>
+    </data>
+    <data name="Title_LivePreview" xml:space="preserve">
+        <value>Pré-visualização HTML/CSS ao Vivo</value>
+    </data>
+    <data name="Msg_ReRenderEnqueued" xml:space="preserve">
+        <value>Renderização de CustomPage reenfileirada.</value>
+    </data>
+    <data name="Button_UploadFile" xml:space="preserve">
+        <value>Carregar Arquivo</value>
+    </data>
+    <data name="Msg_FileUploaded" xml:space="preserve">
+        <value>Arquivo carregado com sucesso.</value>
+    </data>
 </root>

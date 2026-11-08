@@ -1,9 +1,11 @@
 @page "/screen-layouts/{Id:int}"
 @page "/screen-layouts/new"
 @using System.Globalization
+@using System.IO
 @using ErsatzTV.Application.ScreenLayouts.Commands
 @using ErsatzTV.Application.ScreenLayouts.Queries
 @using ErsatzTV.Core.Domain
+@using ErsatzTV.Core.Interfaces.Streaming
 @using LanguageExt
 @implements IDisposable
 @inject IMediator Mediator
@@ -119,33 +121,32 @@
                                         string opacity = el.Opacity.ToString("F2", CultureInfo.InvariantCulture);
                                         bool isSelected = _selectedElement == el;
 
-                                        <div @onclick="@(() => _selectedElement = el)"
-                                             style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; border: @(isSelected ? "2px solid var(--mud-palette-primary)" : "1px dashed rgba(255, 255, 255, 0.4)"); padding: 4px; cursor: pointer; background: rgba(0,0,0,0.4); border-radius: 4px; transition: border 0.15s;">
+                                        <div @onclick="@(() => SelectElementAsync(el))"
+                                             style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; border: @(isSelected ? "2px solid var(--mud-palette-primary)" : "1px dashed rgba(255, 255, 255, 0.4)"); padding: 4px; cursor: pointer; background: rgba(0,0,0,0.4); border-radius: 4px; transition: border 0.15s; overflow: hidden;">
                                             @if (el.ElementType == ScreenLayoutElementType.Text)
                                             {
-                                                <span style="color: #ffffff; font-weight: bold; font-size: 13px; text-shadow: 1px 1px 3px #000;">
+                                                <span style="color: #ffffff; font-weight: bold; font-size: 13px; text-shadow: 1px 1px 3px #000; word-break: break-word;">
                                                     @(string.IsNullOrWhiteSpace(el.TextContent) ? el.Name : el.TextContent)
                                                 </span>
                                             }
                                             else if (el.ElementType == ScreenLayoutElementType.CustomPage)
                                             {
-                                                <div class="d-flex align-center gap-1" style="color: #81c784; font-size: 11px;">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small"/>
-                                                    <span>@el.Name</span>
-                                                </div>
+                                                <iframe sandbox
+                                                        srcdoc="@GetCustomPageSrcDoc(el)"
+                                                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: transparent; pointer-events: none;" />
                                             }
                                             else if (el.ElementType == ScreenLayoutElementType.Video)
                                             {
-                                                <div class="d-flex align-center gap-1" style="color: #ffb74d; font-size: 11px;">
+                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #ffb74d; font-size: 11px; background: rgba(255, 183, 77, 0.1); border-radius: 2px;">
                                                     <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small"/>
-                                                    <span>@el.Name</span>
+                                                    <span>@(string.IsNullOrWhiteSpace(el.ContentPath) ? el.Name : Path.GetFileName(el.ContentPath))</span>
                                                 </div>
                                             }
                                             else
                                             {
-                                                <div class="d-flex align-center gap-1" style="color: #42a5f5; font-size: 11px;">
+                                                <div class="d-flex align-center justify-center gap-1 w-100 h-100" style="color: #42a5f5; font-size: 11px; background: rgba(66, 165, 245, 0.1); border-radius: 2px;">
                                                     <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small"/>
-                                                    <span>@el.Name</span>
+                                                    <span>@(string.IsNullOrWhiteSpace(el.ContentPath) ? el.Name : Path.GetFileName(el.ContentPath))</span>
                                                 </div>
                                             }
                                         </div>
@@ -203,9 +204,25 @@
                             <CardHeaderContent>
                                 <div class="d-flex justify-space-between align-center">
                                     <MudText Typo="Typo.h6" Style="font-weight: 700;">@Loc["Title_LayersElements"]</MudText>
-                                    <MudButton StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@AddElement">
-                                        @Loc["Button_AddElement"]
-                                    </MudButton>
+                                    <MudMenu Label="@Loc["Button_AddElement"]"
+                                             StartIcon="@Icons.Material.Filled.Add"
+                                             Variant="Variant.Filled"
+                                             Color="Color.Primary"
+                                             Size="Size.Small"
+                                             EndIcon="@Icons.Material.Filled.KeyboardArrowDown">
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Image" OnClick="@(() => AddElement(ScreenLayoutElementType.Image))">
+                                            @Loc["Button_AddImage"]
+                                        </MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Videocam" OnClick="@(() => AddElement(ScreenLayoutElementType.Video))">
+                                            @Loc["Button_AddVideo"]
+                                        </MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.TextFields" OnClick="@(() => AddElement(ScreenLayoutElementType.Text))">
+                                            @Loc["Button_AddText"]
+                                        </MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Code" OnClick="@(() => AddElement(ScreenLayoutElementType.CustomPage))">
+                                            @Loc["Button_AddCustomPage"]
+                                        </MudMenuItem>
+                                    </MudMenu>
                                 </div>
                             </CardHeaderContent>
                         </MudCardHeader>
@@ -220,7 +237,12 @@
                                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveElement(_selectedElement))" />
                                     </div>
                                     <MudTextField @bind-Value="_selectedElement.Name" Label="@Loc["Label_LayerName"]" Margin="Margin.Dense" Class="mb-3" />
-                                    <MudSelect T="ScreenLayoutElementType" @bind-Value="_selectedElement.ElementType" Label="@Loc["Label_ElementType"]" Margin="Margin.Dense" Class="mb-3">
+                                    <MudSelect T="ScreenLayoutElementType"
+                                               Value="_selectedElement.ElementType"
+                                               ValueChanged="@OnElementTypeChanged"
+                                               Label="@Loc["Label_ElementType"]"
+                                               Margin="Margin.Dense"
+                                               Class="mb-3">
                                         <MudSelectItem Value="ScreenLayoutElementType.Image">@Loc["ElementType_Image"]</MudSelectItem>
                                         <MudSelectItem Value="ScreenLayoutElementType.Video">@Loc["ElementType_Video"]</MudSelectItem>
                                         <MudSelectItem Value="ScreenLayoutElementType.Text">@Loc["ElementType_Text"]</MudSelectItem>
@@ -233,17 +255,142 @@
                                     }
                                     else if (_selectedElement.ElementType == ScreenLayoutElementType.CustomPage)
                                     {
-                                        <MudTextField @bind-Value="_selectedElement.ContentPath" Label="@Loc["Label_CustomPageUrl"]" Margin="Margin.Dense" Class="mb-3" />
-                                        <MudTextField @bind-Value="_selectedElement.HtmlContent" Label="@Loc["Label_HtmlContent"]" Lines="3" Margin="Margin.Dense" Class="mb-3" />
-                                        <MudTextField @bind-Value="_selectedElement.CssContent" Label="@Loc["Label_CssContent"]" Lines="2" Margin="Margin.Dense" Class="mb-3" />
-                                        <div class="d-flex gap-2 mb-3">
-                                            <MudNumericField T="int?" @bind-Value="_selectedElement.AnimationDurationSeconds" Label="@Loc["Label_AnimationDuration"]" Min="0" Margin="Margin.Dense" />
-                                            <MudNumericField T="int" @bind-Value="_selectedElement.AnimationFps" Label="@Loc["Label_AnimationFps"]" Min="1" Max="60" Margin="Margin.Dense" />
+                                        <MudTextField @bind-Value="_selectedElement.HtmlContent"
+                                                      @bind-Value:after="@(() => _ = UpdateCustomPageStatusAsync())"
+                                                      Label="@Loc["Label_HtmlContent"]"
+                                                      Lines="4"
+                                                      Variant="Variant.Outlined"
+                                                      Margin="Margin.Dense"
+                                                      Class="mb-3" />
+                                        <MudTextField @bind-Value="_selectedElement.CssContent"
+                                                      @bind-Value:after="@(() => _ = UpdateCustomPageStatusAsync())"
+                                                      Label="@Loc["Label_CssContent"]"
+                                                      Lines="4"
+                                                      Variant="Variant.Outlined"
+                                                      Margin="Margin.Dense"
+                                                      Class="mb-3" />
+
+                                        <div class="mb-3">
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block">@Loc["Title_LivePreview"]</MudText>
+                                            <div style="width: 100%; height: 160px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden;">
+                                                <iframe sandbox
+                                                        srcdoc="@GetCustomPageSrcDoc(_selectedElement)"
+                                                        style="width: 100%; height: 160px; border: none; background: transparent;" />
+                                            </div>
                                         </div>
+
+                                        <div class="d-flex gap-2 mb-3">
+                                            <MudNumericField T="int?"
+                                                             @bind-Value="_selectedElement.AnimationDurationSeconds"
+                                                             @bind-Value:after="@(() => _ = UpdateCustomPageStatusAsync())"
+                                                             Label="@Loc["Label_AnimationDuration"]"
+                                                             Min="0"
+                                                             HelperText="@Loc["Help_AnimationDuration"]"
+                                                             Margin="Margin.Dense"
+                                                             Class="flex-grow-1" />
+                                            <MudNumericField T="int"
+                                                             @bind-Value="_selectedElement.AnimationFps"
+                                                             @bind-Value:after="@(() => _ = UpdateCustomPageStatusAsync())"
+                                                             Label="@Loc["Label_AnimationFps"]"
+                                                             Min="1"
+                                                             Max="60"
+                                                             Margin="Margin.Dense"
+                                                             Style="max-width: 120px;" />
+                                        </div>
+
+                                        <div class="d-flex align-center justify-space-between mt-3 mb-2 pa-2" style="background: rgba(255,255,255,0.04); border-radius: 4px;">
+                                            <div class="d-flex align-center gap-2">
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Loc["Title_RenderStatus"]</MudText>
+                                                <MudChip T="string" Size="Size.Small" Color="@GetRenderStatusColor(_currentCustomPageStatus)" Variant="Variant.Filled">
+                                                    @GetRenderStatusText(_currentCustomPageStatus)
+                                                </MudChip>
+                                            </div>
+                                            <MudButton StartIcon="@Icons.Material.Filled.Refresh"
+                                                       Size="Size.Small"
+                                                       Variant="Variant.Outlined"
+                                                       Color="Color.Primary"
+                                                       OnClick="@ReRenderCurrentCustomPageAsync">
+                                                @Loc["Button_ReRender"]
+                                            </MudButton>
+                                        </div>
+                                    }
+                                    else if (_selectedElement.ElementType == ScreenLayoutElementType.Video)
+                                    {
+                                        <div class="d-flex align-center gap-2 mb-2">
+                                            <MudSelect T="string"
+                                                       Label="@Loc["Label_SelectMedia"]"
+                                                       Value="@_selectedElement.ContentPath"
+                                                       ValueChanged="@(path => { _selectedElement.ContentPath = path; StateHasChanged(); })"
+                                                       Dense="true"
+                                                       Margin="Margin.Dense"
+                                                       Class="flex-grow-1">
+                                                @if (_mediaAssets.Any(a => a.Kind == ScreenLayoutElementType.Video))
+                                                {
+                                                    @foreach (var asset in _mediaAssets.Where(a => a.Kind == ScreenLayoutElementType.Video))
+                                                    {
+                                                        <MudSelectItem Value="@asset.Path">@asset.Name</MudSelectItem>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <MudSelectItem Value="@("")" Disabled="true">@Loc["Label_NoMediaAvailable"]</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            <InputFile id="videoUploadInput" OnChange="@(e => HandleFileUpload(e, ScreenLayoutElementType.Video))" style="display: none;" />
+                                            <MudButton HtmlTag="label"
+                                                       for="videoUploadInput"
+                                                       Variant="Variant.Outlined"
+                                                       Color="Color.Primary"
+                                                       StartIcon="@Icons.Material.Filled.CloudUpload"
+                                                       Size="Size.Small">
+                                                @Loc["Button_UploadFile"]
+                                            </MudButton>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(_selectedElement.ContentPath))
+                                        {
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3" Style="word-break: break-all;">
+                                                <strong>@Loc["Label_SelectedPath"]</strong> @_selectedElement.ContentPath
+                                            </MudText>
+                                        }
                                     }
                                     else
                                     {
-                                        <MudTextField @bind-Value="_selectedElement.ContentPath" Label="@Loc["Label_ContentPath"]" Margin="Margin.Dense" Class="mb-3" />
+                                        <div class="d-flex align-center gap-2 mb-2">
+                                            <MudSelect T="string"
+                                                       Label="@Loc["Label_SelectMedia"]"
+                                                       Value="@_selectedElement.ContentPath"
+                                                       ValueChanged="@(path => { _selectedElement.ContentPath = path; StateHasChanged(); })"
+                                                       Dense="true"
+                                                       Margin="Margin.Dense"
+                                                       Class="flex-grow-1">
+                                                @if (_mediaAssets.Any(a => a.Kind == ScreenLayoutElementType.Image))
+                                                {
+                                                    @foreach (var asset in _mediaAssets.Where(a => a.Kind == ScreenLayoutElementType.Image))
+                                                    {
+                                                        <MudSelectItem Value="@asset.Path">@asset.Name</MudSelectItem>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <MudSelectItem Value="@("")" Disabled="true">@Loc["Label_NoMediaAvailable"]</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            <InputFile id="imageUploadInput" OnChange="@(e => HandleFileUpload(e, ScreenLayoutElementType.Image))" style="display: none;" />
+                                            <MudButton HtmlTag="label"
+                                                       for="imageUploadInput"
+                                                       Variant="Variant.Outlined"
+                                                       Color="Color.Primary"
+                                                       StartIcon="@Icons.Material.Filled.CloudUpload"
+                                                       Size="Size.Small">
+                                                @Loc["Button_UploadFile"]
+                                            </MudButton>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(_selectedElement.ContentPath))
+                                        {
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3" Style="word-break: break-all;">
+                                                <strong>@Loc["Label_SelectedPath"]</strong> @_selectedElement.ContentPath
+                                            </MudText>
+                                        }
                                     }
 
                                     <div class="d-flex gap-2 mb-3">
@@ -264,7 +411,7 @@
                             <MudList T="ScreenLayoutElementDto" ReadOnly="false" Dense="true">
                                 @foreach (ScreenLayoutElementDto el in _selectedLayout.Elements.OrderBy(e => e.ZIndex))
                                 {
-                                    <MudListItem Value="@el" OnClick="@(() => _selectedElement = el)">
+                                    <MudListItem Value="@el" OnClick="@(() => SelectElementAsync(el))">
                                         <div class="d-flex justify-space-between align-center w-100">
                                             <div class="d-flex align-center gap-2">
                                                 @if (el.ElementType == ScreenLayoutElementType.Text)
@@ -306,6 +453,8 @@
     private List<ScreenLayoutDetailViewModel> _layouts = [];
     private ScreenLayoutDetailViewModel _selectedLayout;
     private ScreenLayoutElementDto _selectedElement;
+    private List<ScreenLayoutMediaAssetItem> _mediaAssets = [];
+    private CustomPageRenderStatus? _currentCustomPageStatus;
     private bool _loading = true;
 
     protected override async Task OnParametersSetAsync()
@@ -314,12 +463,25 @@
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
         await LoadLayoutsAsync();
+        await LoadMediaAssetsAsync();
     }
 
     public void Dispose()
     {
         _cts?.Cancel();
         _cts?.Dispose();
+    }
+
+    private async Task LoadMediaAssetsAsync()
+    {
+        try
+        {
+            _mediaAssets = await Mediator.Send(new GetScreenLayoutMediaAssets(), _cts.Token);
+        }
+        catch
+        {
+            _mediaAssets = [];
+        }
     }
 
     private async Task LoadLayoutsAsync()
@@ -357,6 +519,7 @@
             }
 
             _selectedElement = _selectedLayout?.Elements.FirstOrDefault();
+            await UpdateCustomPageStatusAsync();
         }
         finally
         {
@@ -369,17 +532,42 @@
         if (_selectedLayout != null && !string.IsNullOrWhiteSpace(value))
         {
             _selectedLayout.AspectRatio = value;
+            _ = UpdateCustomPageStatusAsync();
             StateHasChanged();
         }
     }
 
-    private void OnLayoutSelected(ScreenLayoutDetailViewModel layout)
+    private async Task OnLayoutSelected(ScreenLayoutDetailViewModel layout)
     {
         _selectedLayout = layout;
         _selectedElement = layout?.Elements.FirstOrDefault();
+        await UpdateCustomPageStatusAsync();
         if (layout != null && layout.Id > 0 && layout.Id != Id)
         {
             NavigationManager.NavigateTo($"/screen-layouts/{layout.Id}", false);
+        }
+    }
+
+    private async Task SelectElementAsync(ScreenLayoutElementDto el)
+    {
+        _selectedElement = el;
+        await UpdateCustomPageStatusAsync();
+    }
+
+    private async Task OnElementTypeChanged(ScreenLayoutElementType newType)
+    {
+        if (_selectedElement != null)
+        {
+            _selectedElement.ElementType = newType;
+            if (newType == ScreenLayoutElementType.CustomPage && string.IsNullOrEmpty(_selectedElement.HtmlContent))
+            {
+                _selectedElement.HtmlContent = "<div class=\"live-badge\">AO VIVO</div>";
+                _selectedElement.CssContent = ".live-badge { color: #fff; background: #e50914; padding: 6px 12px; font-weight: bold; font-family: sans-serif; border-radius: 4px; display: inline-block; animation: pulse 2s infinite; }\n@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }";
+                _selectedElement.AnimationDurationSeconds = 2;
+                _selectedElement.AnimationFps = 30;
+            }
+            await UpdateCustomPageStatusAsync();
+            StateHasChanged();
         }
     }
 
@@ -413,28 +601,84 @@
         }
         _selectedLayout = newLayout;
         _selectedElement = newLayout.Elements.FirstOrDefault();
+        _ = UpdateCustomPageStatusAsync();
     }
 
-    private void AddElement()
+    private void AddElement(ScreenLayoutElementType type)
     {
         if (_selectedLayout == null) return;
 
-        var el = new ScreenLayoutElementDto
+        int nextIndex = _selectedLayout.Elements.Count + 1;
+        ScreenLayoutElementDto el;
+
+        switch (type)
         {
-            Name = $"Camada {_selectedLayout.Elements.Count + 1}",
-            ElementType = ScreenLayoutElementType.Text,
-            X = 0.05,
-            Y = 0.85,
-            Width = 0.40,
-            Height = 0.08,
-            TextContent = "HMCast 3.0 Transmissão ao Vivo",
-            Opacity = 1.0,
-            ZIndex = _selectedLayout.Elements.Count + 1,
-            AnimationFps = 30
-        };
+            case ScreenLayoutElementType.Image:
+                el = new ScreenLayoutElementDto
+                {
+                    Name = $"Imagem {nextIndex}",
+                    ElementType = ScreenLayoutElementType.Image,
+                    X = 0.80,
+                    Y = 0.05,
+                    Width = 0.15,
+                    Height = 0.10,
+                    Opacity = 1.0,
+                    ZIndex = nextIndex
+                };
+                break;
+
+            case ScreenLayoutElementType.Video:
+                el = new ScreenLayoutElementDto
+                {
+                    Name = $"Vídeo {nextIndex}",
+                    ElementType = ScreenLayoutElementType.Video,
+                    X = 0.70,
+                    Y = 0.70,
+                    Width = 0.25,
+                    Height = 0.25,
+                    Opacity = 1.0,
+                    ZIndex = nextIndex
+                };
+                break;
+
+            case ScreenLayoutElementType.CustomPage:
+                el = new ScreenLayoutElementDto
+                {
+                    Name = $"CustomPage {nextIndex}",
+                    ElementType = ScreenLayoutElementType.CustomPage,
+                    X = 0.05,
+                    Y = 0.05,
+                    Width = 0.35,
+                    Height = 0.15,
+                    HtmlContent = "<div class=\"live-badge\">AO VIVO</div>",
+                    CssContent = ".live-badge { color: #fff; background: #e50914; padding: 6px 12px; font-weight: bold; font-family: sans-serif; border-radius: 4px; display: inline-block; animation: pulse 2s infinite; }\n@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }",
+                    AnimationDurationSeconds = 2,
+                    AnimationFps = 30,
+                    Opacity = 1.0,
+                    ZIndex = nextIndex
+                };
+                break;
+
+            case ScreenLayoutElementType.Text:
+            default:
+                el = new ScreenLayoutElementDto
+                {
+                    Name = $"Texto {nextIndex}",
+                    ElementType = ScreenLayoutElementType.Text,
+                    X = 0.05,
+                    Y = 0.85,
+                    Width = 0.40,
+                    Height = 0.08,
+                    TextContent = "HMCast 3.0 Transmissão ao Vivo",
+                    Opacity = 1.0,
+                    ZIndex = nextIndex
+                };
+                break;
+        }
 
         _selectedLayout.Elements.Add(el);
         _selectedElement = el;
+        _ = UpdateCustomPageStatusAsync();
     }
 
     private void RemoveElement(ScreenLayoutElementDto element)
@@ -443,6 +687,7 @@
         if (_selectedElement == element)
         {
             _selectedElement = _selectedLayout?.Elements.FirstOrDefault();
+            _ = UpdateCustomPageStatusAsync();
         }
     }
 
@@ -466,6 +711,152 @@
         _selectedLayout?.Rules.Remove(rule);
     }
 
+    private string GetCustomPageSrcDoc(ScreenLayoutElementDto el)
+    {
+        if (el == null) return string.Empty;
+        return $@"<!DOCTYPE html>
+<html>
+<head>
+<meta charset=""utf-8""/>
+<style>
+html, body {{
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+}}
+{el.CssContent ?? string.Empty}
+</style>
+</head>
+<body>
+{el.HtmlContent ?? string.Empty}
+</body>
+</html>";
+    }
+
+    private async Task UpdateCustomPageStatusAsync()
+    {
+        if (_selectedElement?.ElementType == ScreenLayoutElementType.CustomPage &&
+            (!string.IsNullOrWhiteSpace(_selectedElement.HtmlContent) || !string.IsNullOrWhiteSpace(_selectedElement.CssContent)))
+        {
+            try
+            {
+                int layoutW = _selectedLayout?.AspectRatio == "4:3" ? 1440 : 1920;
+                int layoutH = 1080;
+                int elW = _selectedElement.Width > 1.0 ? (int)_selectedElement.Width : (int)Math.Round((_selectedElement.Width > 0 ? _selectedElement.Width : 1.0) * layoutW);
+                int elH = _selectedElement.Height > 1.0 ? (int)_selectedElement.Height : (int)Math.Round((_selectedElement.Height > 0 ? _selectedElement.Height : 1.0) * layoutH);
+                int fps = _selectedElement.AnimationFps > 0 ? _selectedElement.AnimationFps : 30;
+
+                var req = new CustomPageRenderRequest(
+                    _selectedElement.HtmlContent ?? string.Empty,
+                    _selectedElement.CssContent ?? string.Empty,
+                    _selectedElement.AnimationDurationSeconds,
+                    fps,
+                    elW,
+                    elH);
+
+                CustomPageRenderResult res = await Mediator.Send(new GetCustomPageStatus(req), _cts.Token);
+                _currentCustomPageStatus = res.Status;
+            }
+            catch
+            {
+                _currentCustomPageStatus = CustomPageRenderStatus.Pending;
+            }
+        }
+        else
+        {
+            _currentCustomPageStatus = null;
+        }
+    }
+
+    private async Task ReRenderCurrentCustomPageAsync()
+    {
+        if (_selectedElement?.ElementType != ScreenLayoutElementType.CustomPage) return;
+
+        try
+        {
+            int layoutW = _selectedLayout?.AspectRatio == "4:3" ? 1440 : 1920;
+            int layoutH = 1080;
+            int elW = _selectedElement.Width > 1.0 ? (int)_selectedElement.Width : (int)Math.Round((_selectedElement.Width > 0 ? _selectedElement.Width : 1.0) * layoutW);
+            int elH = _selectedElement.Height > 1.0 ? (int)_selectedElement.Height : (int)Math.Round((_selectedElement.Height > 0 ? _selectedElement.Height : 1.0) * layoutH);
+            int fps = _selectedElement.AnimationFps > 0 ? _selectedElement.AnimationFps : 30;
+
+            var req = new CustomPageRenderRequest(
+                _selectedElement.HtmlContent ?? string.Empty,
+                _selectedElement.CssContent ?? string.Empty,
+                _selectedElement.AnimationDurationSeconds,
+                fps,
+                elW,
+                elH);
+
+            var res = await Mediator.Send(new ReRenderCustomPage(req), _cts.Token);
+            _currentCustomPageStatus = res.Status;
+            Snackbar.Add(Loc["Msg_ReRenderEnqueued"], Severity.Info);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private Color GetRenderStatusColor(CustomPageRenderStatus? status) => status switch
+    {
+        CustomPageRenderStatus.Pending => Color.Warning,
+        CustomPageRenderStatus.Rendering => Color.Info,
+        CustomPageRenderStatus.Ready => Color.Success,
+        CustomPageRenderStatus.Error => Color.Error,
+        _ => Color.Default
+    };
+
+    private string GetRenderStatusText(CustomPageRenderStatus? status) => status switch
+    {
+        CustomPageRenderStatus.Pending => Loc["RenderStatus_Pending"],
+        CustomPageRenderStatus.Rendering => Loc["RenderStatus_Rendering"],
+        CustomPageRenderStatus.Ready => Loc["RenderStatus_Ready"],
+        CustomPageRenderStatus.Error => Loc["RenderStatus_Error"],
+        _ => Loc["RenderStatus_Pending"]
+    };
+
+    private async Task HandleFileUpload(InputFileChangeEventArgs e, ScreenLayoutElementType kind)
+    {
+        try
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            using var stream = file.OpenReadStream(100 * 1024 * 1024);
+            var command = new UploadScreenLayoutAsset(file.Name, stream, kind);
+            var result = await Mediator.Send(command, _cts.Token);
+
+            result.Match(
+                savedPath =>
+                {
+                    if (_selectedElement != null)
+                    {
+                        _selectedElement.ContentPath = savedPath;
+                        if (string.IsNullOrWhiteSpace(_selectedElement.Name) || _selectedElement.Name.StartsWith("Camada", StringComparison.OrdinalIgnoreCase))
+                        {
+                            _selectedElement.Name = Path.GetFileNameWithoutExtension(file.Name);
+                        }
+                    }
+                    Snackbar.Add(Loc["Msg_FileUploaded"], Severity.Success);
+                    _ = LoadMediaAssetsAsync();
+                    StateHasChanged();
+                },
+                error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
     private async Task SaveCurrentLayoutAsync()
     {
         if (_selectedLayout == null) return;
@@ -478,12 +869,13 @@
             _selectedLayout.Rules);
 
         var result = await Mediator.Send(command, _cts.Token);
-        result.Match(
-            savedId =>
+        await result.Match(
+            async savedId =>
             {
                 bool wasNew = _selectedLayout.Id == 0;
                 _selectedLayout.Id = savedId;
                 Snackbar.Add(Loc["Msg_Saved"], Severity.Success);
+                await UpdateCustomPageStatusAsync();
                 if (wasNew)
                 {
                     NavigationManager.NavigateTo($"/screen-layouts/{savedId}", false);
@@ -492,6 +884,7 @@
             error =>
             {
                 Snackbar.Add(error.Value, Severity.Error);
+                return Task.CompletedTask;
             });
 
         await LoadLayoutsAsync();

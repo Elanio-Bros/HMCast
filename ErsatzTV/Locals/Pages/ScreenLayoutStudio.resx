@@ -161,4 +161,58 @@
     <data name="Canvas_PreviewTitle" xml:space="preserve">
         <value>Studio Canvas Preview</value>
     </data>
+    <data name="Button_AddImage" xml:space="preserve">
+        <value>Add Image</value>
+    </data>
+    <data name="Button_AddVideo" xml:space="preserve">
+        <value>Add Video</value>
+    </data>
+    <data name="Button_AddText" xml:space="preserve">
+        <value>Add Text</value>
+    </data>
+    <data name="Button_AddCustomPage" xml:space="preserve">
+        <value>Add CustomPage</value>
+    </data>
+    <data name="Label_SelectMedia" xml:space="preserve">
+        <value>Select Media from Library</value>
+    </data>
+    <data name="Label_SelectedPath" xml:space="preserve">
+        <value>Selected Path:</value>
+    </data>
+    <data name="Label_NoMediaAvailable" xml:space="preserve">
+        <value>No media available in library. Upload a file or add folders to media sources.</value>
+    </data>
+    <data name="Help_AnimationDuration" xml:space="preserve">
+        <value>CSS animation should repeat/loop cleanly within this duration.</value>
+    </data>
+    <data name="Title_RenderStatus" xml:space="preserve">
+        <value>Render Status:</value>
+    </data>
+    <data name="RenderStatus_Pending" xml:space="preserve">
+        <value>Pending</value>
+    </data>
+    <data name="RenderStatus_Rendering" xml:space="preserve">
+        <value>Rendering</value>
+    </data>
+    <data name="RenderStatus_Ready" xml:space="preserve">
+        <value>Ready</value>
+    </data>
+    <data name="RenderStatus_Error" xml:space="preserve">
+        <value>Error</value>
+    </data>
+    <data name="Button_ReRender" xml:space="preserve">
+        <value>Render Again</value>
+    </data>
+    <data name="Title_LivePreview" xml:space="preserve">
+        <value>Live HTML/CSS Preview</value>
+    </data>
+    <data name="Msg_ReRenderEnqueued" xml:space="preserve">
+        <value>CustomPage re-render enqueued.</value>
+    </data>
+    <data name="Button_UploadFile" xml:space="preserve">
+        <value>Upload File</value>
+    </data>
+    <data name="Msg_FileUploaded" xml:space="preserve">
+        <value>File uploaded successfully.</value>
+    </data>
 </root>

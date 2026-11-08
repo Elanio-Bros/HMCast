@@ -494,6 +494,236 @@ public class ScreenLayoutHandlerTests
         duplicateDetail.Rules.Count.ShouldBe(1);
     }
 
+    [Test]
+    public async Task SaveScreenLayout_With_All_Four_Element_Types_Should_Persist_And_Reload_All_Properties()
+    {
+        var elements = new List<ScreenLayoutElementDto>
+        {
+            new()
+            {
+                Name = "Logo Canal",
+                ElementType = ScreenLayoutElementType.Image,
+                ContentPath = "/media/assets/logo.png",
+                X = 0.8,
+                Y = 0.05,
+                Width = 0.15,
+                Height = 0.10,
+                Opacity = 0.95,
+                ZIndex = 1,
+                FadeInMs = 500,
+                FadeOutMs = 300
+            },
+            new()
+            {
+                Name = "Vinheta Transição",
+                ElementType = ScreenLayoutElementType.Video,
+                ContentPath = "/media/videos/intro.mp4",
+                X = 0.0,
+                Y = 0.0,
+                Width = 1.0,
+                Height = 1.0,
+                Opacity = 1.0,
+                ZIndex = 2
+            },
+            new()
+            {
+                Name = "GC Notícias",
+                ElementType = ScreenLayoutElementType.Text,
+                TextContent = "URGENTE: Edição Especial",
+                X = 0.05,
+                Y = 0.85,
+                Width = 0.50,
+                Height = 0.08,
+                Opacity = 0.9,
+                ZIndex = 3
+            },
+            new()
+            {
+                Name = "Placar Interativo",
+                ElementType = ScreenLayoutElementType.CustomPage,
+                HtmlContent = "<div class='score'>1 x 0</div>",
+                CssContent = ".score { color: yellow; }",
+                AnimationDurationSeconds = 10,
+                AnimationFps = 60,
+                X = 0.1,
+                Y = 0.1,
+                Width = 0.3,
+                Height = 0.2,
+                Opacity = 1.0,
+                ZIndex = 4
+            }
+        };
+
+        var saveHandler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer);
+        var saveResult = await saveHandler.Handle(
+            new SaveScreenLayout(0, "Layout Completo 4 Tipos", "16:9", elements),
+            CancellationToken.None);
+
+        saveResult.IsRight.ShouldBeTrue();
+        int layoutId = saveResult.RightToSeq().Head();
+        layoutId.ShouldBeGreaterThan(0);
+
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var resultOpt = await getByIdHandler.Handle(new GetScreenLayoutById(layoutId), CancellationToken.None);
+
+        resultOpt.IsSome.ShouldBeTrue();
+        ScreenLayoutDetailViewModel reloaded = resultOpt.Match(v => v, () => throw new Exception("Expected some"));
+
+        reloaded.Name.ShouldBe("Layout Completo 4 Tipos");
+        reloaded.AspectRatio.ShouldBe("16:9");
+        reloaded.Elements.Count.ShouldBe(4);
+
+        // 1. Validar elemento Imagem
+        ScreenLayoutElementDto? img = reloaded.Elements.FirstOrDefault(e => e.ElementType == ScreenLayoutElementType.Image);
+        img.ShouldNotBeNull();
+        img.Name.ShouldBe("Logo Canal");
+        img.ContentPath.ShouldBe("/media/assets/logo.png");
+        img.X.ShouldBe(0.8);
+        img.Y.ShouldBe(0.05);
+        img.Width.ShouldBe(0.15);
+        img.Height.ShouldBe(0.10);
+        img.Opacity.ShouldBe(0.95);
+        img.ZIndex.ShouldBe(1);
+        img.FadeInMs.ShouldBe(500);
+        img.FadeOutMs.ShouldBe(300);
+
+        // 2. Validar elemento Vídeo
+        ScreenLayoutElementDto? vid = reloaded.Elements.FirstOrDefault(e => e.ElementType == ScreenLayoutElementType.Video);
+        vid.ShouldNotBeNull();
+        vid.Name.ShouldBe("Vinheta Transição");
+        vid.ContentPath.ShouldBe("/media/videos/intro.mp4");
+        vid.X.ShouldBe(0.0);
+        vid.Y.ShouldBe(0.0);
+        vid.Width.ShouldBe(1.0);
+        vid.Height.ShouldBe(1.0);
+        vid.Opacity.ShouldBe(1.0);
+        vid.ZIndex.ShouldBe(2);
+
+        // 3. Validar elemento Texto
+        ScreenLayoutElementDto? txt = reloaded.Elements.FirstOrDefault(e => e.ElementType == ScreenLayoutElementType.Text);
+        txt.ShouldNotBeNull();
+        txt.Name.ShouldBe("GC Notícias");
+        txt.TextContent.ShouldBe("URGENTE: Edição Especial");
+        txt.X.ShouldBe(0.05);
+        txt.Y.ShouldBe(0.85);
+        txt.Width.ShouldBe(0.50);
+        txt.Height.ShouldBe(0.08);
+        txt.Opacity.ShouldBe(0.9);
+        txt.ZIndex.ShouldBe(3);
+
+        // 4. Validar elemento CustomPage
+        ScreenLayoutElementDto? cp = reloaded.Elements.FirstOrDefault(e => e.ElementType == ScreenLayoutElementType.CustomPage);
+        cp.ShouldNotBeNull();
+        cp.Name.ShouldBe("Placar Interativo");
+        cp.HtmlContent.ShouldBe("<div class='score'>1 x 0</div>");
+        cp.CssContent.ShouldBe(".score { color: yellow; }");
+        cp.AnimationDurationSeconds.ShouldBe(10);
+        cp.AnimationFps.ShouldBe(60);
+        cp.X.ShouldBe(0.1);
+        cp.Y.ShouldBe(0.1);
+        cp.Width.ShouldBe(0.3);
+        cp.Height.ShouldBe(0.2);
+        cp.Opacity.ShouldBe(1.0);
+        cp.ZIndex.ShouldBe(4);
+    }
+
+    [Test]
+    public async Task GetScreenLayoutMediaAssets_Should_Return_Images_And_Videos_From_Database()
+    {
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var path = new LibraryPath { Path = @"C:\Media" };
+            var library = new LocalLibrary
+            {
+                MediaKind = LibraryMediaKind.OtherVideos,
+                Paths = new List<LibraryPath> { path },
+                MediaSource = new LocalMediaSource()
+            };
+            await db.Libraries.AddAsync(library);
+            await db.SaveChangesAsync();
+
+            var image = new Image
+            {
+                LibraryPathId = path.Id,
+                ImageMetadata = new List<ImageMetadata> { new() { Title = "Emissora PNG" } },
+                MediaVersions = new List<MediaVersion>
+                {
+                    new()
+                    {
+                        MediaFiles = new List<MediaFile>
+                        {
+                            new() { Path = @"C:\Media\Images\emissora.png", PathHash = "hash_img" }
+                        }
+                    }
+                }
+            };
+            await db.Images.AddAsync(image);
+
+            var video = new OtherVideo
+            {
+                LibraryPathId = path.Id,
+                OtherVideoMetadata = new List<OtherVideoMetadata> { new() { Title = "Vinheta MP4" } },
+                MediaVersions = new List<MediaVersion>
+                {
+                    new()
+                    {
+                        MediaFiles = new List<MediaFile>
+                        {
+                            new() { Path = @"C:\Media\Videos\vinheta.mp4", PathHash = "hash_vid" }
+                        }
+                    }
+                }
+            };
+            await db.OtherVideos.AddAsync(video);
+            await db.SaveChangesAsync();
+        }
+
+        var handler = new GetScreenLayoutMediaAssetsHandler(_contextFactory);
+
+        // Todos os assets
+        List<ScreenLayoutMediaAssetItem> allAssets = await handler.Handle(
+            new GetScreenLayoutMediaAssets(),
+            CancellationToken.None);
+
+        allAssets.Count.ShouldBe(2);
+        allAssets.Any(a => a.Kind == ScreenLayoutElementType.Image && a.Path == @"C:\Media\Images\emissora.png").ShouldBeTrue();
+        allAssets.Any(a => a.Kind == ScreenLayoutElementType.Video && a.Path == @"C:\Media\Videos\vinheta.mp4").ShouldBeTrue();
+
+        // Filtro por Imagem
+        List<ScreenLayoutMediaAssetItem> imageAssets = await handler.Handle(
+            new GetScreenLayoutMediaAssets(ScreenLayoutElementType.Image),
+            CancellationToken.None);
+
+        imageAssets.Count.ShouldBe(1);
+        imageAssets[0].Kind.ShouldBe(ScreenLayoutElementType.Image);
+        imageAssets[0].Name.ShouldBe("Emissora PNG");
+
+        // Filtro por Vídeo
+        List<ScreenLayoutMediaAssetItem> videoAssets = await handler.Handle(
+            new GetScreenLayoutMediaAssets(ScreenLayoutElementType.Video),
+            CancellationToken.None);
+
+        videoAssets.Count.ShouldBe(1);
+        videoAssets[0].Kind.ShouldBe(ScreenLayoutElementType.Video);
+        videoAssets[0].Name.ShouldBe("Vinheta MP4");
+    }
+
+    [Test]
+    public async Task ReRenderCustomPage_Should_Force_Enqueue_Render()
+    {
+        var request = new CustomPageRenderRequest("<div>Teste</div>", "div{}", 5, 30, 1920, 1080);
+        _customPageRenderer.ComputeHash(request).Returns("test_hash_123");
+        _customPageRenderer.GetStatusByHash("test_hash_123").Returns(
+            new CustomPageRenderResult("test_hash_123", CustomPageRenderStatus.Pending, null, true));
+
+        var handler = new ReRenderCustomPageHandler(_customPageRenderer);
+        CustomPageRenderResult result = await handler.Handle(new ReRenderCustomPage(request), CancellationToken.None);
+
+        result.ShouldNotBeNull();
+        result.Status.ShouldBe(CustomPageRenderStatus.Pending);
+        _customPageRenderer.Received(1).EnqueueRender(request, force: true);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;
