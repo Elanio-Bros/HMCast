@@ -346,6 +346,112 @@ public class ScreenLayoutHandlerTests
         rulesInDb.Count.ShouldBe(0);
     }
 
+    [Test]
+    public async Task Duplicate_ScreenLayout_Should_Create_Independent_Copy()
+    {
+        var elements = new List<ScreenLayoutElementDto>
+        {
+            new()
+            {
+                Id = 1,
+                Name = "Logo Topo",
+                ElementType = ScreenLayoutElementType.Image,
+                ContentPath = "/media/logo.png",
+                X = 0.8,
+                Y = 0.05,
+                Width = 0.15,
+                Height = 0.1,
+                Opacity = 0.9,
+                ZIndex = 1
+            },
+            new()
+            {
+                Id = 2,
+                Name = "GC Notícias",
+                ElementType = ScreenLayoutElementType.Text,
+                TextContent = "Plantão HMCast",
+                X = 0.05,
+                Y = 0.85,
+                Width = 0.5,
+                Height = 0.08,
+                Opacity = 1.0,
+                ZIndex = 2
+            }
+        };
+
+        var rules = new List<ScreenLayoutRuleDto>
+        {
+            new()
+            {
+                ElementId = 1,
+                Trigger = ScreenLayoutRuleTrigger.ProgramStart,
+                Action = ScreenLayoutRuleAction.Show,
+                OffsetSeconds = 0,
+                DurationSeconds = 30
+            }
+        };
+
+        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var originalResult = await saveHandler.Handle(
+            new SaveScreenLayout(0, "Layout Original", "16:9", elements, rules),
+            CancellationToken.None);
+        int originalId = originalResult.RightToSeq().Head();
+
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var originalDetailOpt = await getByIdHandler.Handle(new GetScreenLayoutById(originalId), CancellationToken.None);
+        originalDetailOpt.IsSome.ShouldBeTrue();
+        var originalDetail = originalDetailOpt.Match(v => v, () => throw new Exception("Expected some"));
+
+        // Duplicação (como feito na tela de catálogo)
+        var clonedElements = originalDetail.Elements.Select(e => new ScreenLayoutElementDto
+        {
+            Id = 0,
+            Name = e.Name,
+            ElementType = e.ElementType,
+            ZIndex = e.ZIndex,
+            X = e.X,
+            Y = e.Y,
+            Width = e.Width,
+            Height = e.Height,
+            Opacity = e.Opacity,
+            ContentPath = e.ContentPath,
+            TextContent = e.TextContent,
+            HtmlContent = e.HtmlContent,
+            CssContent = e.CssContent,
+            FadeInMs = e.FadeInMs,
+            FadeOutMs = e.FadeOutMs,
+            AnimationDurationSeconds = e.AnimationDurationSeconds,
+            AnimationFps = e.AnimationFps
+        }).ToList();
+
+        var clonedRules = originalDetail.Rules.Select(r => new ScreenLayoutRuleDto
+        {
+            Id = 0,
+            ElementId = 0,
+            Trigger = r.Trigger,
+            Action = r.Action,
+            OffsetSeconds = r.OffsetSeconds,
+            DurationSeconds = r.DurationSeconds
+        }).ToList();
+
+        var duplicateResult = await saveHandler.Handle(
+            new SaveScreenLayout(0, $"{originalDetail.Name} (Cópia)", originalDetail.AspectRatio, clonedElements, clonedRules),
+            CancellationToken.None);
+        duplicateResult.IsRight.ShouldBeTrue();
+        int duplicateId = duplicateResult.RightToSeq().Head();
+
+        duplicateId.ShouldNotBe(originalId);
+
+        var duplicateDetailOpt = await getByIdHandler.Handle(new GetScreenLayoutById(duplicateId), CancellationToken.None);
+        duplicateDetailOpt.IsSome.ShouldBeTrue();
+        var duplicateDetail = duplicateDetailOpt.Match(v => v, () => throw new Exception("Expected some"));
+
+        duplicateDetail.Name.ShouldBe("Layout Original (Cópia)");
+        duplicateDetail.AspectRatio.ShouldBe("16:9");
+        duplicateDetail.Elements.Count.ShouldBe(2);
+        duplicateDetail.Rules.Count.ShouldBe(1);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

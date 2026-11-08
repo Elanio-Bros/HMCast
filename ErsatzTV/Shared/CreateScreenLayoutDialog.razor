@@ -1,0 +1,96 @@
+@using ErsatzTV.Application.ScreenLayouts.Commands
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Locals.Shared
+@inject IMediator Mediator
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<CreateScreenLayoutDialog> Loc
+
+<MudDialog>
+    <DialogContent>
+        <div class="d-flex align-center gap-2 mb-4">
+            <MudIcon Icon="@Icons.Material.Filled.AddPhotoAlternate" Color="Color.Primary" />
+            <MudText Typo="Typo.h6">@Loc["Title"]</MudText>
+        </div>
+
+        <MudTextField @bind-Value="_name"
+                      Label="@Loc["Label_Name"]"
+                      Variant="Variant.Outlined"
+                      Class="mb-4"
+                      AutoFocus="true"
+                      Immediate="true"
+                      Required="true"
+                      RequiredError="@Loc["Error_NameRequired"]" />
+
+        <MudRadioGroup T="string" @bind-Value="_aspectRatio" Class="d-flex flex-column gap-2 mb-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Loc["Label_AspectRatio"]</MudText>
+            <MudRadio T="string" Value="@("16:9")" Color="Color.Primary">
+                @Loc["AspectRatio_16_9"]
+            </MudRadio>
+            <MudRadio T="string" Value="@("4:3")" Color="Color.Primary">
+                @Loc["AspectRatio_4_3"]
+            </MudRadio>
+        </MudRadioGroup>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">@Loc["Button_Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_name) || _isSaving)" OnClick="SubmitAsync">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @Loc["Button_Create"]
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    private string _name = string.Empty;
+    private string _aspectRatio = "16:9";
+    private bool _isSaving;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            return;
+        }
+
+        _isSaving = true;
+        try
+        {
+            var defaultElements = new List<ScreenLayoutElementDto>
+            {
+                new()
+                {
+                    Name = "Logo da Emissora",
+                    ElementType = ScreenLayoutElementType.Image,
+                    X = 0.80,
+                    Y = 0.05,
+                    Width = 0.15,
+                    Height = 0.10,
+                    Opacity = 0.85,
+                    ZIndex = 1
+                }
+            };
+
+            var command = new SaveScreenLayout(0, _name.Trim(), _aspectRatio, defaultElements, new List<ScreenLayoutRuleDto>());
+            var result = await Mediator.Send(command);
+
+            result.Match(
+                id => MudDialog.Close(DialogResult.Ok(id)),
+                error =>
+                {
+                    Snackbar.Add(error.Value, Severity.Error);
+                });
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

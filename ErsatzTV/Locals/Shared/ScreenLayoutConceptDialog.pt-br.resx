@@ -1,0 +1,56 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title" xml:space="preserve">
+        <value>O que são Screen Layouts no HMCast 3.0?</value>
+    </data>
+    <data name="Subtitle" xml:space="preserve">
+        <value>Composição visual broadcast em tempo real para seus canais de transmissão.</value>
+    </data>
+    <data name="Section1_Title" xml:space="preserve">
+        <value>Composição Broadcast em Tempo Real</value>
+    </data>
+    <data name="Section1_Desc" xml:space="preserve">
+        <value>Os Screen Layouts são camadas gráficas de transmissão (overlays) que o HMCast aplica dinamicamente sobre o sinal de vídeo no momento da transmissão. Dessa forma, você não precisa queimar logotipos ou vinhetas nos arquivos de vídeo originais.</value>
+    </data>
+    <data name="Section2_Title" xml:space="preserve">
+        <value>Elementos Visuais e Camadas</value>
+    </data>
+    <data name="Section2_Item_Image" xml:space="preserve">
+        <value>Imagens e Logotipos (PNG/WebP com transparência): marcas d'água da emissora, selos comemorativos e classificação indicativa posicionados em cantos ou áreas seguras.</value>
+    </data>
+    <data name="Section2_Item_Video" xml:space="preserve">
+        <value>Vídeos e Animações (WebM com canal alfa / MP4): vinhetas de transição, chamadas de programação (GC) animadas e lower-thirds com transparência total.</value>
+    </data>
+    <data name="Section2_Item_Text" xml:space="preserve">
+        <value>Textos Dinâmicos: letreiros de notícias, identificadores de programas em exibição, relógio e avisos de transmissão.</value>
+    </data>
+    <data name="Section2_Item_CustomPage" xml:space="preserve">
+        <value>Páginas Customizadas (HTML5 / CSS3): grafismos web renderizados em tempo real a 30 ou 60 FPS com suporte a animações CSS fluidas e gráficos modernos.</value>
+    </data>
+    <data name="Section3_Title" xml:space="preserve">
+        <value>Regras e Gatilhos Temporais</value>
+    </data>
+    <data name="Section3_Desc" xml:space="preserve">
+        <value>Cada elemento do layout pode ser condicionado a regras temporais automáticas: exibição contínua ("Sempre Visível"), exibição apenas nos primeiros minutos do programa ("Início do Programa"), ou nos minutos finais ("Fim do Programa") com durações e offsets ajustáveis.</value>
+    </data>
+    <data name="Section4_Title" xml:space="preserve">
+        <value>Vinculação com Canais e Playouts</value>
+    </data>
+    <data name="Section4_Desc" xml:space="preserve">
+        <value>Você cria os layouts no Estúdio visual e pode associá-los diretamente a canais ou agendamentos, padronizando a identidade de marca da emissora em qualquer dispositivo transmissor.</value>
+    </data>
+    <data name="Button_Close" xml:space="preserve">
+        <value>Entendi</value>
+    </data>
+</root>

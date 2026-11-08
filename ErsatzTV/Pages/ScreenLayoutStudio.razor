@@ -1,18 +1,24 @@
-@page "/screen-layouts"
+@page "/screen-layouts/{Id:int}"
+@page "/screen-layouts/new"
 @using System.Globalization
 @using ErsatzTV.Application.ScreenLayouts.Commands
 @using ErsatzTV.Application.ScreenLayouts.Queries
 @using ErsatzTV.Core.Domain
+@using LanguageExt
 @implements IDisposable
 @inject IMediator Mediator
 @inject ISnackbar Snackbar
 @inject IDialogService Dialog
+@inject NavigationManager NavigationManager
 @inject IStringLocalizer<ErsatzTV.Locals.Pages.ScreenLayoutStudio> Loc
 @inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc
 
 <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
     <div style="display: flex; flex-direction: row; margin-bottom: auto; margin-top: auto; width: 100%; align-items: center" class="ml-6 mr-6">
         <div class="d-flex align-center gap-3">
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="@(() => NavigationManager.NavigateTo("/screen-layouts"))">
+                @Loc["Button_BackToLayouts"]
+            </MudButton>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@AddNewLayout">
                 @Loc["Button_NewLayout"]
             </MudButton>
@@ -288,14 +294,19 @@
 </div>
 
 @code {
+    [Parameter]
+    public int? Id { get; set; }
+
     private CancellationTokenSource _cts;
     private List<ScreenLayoutDetailViewModel> _layouts = [];
     private ScreenLayoutDetailViewModel _selectedLayout;
     private ScreenLayoutElementDto _selectedElement;
     private bool _loading = true;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        _cts?.Cancel();
+        _cts?.Dispose();
         _cts = new CancellationTokenSource();
         await LoadLayoutsAsync();
     }
@@ -312,9 +323,28 @@
         try
         {
             _layouts = await Mediator.Send(new GetScreenLayoutsWithDetails(), _cts.Token);
-            if (_selectedLayout != null)
+
+            if (Id.HasValue && Id.Value > 0)
             {
-                _selectedLayout = _layouts.FirstOrDefault(l => l.Id == _selectedLayout.Id) ?? _layouts.FirstOrDefault();
+                _selectedLayout = _layouts.FirstOrDefault(l => l.Id == Id.Value);
+                if (_selectedLayout == null)
+                {
+                    Option<ScreenLayoutDetailViewModel> maybe = await Mediator.Send(new GetScreenLayoutById(Id.Value), _cts.Token);
+                    maybe.Match(
+                        found =>
+                        {
+                            _selectedLayout = found;
+                            _layouts.Add(found);
+                        },
+                        () =>
+                        {
+                            NavigationManager.NavigateTo("/screen-layouts");
+                        });
+                }
+            }
+            else if (NavigationManager.Uri.EndsWith("/new", StringComparison.OrdinalIgnoreCase))
+            {
+                AddNewLayout();
             }
             else
             {
@@ -333,6 +363,10 @@
     {
         _selectedLayout = layout;
         _selectedElement = layout?.Elements.FirstOrDefault();
+        if (layout != null && layout.Id > 0 && layout.Id != Id)
+        {
+            NavigationManager.NavigateTo($"/screen-layouts/{layout.Id}", false);
+        }
     }
 
     private void AddNewLayout()
@@ -359,7 +393,10 @@
             Rules = new List<ScreenLayoutRuleDto>()
         };
 
-        _layouts.Add(newLayout);
+        if (!_layouts.Any(l => l.Id == 0))
+        {
+            _layouts.Add(newLayout);
+        }
         _selectedLayout = newLayout;
         _selectedElement = newLayout.Elements.FirstOrDefault();
     }
@@ -430,8 +467,13 @@
         result.Match(
             savedId =>
             {
+                bool wasNew = _selectedLayout.Id == 0;
                 _selectedLayout.Id = savedId;
                 Snackbar.Add(Loc["Msg_Saved"], Severity.Success);
+                if (wasNew)
+                {
+                    NavigationManager.NavigateTo($"/screen-layouts/{savedId}", false);
+                }
             },
             error =>
             {
@@ -449,12 +491,16 @@
         {
             var result = await Mediator.Send(new DeleteScreenLayout(_selectedLayout.Id), _cts.Token);
             result.Match(
-                _ => Snackbar.Add(Loc["Msg_Deleted"], Severity.Info),
+                _ =>
+                {
+                    Snackbar.Add(Loc["Msg_Deleted"], Severity.Info);
+                    NavigationManager.NavigateTo("/screen-layouts");
+                },
                 error => Snackbar.Add(error.Value, Severity.Error));
         }
-
-        _layouts.Remove(_selectedLayout);
-        _selectedLayout = _layouts.FirstOrDefault();
-        _selectedElement = _selectedLayout?.Elements.FirstOrDefault();
+        else
+        {
+            NavigationManager.NavigateTo("/screen-layouts");
+        }
     }
 }

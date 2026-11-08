@@ -1,0 +1,29 @@
+@using ErsatzTV.Locals.Pages
+@inject IStringLocalizer<ScreenLayouts> Loc
+
+<MudDialog>
+    <DialogContent>
+        <div class="d-flex align-center gap-3 mb-3">
+            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Error" Size="Size.Large" />
+            <MudText Typo="Typo.h6">@Loc["Delete_Dialog_Title"]</MudText>
+        </div>
+        <MudText Typo="Typo.body2">
+            @string.Format(Loc["Delete_Dialog_Message"], LayoutName)
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">@Loc["Delete_Dialog_Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="Submit">@Loc["Delete_Dialog_Confirm"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public string LayoutName { get; set; }
+
+    private void Cancel() => MudDialog.Cancel();
+    private void Submit() => MudDialog.Close(DialogResult.Ok(true));
+}

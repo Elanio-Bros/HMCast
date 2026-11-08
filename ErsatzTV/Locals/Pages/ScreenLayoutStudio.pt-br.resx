@@ -155,4 +155,7 @@
     <data name="Label_ZIndex" xml:space="preserve">
         <value>Z-Index</value>
     </data>
+    <data name="Button_BackToLayouts" xml:space="preserve">
+        <value>Voltar aos Layouts</value>
+    </data>
 </root>

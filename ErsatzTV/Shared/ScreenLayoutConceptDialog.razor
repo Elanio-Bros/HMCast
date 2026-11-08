@@ -1,0 +1,74 @@
+@using ErsatzTV.Locals.Shared
+@inject IStringLocalizer<ScreenLayoutConceptDialog> Loc
+
+<MudDialog>
+    <DialogContent>
+        <div class="d-flex align-center gap-3 mb-4">
+            <MudIcon Icon="@Icons.Material.Filled.Layers" Color="Color.Primary" Size="Size.Large" />
+            <div>
+                <MudText Typo="Typo.h5" Style="font-weight: 700;">@Loc["Title"]</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@Loc["Subtitle"]</MudText>
+            </div>
+        </div>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4" Style="border-left: 4px solid var(--mud-palette-primary); background: rgba(33, 150, 243, 0.04);">
+            <div class="d-flex align-center gap-2 mb-1">
+                <MudIcon Icon="@Icons.Material.Filled.LiveTv" Color="Color.Primary" Size="Size.Small" />
+                <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">@Loc["Section1_Title"]</MudText>
+            </div>
+            <MudText Typo="Typo.body2">@Loc["Section1_Desc"]</MudText>
+        </MudPaper>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4" Style="border-left: 4px solid var(--mud-palette-secondary); background: rgba(255, 64, 129, 0.04);">
+            <div class="d-flex align-center gap-2 mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.DashboardCustomize" Color="Color.Secondary" Size="Size.Small" />
+                <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">@Loc["Section2_Title"]</MudText>
+            </div>
+            <MudList T="string" Dense="true" ReadOnly="true" Class="pa-0">
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Image" IconColor="Color.Info">
+                    <MudText Typo="Typo.body2">@Loc["Section2_Item_Image"]</MudText>
+                </MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Videocam" IconColor="Color.Warning">
+                    <MudText Typo="Typo.body2">@Loc["Section2_Item_Video"]</MudText>
+                </MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.TextFields" IconColor="Color.Success">
+                    <MudText Typo="Typo.body2">@Loc["Section2_Item_Text"]</MudText>
+                </MudListItem>
+                <MudListItem T="string" Icon="@Icons.Material.Filled.Code" IconColor="Color.Primary">
+                    <MudText Typo="Typo.body2">@Loc["Section2_Item_CustomPage"]</MudText>
+                </MudListItem>
+            </MudList>
+        </MudPaper>
+
+        <MudGrid Class="mb-2">
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="0" Outlined="true" Class="pa-4 h-100" Style="border-left: 4px solid var(--mud-palette-info);">
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Info" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">@Loc["Section3_Title"]</MudText>
+                    </div>
+                    <MudText Typo="Typo.body2">@Loc["Section3_Desc"]</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="0" Outlined="true" Class="pa-4 h-100" Style="border-left: 4px solid var(--mud-palette-success);">
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <MudIcon Icon="@Icons.Material.Filled.Tv" Color="Color.Success" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle1" Style="font-weight: 700;">@Loc["Section4_Title"]</MudText>
+                    </div>
+                    <MudText Typo="Typo.body2">@Loc["Section4_Desc"]</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">@Loc["Button_Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(true));
+}

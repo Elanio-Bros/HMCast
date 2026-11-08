@@ -1,0 +1,310 @@
+@page "/screen-layouts"
+@using System.Globalization
+@using ErsatzTV.Application.ScreenLayouts.Commands
+@using ErsatzTV.Application.ScreenLayouts.Queries
+@using ErsatzTV.Core.Domain
+@using ErsatzTV.Shared
+@implements IDisposable
+@inject IMediator Mediator
+@inject IDialogService Dialog
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<ErsatzTV.Locals.Pages.ScreenLayouts> Loc
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc
+
+<MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
+    <div style="display: flex; flex-direction: row; margin-bottom: auto; margin-top: auto; width: 100%; align-items: center" class="ml-6 mr-6">
+        <div class="d-flex align-center gap-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@OpenCreateDialogAsync">
+                @Loc["Button_NewLayout"]
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.HelpOutline" OnClick="@OpenConceptDialogAsync">
+                @Loc["Button_Concept"]
+            </MudButton>
+        </div>
+        <div class="flex-grow-1"></div>
+        <div style="min-width: 260px;">
+            <MudTextField T="string"
+                          Value="@_searchQuery"
+                          ValueChanged="@OnSearchChanged"
+                          Placeholder="@Loc["Search_Placeholder"]"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          Clearable="true"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+        </div>
+    </div>
+</MudPaper>
+
+<div class="d-flex flex-column" style="height: calc(100vh - 64px); overflow-y: auto">
+    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-6 pb-12">
+        <div class="d-flex justify-space-between align-center mb-4">
+            <div>
+                <MudText Typo="Typo.h5" Style="font-weight: 700;">@Loc["Title_Catalog"]</MudText>
+                <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@Loc["Subtitle_Catalog"]</MudText>
+            </div>
+        </div>
+
+        <MudDivider Class="mb-6"/>
+
+        @if (_loading)
+        {
+            <div class="d-flex justify-center my-8">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large"/>
+            </div>
+        }
+        else if (FilteredLayouts.Count == 0)
+        {
+            <MudCard Elevation="1" Class="pa-8 text-center my-6" Style="border: 1px dashed rgba(255,255,255,0.15);">
+                <MudCardContent>
+                    <div class="d-flex flex-column align-center justify-center gap-3">
+                        <MudIcon Icon="@Icons.Material.Filled.LayersClear" Size="Size.Large" Color="Color.Default" Style="font-size: 48px; opacity: 0.6;" />
+                        <MudText Typo="Typo.h6" Style="font-weight: 600;">@Loc["Empty_Title"]</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="max-width: 500px;">
+                            @Loc["Empty_Description"]
+                        </MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@OpenCreateDialogAsync" Class="mt-2">
+                            @Loc["Button_CreateFirst"]
+                        </MudButton>
+                    </div>
+                </MudCardContent>
+            </MudCard>
+        }
+        else
+        {
+            <MudGrid>
+                @foreach (ScreenLayoutDetailViewModel screenLayout in FilteredLayouts)
+                {
+                    <MudItem xs="12" sm="6" md="4" lg="3" @key="screenLayout.Id">
+                        <MudCard Elevation="3" Class="d-flex flex-column h-100" Style="border-radius: 8px; overflow: hidden; background: #161a22; border: 1px solid rgba(255,255,255,0.06);">
+                            <!-- Miniatura CSS -->
+                            <div style="position: relative; width: 100%; padding-top: @(screenLayout.AspectRatio == "4:3" ? "75%" : "56.25%"); background: radial-gradient(circle, #1a2230 0%, #0a0c10 100%); cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.08);"
+                                 @onclick="@(() => EditLayout(screenLayout.Id))">
+                                <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;">
+                                    @if (screenLayout.Elements.Count == 0)
+                                    {
+                                        <div class="d-flex align-center justify-center h-100">
+                                            <MudText Typo="Typo.caption" Style="color: rgba(255,255,255,0.4);">@Loc["Msg_EmptyLayout"]</MudText>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @foreach (ScreenLayoutElementDto el in screenLayout.Elements.OrderBy(e => e.ZIndex))
+                                        {
+                                            string left = $"{el.X * 100:F1}%";
+                                            string top = $"{el.Y * 100:F1}%";
+                                            string w = el.Width > 0 ? $"{el.Width * 100:F1}%" : "20%";
+                                            string h = el.Height > 0 ? $"{el.Height * 100:F1}%" : "15%";
+                                            string opacity = el.Opacity.ToString("F2", CultureInfo.InvariantCulture);
+
+                                            <div style="position: absolute; left: @left; top: @top; width: @w; height: @h; opacity: @opacity; z-index: @el.ZIndex; background: rgba(33, 150, 243, 0.25); border: 1px dashed rgba(255, 255, 255, 0.5); border-radius: 2px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2px; pointer-events: none;">
+                                                @if (el.ElementType == ScreenLayoutElementType.Text)
+                                                {
+                                                    <span style="color: #ffffff; font-size: 9px; font-weight: bold; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; text-shadow: 1px 1px 2px #000;">
+                                                        @(string.IsNullOrWhiteSpace(el.TextContent) ? el.Name : el.TextContent)
+                                                    </span>
+                                                }
+                                                else if (el.ElementType == ScreenLayoutElementType.CustomPage)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" Style="font-size: 14px; color: #81c784;" />
+                                                }
+                                                else if (el.ElementType == ScreenLayoutElementType.Video)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" Style="font-size: 14px; color: #ffb74d;" />
+                                                }
+                                                else
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Image" Size="Size.Small" Style="font-size: 14px; color: #42a5f5;" />
+                                                }
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            </div>
+
+                            <MudCardContent Class="pa-3 flex-grow-1">
+                                <div class="d-flex justify-space-between align-center mb-2">
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px;">
+                                        @screenLayout.Name
+                                    </MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                                        @screenLayout.AspectRatio
+                                    </MudChip>
+                                </div>
+                                <div class="d-flex align-center gap-2">
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@Icons.Material.Filled.Layers" Class="pa-0 mud-text-secondary">
+                                        @string.Format(Loc["Label_Layers"], screenLayout.Elements.Count)
+                                    </MudChip>
+                                </div>
+                            </MudCardContent>
+
+                            <MudCardActions Class="pa-2 px-3 d-flex justify-space-between align-center" Style="border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.2);">
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Text"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.Edit"
+                                           OnClick="@(() => EditLayout(screenLayout.Id))">
+                                    @Loc["Button_EditStudio"]
+                                </MudButton>
+                                <div class="d-flex align-center gap-1">
+                                    <MudTooltip Text="@Loc["Action_Duplicate"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                                                       Size="Size.Small"
+                                                       Color="Color.Default"
+                                                       OnClick="@(() => DuplicateLayoutAsync(screenLayout))" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="@Loc["Action_Delete"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                       Size="Size.Small"
+                                                       Color="Color.Error"
+                                                       OnClick="@(() => DeleteLayoutAsync(screenLayout))" />
+                                    </MudTooltip>
+                                </div>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudContainer>
+</div>
+
+@code {
+    private CancellationTokenSource _cts;
+    private List<ScreenLayoutDetailViewModel> _layouts = [];
+    private string _searchQuery = string.Empty;
+    private bool _loading = true;
+
+    private List<ScreenLayoutDetailViewModel> FilteredLayouts =>
+        string.IsNullOrWhiteSpace(_searchQuery)
+            ? _layouts
+            : _layouts.Where(l => l.Name != null && l.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cts = new CancellationTokenSource();
+        await LoadLayoutsAsync();
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+
+    private async Task LoadLayoutsAsync()
+    {
+        _loading = true;
+        try
+        {
+            _layouts = await Mediator.Send(new GetScreenLayoutsWithDetails(), _cts.Token);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnSearchChanged(string query)
+    {
+        _searchQuery = query;
+    }
+
+    private void EditLayout(int id)
+    {
+        NavigationManager.NavigateTo($"/screen-layouts/{id}");
+    }
+
+    private async Task OpenCreateDialogAsync()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small };
+        IDialogReference dialog = await Dialog.ShowAsync<CreateScreenLayoutDialog>(string.Empty, options);
+        DialogResult result = await dialog.Result;
+
+        if (result != null && !result.Canceled && result.Data is int newLayoutId)
+        {
+            Snackbar.Add(Loc["Msg_Created"], Severity.Success);
+            NavigationManager.NavigateTo($"/screen-layouts/{newLayoutId}");
+        }
+    }
+
+    private async Task OpenConceptDialogAsync()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium };
+        await Dialog.ShowAsync<ScreenLayoutConceptDialog>(string.Empty, options);
+    }
+
+    private async Task DuplicateLayoutAsync(ScreenLayoutDetailViewModel targetLayout)
+    {
+        if (targetLayout == null) return;
+
+        var clonedElements = targetLayout.Elements.Select(e => new ScreenLayoutElementDto
+        {
+            Id = 0,
+            Name = e.Name,
+            ElementType = e.ElementType,
+            ZIndex = e.ZIndex,
+            X = e.X,
+            Y = e.Y,
+            Width = e.Width,
+            Height = e.Height,
+            Opacity = e.Opacity,
+            ContentPath = e.ContentPath,
+            TextContent = e.TextContent,
+            HtmlContent = e.HtmlContent,
+            CssContent = e.CssContent,
+            FadeInMs = e.FadeInMs,
+            FadeOutMs = e.FadeOutMs,
+            AnimationDurationSeconds = e.AnimationDurationSeconds,
+            AnimationFps = e.AnimationFps
+        }).ToList();
+
+        var clonedRules = targetLayout.Rules.Select(r => new ScreenLayoutRuleDto
+        {
+            Id = 0,
+            ElementId = 0,
+            Trigger = r.Trigger,
+            Action = r.Action,
+            OffsetSeconds = r.OffsetSeconds,
+            DurationSeconds = r.DurationSeconds
+        }).ToList();
+
+        string copyName = $"{targetLayout.Name} {Loc["Suffix_Copy"]}";
+        var command = new SaveScreenLayout(0, copyName, targetLayout.AspectRatio, clonedElements, clonedRules);
+        var result = await Mediator.Send(command, _cts.Token);
+
+        result.Match(
+            _ =>
+            {
+                Snackbar.Add(Loc["Msg_Duplicated"], Severity.Success);
+            },
+            error =>
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+            });
+
+        await LoadLayoutsAsync();
+    }
+
+    private async Task DeleteLayoutAsync(ScreenLayoutDetailViewModel targetLayout)
+    {
+        if (targetLayout == null) return;
+
+        var parameters = new DialogParameters { ["LayoutName"] = targetLayout.Name };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall };
+        IDialogReference dialog = await Dialog.ShowAsync<DeleteScreenLayoutConfirmDialog>(string.Empty, parameters, options);
+        DialogResult result = await dialog.Result;
+
+        if (result != null && !result.Canceled)
+        {
+            var deleteResult = await Mediator.Send(new DeleteScreenLayout(targetLayout.Id), _cts.Token);
+            deleteResult.Match(
+                _ => Snackbar.Add(Loc["Msg_Deleted"], Severity.Info),
+                error => Snackbar.Add(error.Value, Severity.Error));
+
+            await LoadLayoutsAsync();
+        }
+    }
+}
