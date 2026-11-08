@@ -33,7 +33,7 @@
         <value>LIVE ON-AIR</value>
     </data>
     <data name="Badge_PreCache" xml:space="preserve">
-        <value>PRECACHE (0% GPU)</value>
+        <value>PRECACHE</value>
     </data>
     <data name="Badge_Offline" xml:space="preserve">
         <value>OFFLINE</value>
@@ -79,5 +79,11 @@
     </data>
     <data name="Btn_Refresh" xml:space="preserve">
         <value>Refresh</value>
+    </data>
+    <data name="Label_AutomatedSchedules" xml:space="preserve">
+        <value>Automated Schedules</value>
+    </data>
+    <data name="Label_LibraryIndexed" xml:space="preserve">
+        <value>Library Indexed</value>
     </data>
 </root>

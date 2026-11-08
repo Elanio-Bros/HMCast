@@ -33,7 +33,7 @@
         <value>NO AR</value>
     </data>
     <data name="Badge_PreCache" xml:space="preserve">
-        <value>PRECACHE (0% GPU)</value>
+        <value>PRECACHE</value>
     </data>
     <data name="Badge_Offline" xml:space="preserve">
         <value>OFFLINE</value>
@@ -79,5 +79,11 @@
     </data>
     <data name="Btn_Refresh" xml:space="preserve">
         <value>Atualizar</value>
+    </data>
+    <data name="Label_AutomatedSchedules" xml:space="preserve">
+        <value>Grades Automatizadas</value>
+    </data>
+    <data name="Label_LibraryIndexed" xml:space="preserve">
+        <value>Acervo Indexado</value>
     </data>
 </root>

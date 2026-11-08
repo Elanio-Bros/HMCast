@@ -1,4 +1,6 @@
-﻿@inject IJSRuntime JsRuntime
+﻿@using ErsatzTV.Locals.Shared
+@inject IJSRuntime JsRuntime
+@inject IStringLocalizer<ChannelPreviewDialog> Loc
 @implements IDisposable
 
 <div>
@@ -15,7 +17,7 @@
             </media-controller>
         </DialogContent>
         <DialogActions>
-            <MudButton Color="Color.Primary" OnClick="Close">Close</MudButton>
+            <MudButton Color="Color.Primary" OnClick="Close">@Loc["Btn_Close"]</MudButton>
         </DialogActions>
     </MudDialog>
 </div>
