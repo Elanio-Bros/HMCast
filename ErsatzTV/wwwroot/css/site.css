@@ -1,15 +1,58 @@
-﻿div.ersatztv-dark {
-    --fanart-background-rgb: 39, 39, 39;
-    --search-bar-background: rgba(255, 255, 255, .15);
-    --search-bar-text-color: #fafafa;
-    --selected-row-color: #007000;
+﻿:root {
+    --broadcast-bg: #0E1117;
+    --broadcast-bg-gray: #12151D;
+    --broadcast-surface: #1A1E29;
+    --broadcast-drawer-bg: #12151D;
+    --broadcast-appbar-bg: #0E1117;
+    --broadcast-divider: #2A2F3D;
+    --broadcast-lines: #2A2F3D;
+    --broadcast-primary: #2196F3;
+    --broadcast-secondary: #26A69A;
+    --broadcast-tertiary: #00E676;
+    --broadcast-info: #00B0FF;
+    --broadcast-success: #00C853;
+    --broadcast-warning: #FFB300;
+    --broadcast-error: #D50000;
+}
+
+div.ersatztv-dark {
+    --fanart-background-rgb: 14, 17, 23;
+    --search-bar-background: rgba(255, 255, 255, .08);
+    --search-bar-text-color: rgba(255, 255, 255, .92);
+    --selected-row-color: rgba(33, 150, 243, 0.22);
 }
 
 div.ersatztv-light {
     --fanart-background-rgb: 245, 245, 245;
     --search-bar-background: #fff;
     --search-bar-text-color: #424242;
-    --selected-row-color: #546E7A77;
+    --selected-row-color: rgba(33, 150, 243, 0.15);
+}
+
+/* Broadcast Control Center - Tabular numbers para relógios, contadores e tabelas */
+.tabular-nums,
+.broadcast-tabular,
+.broadcast-clock,
+.broadcast-time,
+.broadcast-counter,
+.mud-table-cell {
+    font-variant-numeric: tabular-nums;
+    -webkit-font-feature-settings: "tnum";
+    font-feature-settings: "tnum";
+}
+
+/* Broadcast Control Center - Utilitários de layout e tipografia */
+.broadcast-layout-root {
+    height: 100vh;
+}
+
+.app-title-container {
+    min-width: 180px;
+}
+
+.app-title-text {
+    font-weight: 700;
+    letter-spacing: 0.5px;
 }
 
 .media-card-grid {
@@ -30,7 +73,7 @@ div.ersatztv-light {
     width: 152px;
 }
 
-.media-card-selected { box-shadow: 0 0 0 3px #00c000, 0 0 4px rgba(0, 0, 0, 0.3); }
+.media-card-selected { box-shadow: 0 0 0 3px var(--broadcast-primary, #2196F3), 0 0 6px rgba(33, 150, 243, 0.4); }
 
 .media-card-selected-delete { box-shadow: 0 0 0 3px #f44336, 0 0 4px rgba(0, 0, 0, 0.3); }
 
@@ -213,11 +256,11 @@ div.ersatztv-light {
 }
 
 .playout-filler-guidemode {
-    background-color: #002e00;
+    background-color: #0d2818;
 }
 
 .playout-filler-preroll, .playout-filler-midroll, .playout-filler-postroll, .playout-filler-decodefault {
-    background-color: #27272f
+    background-color: #27272f;
 }
 
 .playout-filler-tail {

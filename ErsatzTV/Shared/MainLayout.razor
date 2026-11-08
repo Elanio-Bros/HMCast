@@ -7,6 +7,7 @@
 @using ErsatzTV.Core.Interfaces.Search
 @using ErsatzTV.Core.Notifications
 @using ErsatzTV.Extensions
+@using ErsatzTV.Themes
 @using MediatR.Courier
 @implements IDisposable
 @inject NavigationManager NavigationManager
@@ -17,20 +18,20 @@
 @inject IHealthCheckService HealthCheckService;
 @inject IStringLocalizer<ErsatzTV.Locals.Shared.MainLayout> StringLocalizer;
 
-<MudThemeProvider Theme="ErsatzTvTheme" IsDarkMode="_isDarkMode"/>
+<MudThemeProvider Theme="BroadcastTheme.Theme" IsDarkMode="_isDarkMode"/>
 <MudDialogProvider BackdropClick="false"/>
 <MudSnackbarProvider/>
 <MudPopoverProvider/>
 
-<MudLayout @onclick="@(() => _isOpen = false)" Class="@(_isDarkMode ? "d-flex d-flex-column ersatztv-dark" : "d-flex d-flex-column ersatztv-light")" Style="height: 100vh">
+<MudLayout @onclick="@(() => _isOpen = false)" Class="@(_isDarkMode ? "d-flex d-flex-column ersatztv-dark broadcast-layout-root" : "d-flex d-flex-column ersatztv-light broadcast-layout-root")">
     <MudAppBar Elevation="1" Class="app-bar">
         @if (SystemStartup.IsDatabaseReady && SystemStartup.IsSearchIndexReady)
         {
             <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer"/>
         }
-        <div style="min-width: 180px" class="ml-1 d-none d-md-flex align-center">
+        <div class="app-title-container ml-1 d-none d-md-flex align-center">
             <a href="" class="d-flex text-decoration-none">
-                <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 700; letter-spacing: 0.5px;">@StringLocalizer["AppTitle"]</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Primary" Class="app-title-text">@StringLocalizer["AppTitle"]</MudText>
             </a>
         </div>
         @if (SystemStartup.IsDatabaseReady && SystemStartup.IsSearchIndexReady)
@@ -81,7 +82,7 @@
             </div>
         }
         <div class="flex-grow-1 d-none d-md-flex"></div>
-        <div style="align-items: center; display: flex;" class="d-none d-md-flex">
+        <div class="d-none d-md-flex align-center">
             @if (SystemStartup.IsDatabaseReady && SystemStartup.IsSearchIndexReady)
             {
                 @if (BuildConfiguration != "release")
@@ -90,7 +91,7 @@
                 }
                 <MudLink Color="Color.Info" Href="iptv/channels.m3u" Target="_blank" Underline="Underline.None">@StringLocalizer["ButtonM3U"]</MudLink>
                 <MudLink Color="Color.Info" Href="iptv/xmltv.xml" Target="_blank" Class="mx-4" Underline="Underline.None">@StringLocalizer["ButtonXmltv"]</MudLink>
-                <MudLink Color="Color.Primary" Href="docs" Target="_blank" Underline="Underline.None" Style="font-weight: bold">@StringLocalizer["ButtonApi"]</MudLink>
+                <MudLink Color="Color.Primary" Href="docs" Target="_blank" Underline="Underline.None" Class="font-weight-bold">@StringLocalizer["ButtonApi"]</MudLink>
             }
             <AuthorizeView>
                 <form action="/account/logout" method="post">
@@ -217,55 +218,6 @@
         _cts?.Cancel();
         _cts?.Dispose();
     }
-
-    private static MudTheme ErsatzTvTheme => new()
-    {
-        PaletteDark = new PaletteDark
-        {
-            ActionDefault = "rgba(255,255,255, 0.80)",
-            Primary = "#009000",
-            Secondary = "#009090",
-            Surface = "#1f1f1f",
-            AppbarBackground = "#121212",
-            AppbarText = "rgba(255,255,255, 0.80)",
-            DrawerBackground = "#1f1f1f",
-            DrawerText = "rgba(255,255,255, 0.80)",
-            Divider = "rgba(255,255,255, 0.40)",
-            Background = "#272727",
-            BackgroundGray = "#272727",
-            TextPrimary = "rgba(255,255,255, 0.90)",
-            TextSecondary = "rgba(255,255,255, 0.80)",
-            TextDisabled = "rgba(255,255,255, 0.40)",
-            ActionDisabled = "rgba(255,255,255, 0.40)",
-            TableHover = "rgba(255,255,255, 0.10)",
-            TableLines = "rgba(255,255,255,0.11)",
-            Info = "#00c0c0",
-            Tertiary = "#00c000",
-            White = Colors.Shades.White
-        },
-
-        PaletteLight = new PaletteLight
-        {
-            ActionDefault = "#546E7A",
-            Primary = "#546E7A",
-            Secondary = "#EC407A",
-            AppbarBackground = "#ECEFF1",
-            AppbarText = "#424242",
-            DrawerBackground = "#FFFFFF",
-            DrawerText = "#424242",
-            Surface = "#FFFFFF",
-            Background = "#F5F5F5",
-            TextPrimary = "#212121",
-            TextSecondary = "rgba(0,0,0, 0.7)",
-            TextDisabled = "rgba(0,0,0, 0.5)",
-            ActionDisabled = "rgba(0,0,0, 0.3)",
-            Divider = "rgba(0,0,0, 0.12)",
-            TableHover = "rgba(0,0,0, 0.02)",
-            TableLines = "rgba(0,0,0,0.08)",
-            Info = "#00c0c0",
-            Tertiary = "#00c000"
-        }
-    };
 
     private string Query
     {
