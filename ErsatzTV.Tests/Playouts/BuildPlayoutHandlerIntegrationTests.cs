@@ -1,0 +1,375 @@
+using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using ErsatzTV.Application;
+using ErsatzTV.Application.Playouts;
+using ErsatzTV.Core;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Domain.Scheduling;
+using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Interfaces.Scheduling;
+using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Infrastructure;
+using ErsatzTV.Infrastructure.Data;
+using LanguageExt;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using NUnit.Framework;
+using Shouldly;
+using Channel = ErsatzTV.Core.Domain.Channel;
+
+namespace ErsatzTV.Tests.Playouts;
+
+[TestFixture]
+public class BuildPlayoutHandlerIntegrationTests
+{
+    private DbConnection _connection;
+    private DbContextOptions<TvContext> _contextOptions;
+    private TestDbContextFactory _contextFactory;
+    private System.Threading.Channels.Channel<IBackgroundServiceRequest> _workerChannel;
+
+    private IMediaCollectionRepository _mediaCollectionRepo;
+    private IPlayoutBuilder _classicPlayoutBuilder;
+    private ISequentialPlayoutBuilder _sequentialPlayoutBuilder;
+    private IScriptedPlayoutBuilder _scriptedPlayoutBuilder;
+    private IExternalJsonPlayoutBuilder _externalJsonPlayoutBuilder;
+    private IFFmpegSegmenterService _ffmpegSegmenterService;
+    private IEntityLocker _entityLocker;
+    private IPlayoutTimeShifter _playoutTimeShifter;
+    private IPlayoutGapInserter _playoutGapInserter;
+
+    private UniversalPlayoutRouter _universalPlayoutRouter;
+    private BuildPlayoutHandler _handler;
+
+    private Channel _testChannel;
+    private LocalLibrary _testLibrary;
+    private Collection _testCollection;
+    private ProgramSchedule _testSchedule;
+    private Movie _movie1;
+    private Movie _movie2;
+
+    private Playout _libraryPlayout;
+    private Playout _collectionPlayout;
+    private Playout _schedulePlayout;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _connection = new SqliteConnection("Filename=:memory:");
+        await _connection.OpenAsync();
+
+        TvContext.IsSqlite = true;
+        TvContext.LastInsertedRowId = "last_insert_rowid()";
+        TvContext.CaseInsensitiveCollation = "NOCASE";
+
+        _contextOptions = new DbContextOptionsBuilder<TvContext>()
+            .UseSqlite(_connection)
+            .Options;
+
+        _contextFactory = new TestDbContextFactory(_contextOptions);
+
+        await using TvContext dbContext = _contextFactory.CreateDbContext();
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var resolution = new Resolution { Id = 1, Name = "1920x1080", Width = 1920, Height = 1080 };
+        await dbContext.Resolutions.AddAsync(resolution);
+
+        var ffmpegProfile = new FFmpegProfile
+        {
+            Id = 1,
+            Name = "Integration 1080p Profile",
+            ResolutionId = 1,
+            ThreadCount = 0
+        };
+        await dbContext.FFmpegProfiles.AddAsync(ffmpegProfile);
+
+        _testChannel = new Channel(Guid.NewGuid())
+        {
+            Id = 1,
+            Number = "10.3",
+            Name = "Integration Playout Channel",
+            FFmpegProfileId = 1,
+            PlayoutMode = ChannelPlayoutMode.Continuous
+        };
+        await dbContext.Channels.AddAsync(_testChannel);
+
+        var mediaSource = new LocalMediaSource { Id = 1 };
+        await dbContext.LocalMediaSources.AddAsync(mediaSource);
+
+        _testLibrary = new LocalLibrary
+        {
+            Id = 10,
+            Name = "Integration Library",
+            MediaKind = LibraryMediaKind.Movies,
+            MediaSourceId = 1,
+            Paths = new List<LibraryPath> { new() { Id = 1, Path = "/media/integration_movies" } }
+        };
+        await dbContext.LocalLibraries.AddAsync(_testLibrary);
+
+        _movie1 = new Movie
+        {
+            Id = 101,
+            LibraryPathId = 1,
+            MovieMetadata = [new MovieMetadata { Title = "Movie Alpha", ReleaseDate = new DateTime(2020, 1, 1) }],
+            MediaVersions = [new MediaVersion { Duration = TimeSpan.FromHours(1), MediaFiles = [new MediaFile { Path = "/movies/alpha.mkv", PathHash = "hash-alpha" }] }]
+        };
+        _movie2 = new Movie
+        {
+            Id = 102,
+            LibraryPathId = 1,
+            MovieMetadata = [new MovieMetadata { Title = "Movie Beta", ReleaseDate = new DateTime(2021, 1, 1) }],
+            MediaVersions = [new MediaVersion { Duration = TimeSpan.FromHours(2), MediaFiles = [new MediaFile { Path = "/movies/beta.mkv", PathHash = "hash-beta" }] }]
+        };
+        await dbContext.Movies.AddRangeAsync(_movie1, _movie2);
+
+        _testCollection = new Collection
+        {
+            Id = 20,
+            Name = "Integration Collection",
+            CollectionItems = new List<CollectionItem>
+            {
+                new() { CollectionId = 20, MediaItemId = _movie1.Id },
+                new() { CollectionId = 20, MediaItemId = _movie2.Id }
+            }
+        };
+        await dbContext.Collections.AddAsync(_testCollection);
+
+        _testSchedule = new ProgramSchedule
+        {
+            Id = 30,
+            Name = "Integration Master Schedule"
+        };
+        await dbContext.ProgramSchedules.AddAsync(_testSchedule);
+
+        _libraryPlayout = new Playout
+        {
+            Id = 1,
+            ChannelId = _testChannel.Id,
+            ScheduleKind = PlayoutScheduleKind.Classic,
+            ProgramScheduleId = null,
+            SourceKind = ProgramScheduleSourceKind.Library,
+            SourceId = _testLibrary.Id,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            DaysToBuild = 1,
+            IsEnabled = true,
+            PlayoutMode = ChannelPlayoutMode.Continuous,
+            Anchor = new PlayoutAnchor(),
+            FillGroupIndices = new List<PlayoutScheduleItemFillGroupIndex>(),
+            ProgramScheduleAnchors = new List<PlayoutProgramScheduleAnchor>()
+        };
+        await dbContext.Playouts.AddAsync(_libraryPlayout);
+
+        _collectionPlayout = new Playout
+        {
+            Id = 2,
+            ChannelId = _testChannel.Id,
+            ScheduleKind = PlayoutScheduleKind.Classic,
+            ProgramScheduleId = null,
+            SourceKind = ProgramScheduleSourceKind.Collection,
+            SourceId = _testCollection.Id,
+            DeliveryMode = PlayoutDeliveryMode.Shuffle,
+            Seed = 12345,
+            DaysToBuild = 1,
+            IsEnabled = true,
+            PlayoutMode = ChannelPlayoutMode.Continuous,
+            Anchor = new PlayoutAnchor(),
+            FillGroupIndices = new List<PlayoutScheduleItemFillGroupIndex>(),
+            ProgramScheduleAnchors = new List<PlayoutProgramScheduleAnchor>()
+        };
+        await dbContext.Playouts.AddAsync(_collectionPlayout);
+
+        _schedulePlayout = new Playout
+        {
+            Id = 3,
+            ChannelId = _testChannel.Id,
+            ScheduleKind = PlayoutScheduleKind.Classic,
+            ProgramScheduleId = _testSchedule.Id,
+            SourceKind = ProgramScheduleSourceKind.Schedule,
+            SourceId = _testSchedule.Id,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            DaysToBuild = 1,
+            IsEnabled = true,
+            PlayoutMode = ChannelPlayoutMode.Continuous,
+            Anchor = new PlayoutAnchor(),
+            FillGroupIndices = new List<PlayoutScheduleItemFillGroupIndex>(),
+            ProgramScheduleAnchors = new List<PlayoutProgramScheduleAnchor>()
+        };
+        await dbContext.Playouts.AddAsync(_schedulePlayout);
+
+        await dbContext.SaveChangesAsync();
+
+        _mediaCollectionRepo = Substitute.For<IMediaCollectionRepository>();
+        _mediaCollectionRepo.GetItemsFromLibrary(_testLibrary.Id)
+            .Returns(new List<MediaItem> { _movie1, _movie2 });
+        _mediaCollectionRepo.GetItems(_testCollection.Id)
+            .Returns(new List<MediaItem> { _movie1, _movie2 });
+
+        var directSourceBuilder = new DirectSourcePlayoutBuilder(
+            _mediaCollectionRepo,
+            NullLogger<DirectSourcePlayoutBuilder>.Instance);
+
+        _classicPlayoutBuilder = Substitute.For<IPlayoutBuilder>();
+        _sequentialPlayoutBuilder = Substitute.For<ISequentialPlayoutBuilder>();
+
+        _universalPlayoutRouter = new UniversalPlayoutRouter(
+            _classicPlayoutBuilder,
+            _sequentialPlayoutBuilder,
+            directSourceBuilder,
+            NullLogger<UniversalPlayoutRouter>.Instance);
+
+        _scriptedPlayoutBuilder = Substitute.For<IScriptedPlayoutBuilder>();
+        _externalJsonPlayoutBuilder = Substitute.For<IExternalJsonPlayoutBuilder>();
+        _ffmpegSegmenterService = Substitute.For<IFFmpegSegmenterService>();
+        _entityLocker = Substitute.For<IEntityLocker>();
+        _playoutTimeShifter = Substitute.For<IPlayoutTimeShifter>();
+        _playoutGapInserter = Substitute.For<IPlayoutGapInserter>();
+        _workerChannel = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>();
+
+        _handler = new BuildPlayoutHandler(
+            _contextFactory,
+            _scriptedPlayoutBuilder,
+            _externalJsonPlayoutBuilder,
+            _universalPlayoutRouter,
+            _ffmpegSegmenterService,
+            _entityLocker,
+            _playoutTimeShifter,
+            _playoutGapInserter,
+            _workerChannel.Writer,
+            NullLogger<BuildPlayoutHandler>.Instance);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _connection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task Handle_Library_Loop_Should_Route_Through_UniversalPlayoutRouter_And_Persist_Items()
+    {
+        var request = new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Reset);
+
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(request, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        await using TvContext verifyContext = _contextFactory.CreateDbContext();
+        List<PlayoutItem> persistedItems = await verifyContext.PlayoutItems
+            .Where(pi => pi.PlayoutId == _libraryPlayout.Id)
+            .OrderBy(pi => pi.Start)
+            .ToListAsync();
+
+        persistedItems.ShouldNotBeEmpty();
+        persistedItems.Count.ShouldBeGreaterThan(0);
+        persistedItems.Any(pi => pi.MediaItemId == _movie1.Id).ShouldBeTrue();
+        persistedItems.Any(pi => pi.MediaItemId == _movie2.Id).ShouldBeTrue();
+
+        PlayoutBuildStatus? status = await verifyContext.PlayoutBuildStatus
+            .FirstOrDefaultAsync(pbs => pbs.PlayoutId == _libraryPlayout.Id);
+        status.ShouldNotBeNull();
+        status.Success.ShouldBeTrue();
+
+        await _classicPlayoutBuilder.DidNotReceiveWithAnyArgs().Build(default, default!, default!, default, default);
+    }
+
+    [Test]
+    public async Task Handle_Collection_Shuffle_Should_Route_Through_UniversalPlayoutRouter_And_Persist_Items()
+    {
+        var request = new BuildPlayout(_collectionPlayout.Id, PlayoutBuildMode.Reset);
+
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(request, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        await using TvContext verifyContext = _contextFactory.CreateDbContext();
+        List<PlayoutItem> persistedItems = await verifyContext.PlayoutItems
+            .Where(pi => pi.PlayoutId == _collectionPlayout.Id)
+            .OrderBy(pi => pi.Start)
+            .ToListAsync();
+
+        persistedItems.ShouldNotBeEmpty();
+        persistedItems.Count.ShouldBeGreaterThan(0);
+        persistedItems.Any(pi => pi.MediaItemId == _movie1.Id).ShouldBeTrue();
+        persistedItems.Any(pi => pi.MediaItemId == _movie2.Id).ShouldBeTrue();
+
+        PlayoutBuildStatus? status = await verifyContext.PlayoutBuildStatus
+            .FirstOrDefaultAsync(pbs => pbs.PlayoutId == _collectionPlayout.Id);
+        status.ShouldNotBeNull();
+        status.Success.ShouldBeTrue();
+
+        await _classicPlayoutBuilder.DidNotReceiveWithAnyArgs().Build(default, default!, default!, default, default);
+    }
+
+    [Test]
+    public async Task Handle_Classic_Schedule_Should_Route_To_Classic_PlayoutBuilder_And_Persist_Items()
+    {
+        var classicItem = new PlayoutItem
+        {
+            PlayoutId = _schedulePlayout.Id,
+            MediaItemId = _movie1.Id,
+            Start = DateTime.UtcNow,
+            Finish = DateTime.UtcNow.AddHours(1),
+            FillerKind = FillerKind.None
+        };
+
+        _classicPlayoutBuilder.Build(
+            Arg.Any<DateTimeOffset>(),
+            Arg.Is<Playout>(p => p.Id == _schedulePlayout.Id),
+            Arg.Any<PlayoutReferenceData>(),
+            Arg.Any<PlayoutBuildMode>(),
+            Arg.Any<CancellationToken>())
+        .Returns(PlayoutBuildResult.Empty with
+        {
+            AddedItems = [classicItem],
+            ClearItems = true
+        });
+
+        var request = new BuildPlayout(_schedulePlayout.Id, PlayoutBuildMode.Reset);
+
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(request, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        await _classicPlayoutBuilder.Received(1).Build(
+            Arg.Any<DateTimeOffset>(),
+            Arg.Is<Playout>(p => p.Id == _schedulePlayout.Id),
+            Arg.Any<PlayoutReferenceData>(),
+            Arg.Any<PlayoutBuildMode>(),
+            Arg.Any<CancellationToken>());
+
+        await using TvContext verifyContext = _contextFactory.CreateDbContext();
+        List<PlayoutItem> persistedItems = await verifyContext.PlayoutItems
+            .Where(pi => pi.PlayoutId == _schedulePlayout.Id)
+            .ToListAsync();
+
+        persistedItems.Count.ShouldBe(1);
+        persistedItems[0].MediaItemId.ShouldBe(_movie1.Id);
+
+        PlayoutBuildStatus? status = await verifyContext.PlayoutBuildStatus
+            .FirstOrDefaultAsync(pbs => pbs.PlayoutId == _schedulePlayout.Id);
+        status.ShouldNotBeNull();
+        status.Success.ShouldBeTrue();
+    }
+
+    private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
+    {
+        private readonly DbContextOptions<TvContext> _options;
+
+        public TestDbContextFactory(DbContextOptions<TvContext> options) => _options = options;
+
+        public TvContext CreateDbContext() =>
+            new(_options, NullLoggerFactory.Instance, new SlowQueryInterceptor(NullLogger<SlowQueryInterceptor>.Instance));
+
+        public Task<TvContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(CreateDbContext());
+    }
+}
