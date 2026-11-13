@@ -15,24 +15,47 @@ namespace ErsatzTV.Core.Streaming;
 public class ChannelFallbackSlateService : IChannelFallbackSlateService
 {
     private readonly IMediaCollectionRepository _mediaCollectionRepository;
+    private readonly IChannelRepository _channelRepository;
     private readonly ILogger<ChannelFallbackSlateService> _logger;
 
     public ChannelFallbackSlateService(
         IMediaCollectionRepository mediaCollectionRepository,
         ILogger<ChannelFallbackSlateService> logger)
+        : this(mediaCollectionRepository, null, logger)
+    {
+    }
+
+    public ChannelFallbackSlateService(
+        IMediaCollectionRepository mediaCollectionRepository,
+        IChannelRepository channelRepository,
+        ILogger<ChannelFallbackSlateService> logger)
     {
         _mediaCollectionRepository = mediaCollectionRepository;
+        _channelRepository = channelRepository;
         _logger = logger;
     }
 
     public async Task<Option<MediaItem>> GetFallbackMediaItem(Channel channel, CancellationToken cancellationToken)
     {
-        if (channel?.FallbackSlate == null || channel.FallbackSlate.Mode == FallbackSlateMode.Disabled)
+        if (channel == null)
         {
             return Option<MediaItem>.None;
         }
 
         ChannelFallbackSlate slate = channel.FallbackSlate;
+        if (slate == null && _channelRepository != null && channel.Id > 0)
+        {
+            Option<Channel> reloaded = await _channelRepository.GetChannel(channel.Id);
+            foreach (Channel c in reloaded)
+            {
+                slate = c.FallbackSlate;
+            }
+        }
+
+        if (slate == null || slate.Mode == FallbackSlateMode.Disabled)
+        {
+            return Option<MediaItem>.None;
+        }
 
         switch (slate.Mode)
         {
