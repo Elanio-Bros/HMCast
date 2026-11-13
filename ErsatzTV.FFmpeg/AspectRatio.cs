@@ -6,13 +6,24 @@ public static class AspectRatio
 {
     public static string CalculateSAR(int width, int height, string displayAspectRatio)
     {
+        if (string.IsNullOrWhiteSpace(displayAspectRatio) || width <= 0 || height <= 0)
+        {
+            return "1:1";
+        }
+
         // first check for decimal DAR
-        if (!double.TryParse(displayAspectRatio, out double dar))
+        if (!double.TryParse(displayAspectRatio, NumberStyles.Any, CultureInfo.InvariantCulture, out double dar))
         {
             // if not, assume it's a ratio
             string[] split = displayAspectRatio.Split(':');
-            var num = double.Parse(split[0], CultureInfo.InvariantCulture);
-            var den = double.Parse(split[1], CultureInfo.InvariantCulture);
+            if (split.Length < 2 ||
+                !double.TryParse(split[0], NumberStyles.Any, CultureInfo.InvariantCulture, out double num) ||
+                !double.TryParse(split[1], NumberStyles.Any, CultureInfo.InvariantCulture, out double den) ||
+                den == 0)
+            {
+                return "1:1";
+            }
+
             dar = num / den;
         }
 

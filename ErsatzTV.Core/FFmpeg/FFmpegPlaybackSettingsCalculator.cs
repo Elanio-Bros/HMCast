@@ -87,12 +87,19 @@ public static class FFmpegPlaybackSettingsCalculator
                 result.HardwareAcceleration = ffmpegProfile.HardwareAcceleration;
 
                 string sampleAspectRatio = videoVersion.SampleAspectRatio;
-                if (sampleAspectRatio == "0:0")
+                if ((string.IsNullOrWhiteSpace(sampleAspectRatio) || sampleAspectRatio == "0:0") &&
+                    !string.IsNullOrWhiteSpace(videoVersion.DisplayAspectRatio) &&
+                    videoVersion.Width > 0 && videoVersion.Height > 0)
                 {
                     sampleAspectRatio = AspectRatio.CalculateSAR(
                         videoVersion.Width,
                         videoVersion.Height,
                         videoVersion.DisplayAspectRatio);
+                }
+
+                if (string.IsNullOrWhiteSpace(sampleAspectRatio) || sampleAspectRatio == "0:0")
+                {
+                    sampleAspectRatio = "1:1";
                 }
 
                 if (NeedToScale(ffmpegProfile, videoVersion, sampleAspectRatio))
@@ -219,6 +226,7 @@ public static class FFmpegPlaybackSettingsCalculator
         };
 
     private static bool NeedToScale(FFmpegProfile ffmpegProfile, MediaVersion version, string sampleAspectRatio) =>
+        version.Width > 0 && version.Height > 0 &&
         (IsIncorrectSize(ffmpegProfile.Resolution, version) ||
          IsTooLarge(ffmpegProfile.Resolution, version) ||
          IsOddSize(version) ||
@@ -251,10 +259,20 @@ public static class FFmpegPlaybackSettingsCalculator
         MediaVersion version,
         string sampleAspectRatio)
     {
+        if (version.Width <= 0 || version.Height <= 0)
+        {
+            return new DisplaySize(ffmpegProfile.Resolution.Width, ffmpegProfile.Resolution.Height);
+        }
+
         (double sarWidth, double sarHeight) = SARSize(sampleAspectRatio);
         var p = (int)Math.Round(version.Width * sarWidth);
         var q = (int)Math.Round(version.Height * sarHeight);
         int g = Gcd(q, p);
+        if (g == 0)
+        {
+            return new DisplaySize(ffmpegProfile.Resolution.Width, ffmpegProfile.Resolution.Height);
+        }
+
         p /= g;
         q /= g;
         Resolution targetSize = ffmpegProfile.Resolution;
@@ -317,6 +335,11 @@ public static class FFmpegPlaybackSettingsCalculator
 
     private static (double, double) SARSize(string sampleAspectRatio)
     {
+        if (string.IsNullOrWhiteSpace(sampleAspectRatio) || !sampleAspectRatio.Contains(':'))
+        {
+            return (1, 1);
+        }
+
         string[] split = sampleAspectRatio.Split(":");
         return (double.Parse(split[0], CultureInfo.InvariantCulture),
             double.Parse(split[1], CultureInfo.InvariantCulture));

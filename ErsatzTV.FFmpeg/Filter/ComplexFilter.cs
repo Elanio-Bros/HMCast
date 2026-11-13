@@ -93,20 +93,23 @@ public class ComplexFilter : IPipelineStep
             }
         }
 
-        foreach (VideoInputFile videoInputFile in _maybeVideoInputFile)
+        if (!_pipelineContext.HasNoVideo)
         {
-            int inputIndex = distinctPaths.IndexOf(videoInputFile.Path);
-            foreach ((int index, _, _) in videoInputFile.Streams)
+            foreach (VideoInputFile videoInputFile in _maybeVideoInputFile)
             {
-                videoLabel = $"{inputIndex}:{index}";
-                if (FilterChain.VideoFilterSteps.Any(f => !string.IsNullOrWhiteSpace(f.Filter)))
+                int inputIndex = distinctPaths.IndexOf(videoInputFile.Path);
+                foreach ((int index, _, _) in videoInputFile.Streams)
                 {
-                    videoFilterComplex += $"[{inputIndex}:{index}]";
-                    videoFilterComplex += string.Join(
-                        ",",
-                        FilterChain.VideoFilterSteps.Select(f => f.Filter).Filter(s => !string.IsNullOrWhiteSpace(s)));
-                    videoLabel = "[v]";
-                    videoFilterComplex += videoLabel;
+                    videoLabel = $"{inputIndex}:{index}";
+                    if (FilterChain.VideoFilterSteps.Any(f => !string.IsNullOrWhiteSpace(f.Filter)))
+                    {
+                        videoFilterComplex += $"[{inputIndex}:{index}]";
+                        videoFilterComplex += string.Join(
+                            ",",
+                            FilterChain.VideoFilterSteps.Select(f => f.Filter).Filter(s => !string.IsNullOrWhiteSpace(s)));
+                        videoLabel = "[v]";
+                        videoFilterComplex += videoLabel;
+                    }
                 }
             }
         }
@@ -227,7 +230,12 @@ public class ComplexFilter : IPipelineStep
             result.AddRange(["-filter_complex", filterComplex]);
         }
 
-        result.AddRange(["-map", videoLabel, "-map", audioLabel]);
+        if (!_pipelineContext.HasNoVideo)
+        {
+            result.AddRange(["-map", videoLabel]);
+        }
+
+        result.AddRange(["-map", audioLabel]);
 
         foreach (SubtitleInputFile subtitleInputFile in _maybeSubtitleInputFile.Filter(s =>
                      s.Method == SubtitleMethod.Copy ||

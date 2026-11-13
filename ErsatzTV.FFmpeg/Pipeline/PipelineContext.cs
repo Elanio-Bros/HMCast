@@ -8,4 +8,5 @@ public record PipelineContext(
     bool ShouldDeinterlace,
     bool Is10BitOutput,
     bool IsIntelVaapiOrQsv,
-    bool IsHdr);
+    bool IsHdr,
+    bool HasNoVideo = false);

@@ -217,12 +217,12 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
             outputOption
         };
 
-        if (desiredState.VideoFormat != VideoFormat.Copy)
+        if (desiredState.VideoFormat != VideoFormat.Copy && desiredState.VideoFormat != VideoFormat.Undetermined)
         {
             pipelineSteps.Add(new ClosedGopOutputOption());
         }
 
-        if (desiredState.VideoFormat != VideoFormat.Copy && !desiredState.AllowBFrames)
+        if (desiredState.VideoFormat != VideoFormat.Copy && desiredState.VideoFormat != VideoFormat.Undetermined && !desiredState.AllowBFrames)
         {
             pipelineSteps.Add(new NoBFramesOutputOption());
         }
@@ -259,7 +259,8 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
             desiredState.Deinterlaced && videoStream.ScanKind is ScanKind.Interlaced,
             desiredState.BitDepth == 10,
             false,
-            videoStream.ColorParams.IsHdr);
+            videoStream.ColorParams.IsHdr,
+            HasNoVideo: desiredState.VideoFormat == VideoFormat.Undetermined);
 
         SetSceneDetect(videoStream, ffmpegState, desiredState, pipelineSteps);
         SetFFReport(ffmpegState, pipelineSteps);
@@ -607,6 +608,12 @@ public abstract class PipelineBuilderBase : IPipelineBuilder
         PipelineContext context,
         List<IPipelineStep> pipelineSteps)
     {
+        if (context.HasNoVideo)
+        {
+            SetRealtimeInput(videoInputFile, desiredState);
+            return new FilterChainAndState(FilterChain.Empty, ffmpegState);
+        }
+
         foreach (SubtitleInputFile subtitleInputFile in _subtitleInputFile)
         {
             if (subtitleInputFile.Method == SubtitleMethod.Copy)

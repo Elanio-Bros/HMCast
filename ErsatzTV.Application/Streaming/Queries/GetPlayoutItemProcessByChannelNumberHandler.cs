@@ -356,7 +356,7 @@ ResolveFallbackSlateDirect:
             string audioPath = playoutItemWithPath.Path;
             MediaVersion audioVersion = version;
 
-            if (playoutItemWithPath.PlayoutItem.MediaItem is Song song)
+            if (channel.Mode != ChannelMode.Radio && playoutItemWithPath.PlayoutItem.MediaItem is Song song)
             {
                 (videoPath, videoVersion) = await _songVideoGenerator.GenerateSongVideo(
                     song,

@@ -61,7 +61,7 @@ public class OutputFormatHls : IPipelineStep
 
             List<string> result = [];
 
-            if (_desiredState.VideoFormat != VideoFormat.Copy)
+            if (_desiredState.VideoFormat != VideoFormat.Copy && _desiredState.VideoFormat != VideoFormat.Undetermined)
             {
                 result.AddRange(
                 [

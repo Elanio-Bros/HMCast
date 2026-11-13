@@ -85,13 +85,33 @@ public class RadioModeFilterTests
     [Test]
     public async Task Radio_Channel_Should_Have_Vn_And_Not_Have_Black_Color()
     {
-        Channel channel = CreateChannel(ChannelMode.Radio);
+        Channel channel = CreateRadioWebChannel();
         (MediaItemVideoVersion videoVersion, MediaItemAudioVersion audioVersion) = CreateAudioOnlySongItem();
 
         string arguments = await GetArgumentsForChannelAndMedia(channel, videoVersion, audioVersion);
 
         arguments.ShouldContain("-vn");
         arguments.ShouldNotContain("color=c=black");
+        arguments.ShouldNotContain("-map [v");
+        arguments.ShouldNotContain("-map 0:v");
+    }
+
+    [Test]
+    public async Task Radio_Channel_With_RadioWeb_Profile_Should_Not_Throw_And_Have_No_Video_Mapping()
+    {
+        // Spec T10.1: ForPlayoutItem com canal ChannelMode.Radio + perfil "Rádio Web" (VideoFormat = None) + item de áudio puro:
+        // não lança exceção, comando gerado tem -vn, não contém mapeamento de vídeo nem filtro color=c=black.
+        Channel channel = CreateRadioWebChannel();
+        (MediaItemVideoVersion videoVersion, MediaItemAudioVersion audioVersion) = CreateAudioOnlySongItem();
+
+        string arguments = await GetArgumentsForChannelAndMedia(channel, videoVersion, audioVersion);
+
+        arguments.ShouldContain("-vn");
+        arguments.ShouldNotContain("color=c=black");
+        arguments.ShouldNotContain("-map [v");
+        arguments.ShouldNotContain("-map 0:v");
+        arguments.ShouldNotContain("-map 0:0");
+        arguments.ShouldContain("-map [a]");
     }
 
     [Test]
@@ -190,6 +210,29 @@ public class RadioModeFilterTests
             {
                 VideoFormat = FFmpegProfileVideoFormat.H264,
                 AudioFormat = FFmpegProfileAudioFormat.Aac,
+                Resolution = resolution
+            }
+        };
+    }
+
+    private static Channel CreateRadioWebChannel(StreamingMode streamingMode = StreamingMode.HttpLiveStreamingSegmenter)
+    {
+        var resolution = new Resolution { Width = 640, Height = 360 };
+        return new Channel(Guid.NewGuid())
+        {
+            Number = "2",
+            Name = "Radio HMCast",
+            Mode = ChannelMode.Radio,
+            StreamingMode = streamingMode,
+            FFmpegProfile = FFmpegProfile.New("Rádio Web", resolution) with
+            {
+                VideoFormat = FFmpegProfileVideoFormat.None,
+                VideoBitrate = 0,
+                VideoBufferSize = 0,
+                NormalizeVideo = false,
+                AudioFormat = FFmpegProfileAudioFormat.Aac,
+                AudioBitrate = 192,
+                AudioBufferSize = 384,
                 Resolution = resolution
             }
         };

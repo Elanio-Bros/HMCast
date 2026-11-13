@@ -108,6 +108,12 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         bool canProxy,
         CancellationToken cancellationToken)
     {
+        if (channel.Mode == ChannelMode.Radio)
+        {
+            videoPath = audioPath;
+            videoVersion = new MediaItemVideoVersion(audioVersion.MediaItem, audioVersion.MediaVersion);
+        }
+
         MediaStream videoStream = videoVersion.MediaVersion.Streams.Any(s => s.MediaStreamKind == MediaStreamKind.Video)
             ? await _ffmpegStreamSelector.SelectVideoStream(videoVersion.MediaVersion)
             : new MediaStream
@@ -211,7 +217,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             FFmpegProfileAudioFormat.AacLatm => AudioFormat.AacLatm,
             FFmpegProfileAudioFormat.Ac3 => AudioFormat.Ac3,
             FFmpegProfileAudioFormat.Copy => AudioFormat.Copy,
-            _ => throw new ArgumentOutOfRangeException($"unexpected audio format {playbackSettings.VideoFormat}")
+            _ => throw new ArgumentOutOfRangeException($"unexpected audio format {playbackSettings.AudioFormat}")
         };
 
         var audioState = new AudioState(
@@ -230,7 +236,10 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         // don't log generated images, or hls direct, which are expected to have unknown format
         bool isUnknownPixelFormatExpected =
-            videoPath != audioPath || channel.StreamingMode == StreamingMode.HttpLiveStreamingDirect;
+            channel.Mode == ChannelMode.Radio ||
+            playbackSettings.VideoFormat == FFmpegProfileVideoFormat.None ||
+            videoPath != audioPath ||
+            channel.StreamingMode == StreamingMode.HttpLiveStreamingDirect;
         ILogger<FFmpegLibraryProcessService> pixelFormatLogger = isUnknownPixelFormatExpected ? null : _logger;
 
         IPixelFormat pixelFormat = await AvailablePixelFormats
@@ -451,13 +460,24 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
         Option<GraphicsEngineInput> graphicsEngineInput = Option<GraphicsEngineInput>.None;
         Option<GraphicsEngineContext> graphicsEngineContext = Option<GraphicsEngineContext>.None;
 
-        string videoFormat = GetVideoFormat(playbackSettings);
-        Option<string> maybeVideoProfile = GetVideoProfile(videoFormat, channel.FFmpegProfile.VideoProfile);
-        Option<string> maybeVideoPreset = GetVideoPreset(
-            hwAccel,
-            videoFormat,
-            channel.FFmpegProfile.VideoPreset,
-            FFmpegLibraryHelper.MapBitDepth(channel.FFmpegProfile.BitDepth));
+        string videoFormat;
+        Option<string> maybeVideoProfile = Option<string>.None;
+        Option<string> maybeVideoPreset = Option<string>.None;
+
+        if (channel.Mode == ChannelMode.Radio || playbackSettings.VideoFormat == FFmpegProfileVideoFormat.None)
+        {
+            videoFormat = VideoFormat.Undetermined;
+        }
+        else
+        {
+            videoFormat = GetVideoFormat(playbackSettings);
+            maybeVideoProfile = GetVideoProfile(videoFormat, channel.FFmpegProfile.VideoProfile);
+            maybeVideoPreset = GetVideoPreset(
+                hwAccel,
+                videoFormat,
+                channel.FFmpegProfile.VideoPreset,
+                FFmpegLibraryHelper.MapBitDepth(channel.FFmpegProfile.BitDepth));
+        }
 
         Option<string> hlsPlaylistPath = outputFormat is OutputFormatKind.Hls or OutputFormatKind.HlsMp4
             ? Path.Combine(FileSystemLayout.TranscodeFolder, channel.Number, "live.m3u8")
@@ -502,12 +522,16 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             }
         }
 
-        FrameSize scaledSize = ffmpegVideoStream.SquarePixelFrameSize(
-            new FrameSize(channel.FFmpegProfile.Resolution.Width, channel.FFmpegProfile.Resolution.Height));
-
         var paddedSize = new FrameSize(
             channel.FFmpegProfile.Resolution.Width,
             channel.FFmpegProfile.Resolution.Height);
+
+        FrameSize scaledSize = channel.Mode == ChannelMode.Radio ||
+                               playbackSettings.VideoFormat == FFmpegProfileVideoFormat.None ||
+                               ffmpegVideoStream.FrameSize.Width == 0 ||
+                               ffmpegVideoStream.FrameSize.Height == 0
+            ? paddedSize
+            : ffmpegVideoStream.SquarePixelFrameSize(paddedSize);
 
         Option<FrameSize> cropSize = Option<FrameSize>.None;
 
@@ -637,10 +661,10 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         FFmpegPipeline pipeline = pipelineBuilder.Build(ffmpegState, desiredState);
 
-        if (channel.Mode == ChannelMode.Radio)
+        if (channel.Mode == ChannelMode.Radio || playbackSettings.VideoFormat == FFmpegProfileVideoFormat.None)
         {
             _logger.LogDebug(
-                "Channel {Channel} is in Radio Mode — adding -vn output option for pure audio stream",
+                "Channel {Channel} is in Radio Mode or pure audio profile — adding -vn output option for pure audio stream",
                 channel.Number);
             pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
         }
@@ -1335,6 +1359,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             FFmpegProfileVideoFormat.H264 => VideoFormat.H264,
             FFmpegProfileVideoFormat.Mpeg2Video => VideoFormat.Mpeg2Video,
             FFmpegProfileVideoFormat.Copy => VideoFormat.Copy,
+            FFmpegProfileVideoFormat.None => VideoFormat.Undetermined,
             _ => throw new ArgumentOutOfRangeException($"unexpected video format {playbackSettings.VideoFormat}")
         };
 
