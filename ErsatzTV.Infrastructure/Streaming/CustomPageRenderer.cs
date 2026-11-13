@@ -12,6 +12,7 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PuppeteerSharp;
 
@@ -19,6 +20,7 @@ namespace ErsatzTV.Infrastructure.Streaming;
 
 public class CustomPageRenderer : ICustomPageRenderer, IAsyncDisposable
 {
+    private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly IConfigElementRepository _configElementRepository;
     private readonly ILogger<CustomPageRenderer> _logger;
     private readonly ConcurrentDictionary<string, CustomPageRenderResult> _renderStates = new();
@@ -34,6 +36,16 @@ public class CustomPageRenderer : ICustomPageRenderer, IAsyncDisposable
     private readonly Task _workerTask;
 
     public CustomPageRenderer(
+        IServiceScopeFactory serviceScopeFactory,
+        ILogger<CustomPageRenderer> logger)
+    {
+        _serviceScopeFactory = serviceScopeFactory;
+        _logger = logger;
+        _workerTask = Task.Run(ProcessQueueAsync);
+    }
+
+    // Construtor interno para testes unitários que fornecem repositório mockado diretamente
+    internal CustomPageRenderer(
         IConfigElementRepository configElementRepository,
         ILogger<CustomPageRenderer> logger)
     {
@@ -306,13 +318,28 @@ html, body {{
 
     private async Task<string> FindBrowserExecutableAsync(CancellationToken cancellationToken)
     {
-        if (_configElementRepository != null)
+        IConfigElementRepository configRepo = _configElementRepository;
+        IServiceScope scope = null;
+        if (configRepo == null && _serviceScopeFactory != null)
         {
-            var configPath = await _configElementRepository.GetValue<string>(ConfigElementKey.BrowserPath, cancellationToken);
-            if (configPath.IsSome && !string.IsNullOrWhiteSpace((string)configPath) && File.Exists((string)configPath))
+            scope = _serviceScopeFactory.CreateScope();
+            configRepo = scope.ServiceProvider.GetService<IConfigElementRepository>();
+        }
+
+        try
+        {
+            if (configRepo != null)
             {
-                return (string)configPath;
+                var configPath = await configRepo.GetValue<string>(ConfigElementKey.BrowserPath, cancellationToken);
+                if (configPath.IsSome && !string.IsNullOrWhiteSpace((string)configPath) && File.Exists((string)configPath))
+                {
+                    return (string)configPath;
+                }
             }
+        }
+        finally
+        {
+            scope?.Dispose();
         }
 
         string envPath = Environment.GetEnvironmentVariable("CHROME_PATH") ??
@@ -353,13 +380,28 @@ html, body {{
 
     private async Task<string> FindFFmpegExecutableAsync(CancellationToken cancellationToken)
     {
-        if (_configElementRepository != null)
+        IConfigElementRepository configRepo = _configElementRepository;
+        IServiceScope scope = null;
+        if (configRepo == null && _serviceScopeFactory != null)
         {
-            var configPath = await _configElementRepository.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken);
-            if (configPath.IsSome && !string.IsNullOrWhiteSpace((string)configPath) && File.Exists((string)configPath))
+            scope = _serviceScopeFactory.CreateScope();
+            configRepo = scope.ServiceProvider.GetService<IConfigElementRepository>();
+        }
+
+        try
+        {
+            if (configRepo != null)
             {
-                return (string)configPath;
+                var configPath = await configRepo.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken);
+                if (configPath.IsSome && !string.IsNullOrWhiteSpace((string)configPath) && File.Exists((string)configPath))
+                {
+                    return (string)configPath;
+                }
             }
+        }
+        finally
+        {
+            scope?.Dispose();
         }
 
         string envPath = Environment.GetEnvironmentVariable("ETV_FFMPEG_PATH");

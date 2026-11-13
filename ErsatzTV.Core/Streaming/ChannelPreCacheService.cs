@@ -23,11 +23,19 @@ public class ChannelPreCacheService : IChannelPreCacheService
 
     public ChannelPreCacheService(
         IServiceScopeFactory serviceScopeFactory,
-        ILogger<ChannelPreCacheService> logger,
-        IPlayoutCalendarEvaluator playoutCalendarEvaluator = null)
+        ILogger<ChannelPreCacheService> logger)
     {
         _serviceScopeFactory = serviceScopeFactory;
         _logger = logger;
+    }
+
+    // Construtor interno para testes unitários que fornecem evaluator mockado diretamente
+    internal ChannelPreCacheService(
+        IServiceScopeFactory serviceScopeFactory,
+        ILogger<ChannelPreCacheService> logger,
+        IPlayoutCalendarEvaluator playoutCalendarEvaluator)
+        : this(serviceScopeFactory, logger)
+    {
         _playoutCalendarEvaluator = playoutCalendarEvaluator;
     }
 
