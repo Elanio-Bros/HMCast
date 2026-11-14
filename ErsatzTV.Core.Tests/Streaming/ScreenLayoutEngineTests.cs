@@ -252,6 +252,46 @@ public class ScreenLayoutEngineTests
     }
 
     [Test]
+    public void GenerateFilterSteps_Should_Include_FontFile_When_ContentPath_Is_Set()
+    {
+        var layout = new ScreenLayout
+        {
+            Elements = new List<ScreenLayoutElement>
+            {
+                new()
+                {
+                    Id = 5,
+                    Name = "Title with Font",
+                    ElementType = ScreenLayoutElementType.Text,
+                    TextContent = "Custom Font Text",
+                    ContentPath = @"C:\Windows\Fonts\arial.ttf",
+                    X = 100,
+                    Y = 200,
+                    Opacity = 1.0
+                }
+            }
+        };
+
+        var now = DateTimeOffset.UtcNow;
+        var playoutItem = new PlayoutItem
+        {
+            Start = now.AddMinutes(-2).UtcDateTime,
+            Finish = now.AddMinutes(28).UtcDateTime
+        };
+
+        ScreenLayoutFilterResult result = _engine.GenerateFilterSteps(
+            layout,
+            playoutItem,
+            now,
+            1920,
+            1080);
+
+        result.FilterComplexSteps.Count.ShouldBe(1);
+        result.FilterComplexSteps[0].ShouldContain("fontfile='C\\:/Windows/Fonts/arial.ttf'");
+        result.FilterComplexSteps[0].ShouldContain("drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='Custom Font Text'");
+    }
+
+    [Test]
     public void GenerateFilterSteps_Should_Generate_DrawText_For_Clock()
     {
         var layout = new ScreenLayout

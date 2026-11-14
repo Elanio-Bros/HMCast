@@ -18,6 +18,7 @@ public class ScreenLayoutDrawTextFilter : BaseFilter
     private readonly double? _timeWindowEnd;
     private readonly int _fadeInMs;
     private readonly int _fadeOutMs;
+    private readonly string? _fontFile;
 
     public ScreenLayoutDrawTextFilter(
         string textContent,
@@ -29,7 +30,8 @@ public class ScreenLayoutDrawTextFilter : BaseFilter
         double? timeWindowStart = null,
         double? timeWindowEnd = null,
         int fadeInMs = 0,
-        int fadeOutMs = 0)
+        int fadeOutMs = 0,
+        string? fontFile = null)
     {
         _textContent = textContent ?? string.Empty;
         _x = x;
@@ -41,12 +43,15 @@ public class ScreenLayoutDrawTextFilter : BaseFilter
         _timeWindowEnd = timeWindowEnd;
         _fadeInMs = fadeInMs;
         _fadeOutMs = fadeOutMs;
+        _fontFile = fontFile;
     }
 
     public string TextContent => _textContent;
     public int X => _x;
     public int Y => _y;
     public double Opacity => _opacity;
+    public string? FontFile => _fontFile;
+    public string? FontPath => _fontFile;
 
     public override string Filter
     {
@@ -55,15 +60,20 @@ public class ScreenLayoutDrawTextFilter : BaseFilter
             string formattedText = FormatText(_textContent);
             string alphaStr = BuildAlphaExpression(_opacity, _fadeInMs, _fadeOutMs, _timeWindowStart, _timeWindowEnd);
 
-            var parts = new List<string>
+            var parts = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(_fontFile))
             {
-                $"text='{formattedText}'",
-                $"x={_x}",
-                $"y={_y}",
-                $"fontsize={_fontSize}",
-                $"fontcolor={_fontColor}",
-                $"alpha={alphaStr}"
-            };
+                string escapedFont = EscapeFontPath(_fontFile);
+                parts.Add($"fontfile='{escapedFont}'");
+            }
+
+            parts.Add($"text='{formattedText}'");
+            parts.Add($"x={_x}");
+            parts.Add($"y={_y}");
+            parts.Add($"fontsize={_fontSize}");
+            parts.Add($"fontcolor={_fontColor}");
+            parts.Add($"alpha={alphaStr}");
 
             if (_timeWindowStart.HasValue && _timeWindowEnd.HasValue)
             {
@@ -74,6 +84,61 @@ public class ScreenLayoutDrawTextFilter : BaseFilter
 
             return $"drawtext={string.Join(":", parts)}";
         }
+    }
+
+    public static string EscapeFontPath(string? fontPath)
+    {
+        if (string.IsNullOrWhiteSpace(fontPath))
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        for (int i = 0; i < fontPath.Length; i++)
+        {
+            char c = fontPath[i];
+            if (c == '\\')
+            {
+                // Se a próxima letra for ':', preservamos o escape \:
+                if (i + 1 < fontPath.Length && fontPath[i + 1] == ':')
+                {
+                    sb.Append('\\');
+                }
+                else
+                {
+                    sb.Append('/');
+                }
+            }
+            else if (c == ':')
+            {
+                // Se o caractere anterior não era '\', adicionamos o escape
+                if (sb.Length == 0 || sb[sb.Length - 1] != '\\')
+                {
+                    sb.Append(@"\:");
+                }
+                else
+                {
+                    sb.Append(':');
+                }
+            }
+            else if (c == '\'')
+            {
+                if (sb.Length == 0 || sb[sb.Length - 1] != '\\')
+                {
+                    sb.Append(@"\'");
+                }
+                else
+                {
+                    sb.Append('\'');
+                }
+            }
+            else
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString();
     }
 
     public static string FormatText(string input)

@@ -199,7 +199,8 @@ public class ScreenLayoutEngine : IScreenLayoutEngine
                             timeWindowStart: timeWindowStart,
                             timeWindowEnd: timeWindowEnd,
                             fadeInMs: element.FadeInMs,
-                            fadeOutMs: element.FadeOutMs);
+                            fadeOutMs: element.FadeOutMs,
+                            fontFile: string.IsNullOrWhiteSpace(element.ContentPath) ? null : element.ContentPath);
 
                         filterSteps.Add(drawTextFilter.Filter);
                     }

@@ -67,4 +67,61 @@ public class ScreenLayoutFilterTests
         var raw = new ScreenLayoutRawFilter("drawtext=text='test':x=0:y=0");
         raw.Filter.ShouldBe("drawtext=text='test':x=0:y=0");
     }
+
+    [Test]
+    public void ScreenLayoutDrawTextFilter_Should_Format_FontPath_With_Windows_Drive_Letter()
+    {
+        var filter = new ScreenLayoutDrawTextFilter(
+            "Texto de Teste",
+            10,
+            20,
+            fontFile: @"C:\Users\x\font.ttf");
+
+        filter.Filter.ShouldContain("fontfile='C\\:/Users/x/font.ttf'");
+        filter.Filter.ShouldContain("text='Texto de Teste'");
+        filter.FontFile.ShouldBe(@"C:\Users\x\font.ttf");
+        filter.FontPath.ShouldBe(@"C:\Users\x\font.ttf");
+    }
+
+    [Test]
+    public void ScreenLayoutDrawTextFilter_EscapeFontPath_Should_Normalize_Windows_Drive_Letter_And_Slashes()
+    {
+        ScreenLayoutDrawTextFilter.EscapeFontPath(@"C:\Users\x\font.ttf")
+            .ShouldBe(@"C\:/Users/x/font.ttf");
+
+        ScreenLayoutDrawTextFilter.EscapeFontPath(@"D:\Fonts\Arial Black.ttf")
+            .ShouldBe(@"D\:/Fonts/Arial Black.ttf");
+
+        ScreenLayoutDrawTextFilter.EscapeFontPath(@"C:/Windows/Fonts/arial.ttf")
+            .ShouldBe(@"C\:/Windows/Fonts/arial.ttf");
+
+        ScreenLayoutDrawTextFilter.EscapeFontPath(@"C\:/Users/x/font.ttf")
+            .ShouldBe(@"C\:/Users/x/font.ttf");
+    }
+
+    [Test]
+    public void ScreenLayoutDrawTextFilter_EscapeFontPath_Should_Preserve_Relative_And_Unix_Paths()
+    {
+        ScreenLayoutDrawTextFilter.EscapeFontPath("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+            .ShouldBe("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
+
+        ScreenLayoutDrawTextFilter.EscapeFontPath(@"fonts\custom\arial.ttf")
+            .ShouldBe("fonts/custom/arial.ttf");
+
+        ScreenLayoutDrawTextFilter.EscapeFontPath("arial.ttf")
+            .ShouldBe("arial.ttf");
+    }
+
+    [Test]
+    public void ScreenLayoutDrawTextFilter_Should_Omit_FontFile_When_Null_Or_Empty()
+    {
+        var filterNull = new ScreenLayoutDrawTextFilter("Title", 0, 0, fontFile: null);
+        filterNull.Filter.ShouldNotContain("fontfile=");
+
+        var filterEmpty = new ScreenLayoutDrawTextFilter("Title", 0, 0, fontFile: string.Empty);
+        filterEmpty.Filter.ShouldNotContain("fontfile=");
+
+        var filterWhitespace = new ScreenLayoutDrawTextFilter("Title", 0, 0, fontFile: "   ");
+        filterWhitespace.Filter.ShouldNotContain("fontfile=");
+    }
 }
