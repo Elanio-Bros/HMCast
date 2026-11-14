@@ -716,7 +716,7 @@ public class ScreenLayoutHandlerTests
         _customPageRenderer.GetStatusByHash("test_hash_123").Returns(
             new CustomPageRenderResult("test_hash_123", CustomPageRenderStatus.Pending, null, true));
 
-        var handler = new ReRenderCustomPageHandler(_customPageRenderer);
+        var handler = new ReRenderCustomPageHandler(_customPageRenderer, NullLogger<ReRenderCustomPageHandler>.Instance);
         CustomPageRenderResult result = await handler.Handle(new ReRenderCustomPage(request), CancellationToken.None);
 
         result.ShouldNotBeNull();

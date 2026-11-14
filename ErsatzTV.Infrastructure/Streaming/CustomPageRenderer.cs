@@ -303,7 +303,14 @@ html, body {{
             {
                 if (Directory.Exists(tempFramesDir))
                 {
-                    try { Directory.Delete(tempFramesDir, true); } catch { }
+                    try
+                    {
+                        Directory.Delete(tempFramesDir, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug(ex, "Falha ao remover diretório temporário de frames {Path}", tempFramesDir);
+                    }
                 }
             }
         }
