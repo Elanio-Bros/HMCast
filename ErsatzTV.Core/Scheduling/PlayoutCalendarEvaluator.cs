@@ -4,13 +4,28 @@ using System.Linq;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using LanguageExt;
+using static LanguageExt.Prelude;
 
 namespace ErsatzTV.Core.Scheduling;
 
 public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
 {
-    public bool IsPlayoutActive(Playout playout, DateTimeOffset currentTime) =>
-        GetPlayoutStatus(playout, currentTime) == PlayoutRuntimeStatus.ActiveInTransmission;
+    public IReadOnlyList<PlayoutWindow> GetActiveWindows(Playout playout, DateTimeOffset rangeStart, DateTimeOffset rangeEnd) =>
+        PlayoutWindows.For(playout, rangeStart, rangeEnd);
+
+    public bool IsPlayoutActive(Playout playout, DateTimeOffset currentTime)
+    {
+        if (playout is null || !playout.IsEnabled || playout.CompletedAt.HasValue)
+        {
+            return false;
+        }
+
+        DateTimeOffset dayStart = new DateTimeOffset(currentTime.Year, currentTime.Month, currentTime.Day, 0, 0, 0, currentTime.Offset);
+        DateTimeOffset rangeStart = dayStart.AddDays(-1);
+        DateTimeOffset rangeEnd = dayStart.AddDays(2);
+        IReadOnlyList<PlayoutWindow> windows = PlayoutWindows.For(playout, rangeStart, rangeEnd);
+        return windows.Any(w => w.Contains(currentTime));
+    }
 
     public PlayoutRuntimeStatus GetPlayoutStatus(Playout playout, DateTimeOffset currentTime)
     {
@@ -19,9 +34,31 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             return PlayoutRuntimeStatus.Disabled;
         }
 
-        if (playout.CalendarMode == PlayoutCalendarMode.SempreAtivo)
+        if (playout.CompletedAt.HasValue)
+        {
+            return PlayoutRuntimeStatus.OutOfPeriod;
+        }
+
+        // Janela local ao redor de currentTime preservando o offset original
+        DateTimeOffset dayStart = new DateTimeOffset(currentTime.Year, currentTime.Month, currentTime.Day, 0, 0, 0, currentTime.Offset);
+        DateTimeOffset checkStart = dayStart.AddDays(-1);
+        DateTimeOffset checkEnd = dayStart.AddDays(2);
+        IReadOnlyList<PlayoutWindow> windows = PlayoutWindows.For(playout, checkStart, checkEnd);
+
+        if (windows.Any(w => w.Contains(currentTime)))
         {
             return PlayoutRuntimeStatus.ActiveInTransmission;
+        }
+
+        if (playout.CalendarMode == PlayoutCalendarMode.SempreAtivo)
+        {
+            // Se for SempreAtivo com janela diária, verifica se a janela de hoje ainda vai começar
+            if (windows.Any(w => w.Start > currentTime && w.Start.Date == dayStart.Date))
+            {
+                return PlayoutRuntimeStatus.ScheduledFuture;
+            }
+
+            return PlayoutRuntimeStatus.OutOfPeriod;
         }
 
         if (playout.CalendarRules is null || playout.CalendarRules.Count == 0)
@@ -29,11 +66,14 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             return PlayoutRuntimeStatus.ActiveInTransmission;
         }
 
-        bool hasFuture = false;
+        bool isSchedule = playout.ProgramScheduleId.HasValue ||
+                          playout.ProgramSchedule != null ||
+                          (playout.SourceKind == ProgramScheduleSourceKind.Schedule && playout.SourceId.HasValue);
 
+        bool hasFuture = false;
         foreach (PlayoutCalendarRule rule in playout.CalendarRules)
         {
-            // 1. Faixa de datas específica com ano
+            // 1. Data com ano no futuro
             if (rule.StartDate.HasValue && currentTime < rule.StartDate.Value)
             {
                 hasFuture = true;
@@ -47,10 +87,7 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
 
             // 2. Dias da semana (Bitmask)
             var dayFlag = (CalendarDayOfWeek)(1 << (int)currentTime.DayOfWeek);
-            if ((rule.DaysOfWeek & dayFlag) == 0)
-            {
-                continue;
-            }
+            bool dayMatches = (rule.DaysOfWeek & dayFlag) != 0;
 
             // 3. Faixa sazonal recorrente sem ano
             if (rule.RecurringStartMonth.HasValue && rule.RecurringStartDay.HasValue)
@@ -62,7 +99,6 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
 
                 DateTime start;
                 DateTime end;
-
                 bool wrapsYear = endMonth < startMonth || (endMonth == startMonth && endDay < startDay);
                 if (wrapsYear)
                 {
@@ -83,7 +119,7 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
                     end = new DateTime(currentTime.Year, endMonth, endDay, 23, 59, 59);
                 }
 
-                DateTime currentDt = currentTime.DateTime;
+                DateTime currentDt = new DateTime(currentTime.Year, currentTime.Month, currentTime.Day, currentTime.Hour, currentTime.Minute, currentTime.Second);
 
                 if (currentDt < start)
                 {
@@ -97,21 +133,16 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
                 }
             }
 
-            // 4. Janela de horários diários
-            TimeSpan timeOfDay = currentTime.TimeOfDay;
-            if (rule.DailyStartTime.HasValue && timeOfDay < rule.DailyStartTime.Value)
+            // 4. Janela de horários diários no mesmo dia
+            TimeSpan? dailyStart = isSchedule
+                ? null
+                : (playout.DailyStartTime ?? rule.DailyStartTime);
+
+            if (dayMatches && dailyStart.HasValue && currentTime.TimeOfDay < dailyStart.Value)
             {
                 hasFuture = true;
                 continue;
             }
-
-            if (rule.DailyEndTime.HasValue && timeOfDay > rule.DailyEndTime.Value)
-            {
-                continue;
-            }
-
-            // Atendeu a todos os critérios da regra
-            return PlayoutRuntimeStatus.ActiveInTransmission;
         }
 
         return hasFuture ? PlayoutRuntimeStatus.ScheduledFuture : PlayoutRuntimeStatus.OutOfPeriod;
