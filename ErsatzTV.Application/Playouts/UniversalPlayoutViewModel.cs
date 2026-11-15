@@ -16,5 +16,12 @@ public record UniversalPlayoutViewModel(
     int? ScreenLayoutId,
     PlayoutCalendarMode CalendarMode,
     List<PlayoutCalendarRuleDto> CalendarRules,
-    bool IsEnabled
+    bool IsEnabled,
+    PlayoutPlaybackOrder PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+    PlayoutWindowEndBehavior WindowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual,
+    int? FolderLibraryId = null,
+    string Folder = null,
+    TimeSpan? DailyStartTime = null,
+    TimeSpan? DailyEndTime = null,
+    DateTimeOffset? CompletedAt = null
 );

@@ -34,7 +34,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.AlwaysActive
+            CalendarMode = PlayoutCalendarMode.SempreAtivo
         };
 
         var status = _evaluator.GetPlayoutStatus(playout, DateTimeOffset.UtcNow);
@@ -50,7 +50,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.DateRange,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -73,7 +73,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.DateRange,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -96,7 +96,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.DateRange,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -123,7 +123,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.SpecificDaysOfWeek,
+            CalendarMode = PlayoutCalendarMode.DiasDaSemana,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -144,7 +144,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.SpecificDaysOfWeek,
+            CalendarMode = PlayoutCalendarMode.DiasDaSemana,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -176,7 +176,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.RecurringAnnual,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -217,7 +217,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.RecurringAnnual,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -250,7 +250,7 @@ public class PlayoutCalendarEvaluatorTests
         var playout = new Playout
         {
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.CustomRules,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -279,14 +279,14 @@ public class PlayoutCalendarEvaluatorTests
         {
             Id = 1,
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.AlwaysActive
+            CalendarMode = PlayoutCalendarMode.SempreAtivo
         };
 
         var holidayPlayout = new Playout
         {
             Id = 2,
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.CustomRules,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()
@@ -318,14 +318,14 @@ public class PlayoutCalendarEvaluatorTests
         {
             Id = 1,
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.AlwaysActive
+            CalendarMode = PlayoutCalendarMode.SempreAtivo
         };
 
         var dayOfWeekPlayout = new Playout
         {
             Id = 2,
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.SpecificDaysOfWeek,
+            CalendarMode = PlayoutCalendarMode.DiasDaSemana,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new() { DaysOfWeek = CalendarDayOfWeek.Saturday | CalendarDayOfWeek.Sunday }
@@ -336,7 +336,7 @@ public class PlayoutCalendarEvaluatorTests
         {
             Id = 3,
             IsEnabled = true,
-            CalendarMode = PlayoutCalendarMode.DateRange,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
             CalendarRules = new List<PlayoutCalendarRule>
             {
                 new()

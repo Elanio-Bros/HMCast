@@ -8,5 +8,6 @@ public enum ProgramScheduleSourceKind
     Collection = 3,
     MediaItem = 4,
     ExternalCollection = 5,
-    ExternalJson = 6
+    ExternalJson = 6,
+    Folder = 7
 }

@@ -53,40 +53,32 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
             return PlayoutBuildResult.Empty;
         }
 
-        // Aplicar regras dos 4 modos de PlayoutDeliveryMode (HMCast 3.0)
+        // Aplicar regras de DeliveryMode e PlaybackOrder (HMCast 3.0, D17)
         int itemIndex = 0;
 
-        switch (playout.DeliveryMode)
+        if (playout.PlaybackOrder == PlayoutPlaybackOrder.Aleatorio)
         {
-            case PlayoutDeliveryMode.Shuffle:
-                var random = new Random(playout.Seed);
-                mediaItems = mediaItems.OrderBy(_ => random.Next()).ToList();
-                break;
+            var random = new Random(playout.Seed);
+            mediaItems = mediaItems.OrderBy(_ => random.Next()).ToList();
+        }
+        else
+        {
+            // Sequencial: Retoma a reprodução a partir do último item tocado
+            if (referenceData?.ExistingItems?.Count > 0)
+            {
+                int? lastMediaId = referenceData.ExistingItems
+                    .OrderBy(i => i.Finish)
+                    .LastOrDefault()?.MediaItemId;
 
-            case PlayoutDeliveryMode.Conseguinte:
-                // Retoma a reprodução sequencial a partir do último item tocado
-                if (referenceData?.ExistingItems?.Count > 0)
+                if (lastMediaId.HasValue)
                 {
-                    int? lastMediaId = referenceData.ExistingItems
-                        .OrderBy(i => i.Finish)
-                        .LastOrDefault()?.MediaItemId;
-
-                    if (lastMediaId.HasValue)
+                    int found = mediaItems.FindIndex(m => m.Id == lastMediaId.Value);
+                    if (found >= 0)
                     {
-                        int found = mediaItems.FindIndex(m => m.Id == lastMediaId.Value);
-                        if (found >= 0)
-                        {
-                            itemIndex = (found + 1) % mediaItems.Count;
-                        }
+                        itemIndex = (found + 1) % mediaItems.Count;
                     }
                 }
-                break;
-
-            case PlayoutDeliveryMode.PlayOnce:
-            case PlayoutDeliveryMode.Loop:
-            default:
-                // Modo sequencial / loop padrão iniciando do índice 0
-                break;
+            }
         }
 
         DateTimeOffset current = start;

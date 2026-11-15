@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using ErsatzTV.Core.Domain.Scheduling;
 
 namespace ErsatzTV.Core.Domain;
@@ -23,8 +24,32 @@ public class Playout
     // Física do Tempo
     public ChannelPlayoutMode PlayoutMode { get; set; }
 
-    // Modos de Entrega para Fontes Diretas
+    // Modos de Entrega para Fontes Diretas (D17)
     public PlayoutDeliveryMode DeliveryMode { get; set; } = PlayoutDeliveryMode.Loop;
+
+    // Ordem de Reprodução para Fontes Diretas (D17)
+    public PlayoutPlaybackOrder PlaybackOrder { get; set; } = PlayoutPlaybackOrder.Sequencial;
+
+    // Fim da Janela de Exibição (D15)
+    public PlayoutWindowEndBehavior WindowEndBehavior { get; set; } = PlayoutWindowEndBehavior.TerminarItemAtual;
+
+    [NotMapped]
+    public PlayoutWindowEndBehavior FimDaJanela
+    {
+        get => WindowEndBehavior;
+        set => WindowEndBehavior = value;
+    }
+
+    // Conclusão de Playout PlayOnce (D19: nulo = não concluído)
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    // Origem Pasta (D18)
+    public int? FolderLibraryId { get; set; }
+    public string Folder { get; set; }
+
+    // Janela diária opcional no nível do Playout (D15)
+    public TimeSpan? DailyStartTime { get; set; }
+    public TimeSpan? DailyEndTime { get; set; }
 
     // Horizonte de Construção da Grade
     public int DaysToBuild { get; set; } = 2;
@@ -34,7 +59,7 @@ public class Playout
     public ScreenLayout ScreenLayout { get; set; }
 
     // Regras de Calendário e Vigência
-    public PlayoutCalendarMode CalendarMode { get; set; } = PlayoutCalendarMode.AlwaysActive;
+    public PlayoutCalendarMode CalendarMode { get; set; } = PlayoutCalendarMode.SempreAtivo;
     public List<PlayoutCalendarRule> CalendarRules { get; set; } = new();
 
     public List<PlayoutItem> Items { get; set; }

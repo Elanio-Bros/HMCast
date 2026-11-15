@@ -201,7 +201,8 @@ public class UniversalPlayoutRouterTests
             Id = 11,
             SourceId = 88,
             SourceKind = ProgramScheduleSourceKind.Collection,
-            DeliveryMode = PlayoutDeliveryMode.Shuffle,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Aleatorio,
             Seed = 42,
             DaysToBuild = 1,
             ProgramSchedule = null
@@ -274,7 +275,7 @@ public class UniversalPlayoutRouterTests
     }
 
     [Test]
-    public async Task RouteAndBuild_DirectSource_With_Conseguinte_Should_Resume_From_Last_Item()
+    public async Task RouteAndBuild_DirectSource_With_Sequencial_Should_Resume_From_Last_Item()
     {
         var directBuilder = new DirectSourcePlayoutBuilder(_mediaCollectionRepository, _directBuilderLogger);
         var router = new UniversalPlayoutRouter(_playoutBuilder, _sequentialPlayoutBuilder, directBuilder, _routerLogger);
@@ -302,7 +303,8 @@ public class UniversalPlayoutRouterTests
             Id = 13,
             SourceId = 111,
             SourceKind = ProgramScheduleSourceKind.Collection,
-            DeliveryMode = PlayoutDeliveryMode.Conseguinte,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
             DaysToBuild = 1,
             ProgramSchedule = null
         };
@@ -322,7 +324,7 @@ public class UniversalPlayoutRouterTests
         foreach (PlayoutBuildResult buildResult in result.RightToSeq())
         {
             buildResult.AddedItems.Count.ShouldBeGreaterThan(0);
-            // O próximo conseguinte após 802 é o 803
+            // O próximo sequencial após 802 é o 803
             buildResult.AddedItems[0].MediaItemId.ShouldBe(803);
         }
     }

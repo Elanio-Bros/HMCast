@@ -54,7 +54,14 @@ public class GetUniversalPlayoutByIdHandler(IDbContextFactory<TvContext> dbConte
             playout.ScreenLayoutId,
             playout.CalendarMode,
             calendarRules,
-            playout.IsEnabled
+            playout.IsEnabled,
+            playout.PlaybackOrder,
+            playout.WindowEndBehavior,
+            playout.FolderLibraryId,
+            playout.Folder,
+            playout.DailyStartTime,
+            playout.DailyEndTime,
+            playout.CompletedAt
         );
     }
 }

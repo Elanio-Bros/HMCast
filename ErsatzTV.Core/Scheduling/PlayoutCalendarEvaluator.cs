@@ -19,7 +19,7 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             return PlayoutRuntimeStatus.Disabled;
         }
 
-        if (playout.CalendarMode == PlayoutCalendarMode.AlwaysActive)
+        if (playout.CalendarMode == PlayoutCalendarMode.SempreAtivo)
         {
             return PlayoutRuntimeStatus.ActiveInTransmission;
         }
@@ -137,10 +137,8 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
         Playout selected = active
             .OrderByDescending(p => p.CalendarMode switch
             {
-                PlayoutCalendarMode.CustomRules => 5,
-                PlayoutCalendarMode.DateRange => 4,
-                PlayoutCalendarMode.RecurringAnnual => 3,
-                PlayoutCalendarMode.SpecificDaysOfWeek => 2,
+                PlayoutCalendarMode.DatasEspecificas => 3,
+                PlayoutCalendarMode.DiasDaSemana => 2,
                 _ => 1
             })
             .FirstOrDefault();

@@ -147,7 +147,7 @@ public class UniversalPlayoutTests
             PlayoutDeliveryMode.Loop,
             DaysToBuild: 2,
             ScreenLayoutId: _testScreenLayout.Id,
-            PlayoutCalendarMode.AlwaysActive,
+            PlayoutCalendarMode.SempreAtivo,
             new List<PlayoutCalendarRuleDto>(),
             IsEnabled: true
         );
@@ -217,12 +217,13 @@ public class UniversalPlayoutTests
             ProgramScheduleSourceKind.Collection,
             _testCollection.Id,
             string.Empty,
-            PlayoutDeliveryMode.Shuffle,
+            PlayoutDeliveryMode.Loop,
             DaysToBuild: 3,
             ScreenLayoutId: _testScreenLayout.Id,
-            PlayoutCalendarMode.AlwaysActive,
+            PlayoutCalendarMode.SempreAtivo,
             new List<PlayoutCalendarRuleDto>(),
-            IsEnabled: true
+            IsEnabled: true,
+            PlaybackOrder: PlayoutPlaybackOrder.Aleatorio
         );
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -242,7 +243,8 @@ public class UniversalPlayoutTests
         playout.ChannelId.ShouldBe(_testChannel.Id);
         playout.SourceKind.ShouldBe(ProgramScheduleSourceKind.Collection);
         playout.SourceId.ShouldBe(_testCollection.Id);
-        playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.Shuffle);
+        playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.Loop);
+        playout.PlaybackOrder.ShouldBe(PlayoutPlaybackOrder.Aleatorio);
         playout.DaysToBuild.ShouldBe(3);
     }
 
@@ -254,12 +256,13 @@ public class UniversalPlayoutTests
             ProgramScheduleSourceKind.Playlist,
             _testPlaylist.Id,
             string.Empty,
-            PlayoutDeliveryMode.Conseguinte,
+            PlayoutDeliveryMode.Loop,
             DaysToBuild: 1,
             ScreenLayoutId: null,
-            PlayoutCalendarMode.AlwaysActive,
+            PlayoutCalendarMode.SempreAtivo,
             new List<PlayoutCalendarRuleDto>(),
-            IsEnabled: true
+            IsEnabled: true,
+            PlaybackOrder: PlayoutPlaybackOrder.Sequencial
         );
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -279,7 +282,8 @@ public class UniversalPlayoutTests
         playout.SourceKind.ShouldBe(ProgramScheduleSourceKind.Playlist);
         playout.SourceId.ShouldBe(_testPlaylist.Id);
         playout.ScheduleKind.ShouldBe(PlayoutScheduleKind.Sequential);
-        playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.Conseguinte);
+        playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.Loop);
+        playout.PlaybackOrder.ShouldBe(PlayoutPlaybackOrder.Sequencial);
     }
 
     [Test]
@@ -293,7 +297,7 @@ public class UniversalPlayoutTests
             PlayoutDeliveryMode.Loop,
             DaysToBuild: 4,
             ScreenLayoutId: _testScreenLayout.Id,
-            PlayoutCalendarMode.AlwaysActive,
+            PlayoutCalendarMode.SempreAtivo,
             new List<PlayoutCalendarRuleDto>(),
             IsEnabled: true
         );
@@ -355,7 +359,7 @@ public class UniversalPlayoutTests
             PlayoutDeliveryMode.PlayOnce,
             DaysToBuild: 5,
             ScreenLayoutId: _testScreenLayout.Id,
-            PlayoutCalendarMode.SpecificDaysOfWeek,
+            PlayoutCalendarMode.DiasDaSemana,
             rules,
             IsEnabled: false
         );
@@ -378,7 +382,7 @@ public class UniversalPlayoutTests
         playout.DaysToBuild.ShouldBe(5);
         playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.PlayOnce);
         playout.ScreenLayoutId.ShouldBe(_testScreenLayout.Id);
-        playout.CalendarMode.ShouldBe(PlayoutCalendarMode.SpecificDaysOfWeek);
+        playout.CalendarMode.ShouldBe(PlayoutCalendarMode.DiasDaSemana);
         playout.IsEnabled.ShouldBeFalse();
 
         playout.CalendarRules.Count.ShouldBe(2);
@@ -394,6 +398,68 @@ public class UniversalPlayoutTests
         rule2.DaysOfWeek.ShouldBe(CalendarDayOfWeek.Saturday | CalendarDayOfWeek.Sunday);
         rule2.DailyStartTime.ShouldBe(new TimeSpan(12, 0, 0));
         rule2.DailyEndTime.ShouldBe(new TimeSpan(16, 0, 0));
+    }
+
+    [Test]
+    public async Task CreateUniversalPlayout_With_Folder_Source_And_New_Properties_Should_Persist_Correctly()
+    {
+        var command = new CreateUniversalPlayout(
+            _testChannel.Id,
+            ProgramScheduleSourceKind.Folder,
+            _testLibrary.Id,
+            string.Empty,
+            PlayoutDeliveryMode.Loop,
+            DaysToBuild: 3,
+            ScreenLayoutId: _testScreenLayout.Id,
+            PlayoutCalendarMode.DatasEspecificas,
+            new List<PlayoutCalendarRuleDto>(),
+            IsEnabled: true,
+            PlaybackOrder: PlayoutPlaybackOrder.Sequencial,
+            WindowEndBehavior: PlayoutWindowEndBehavior.CortarNoHorario,
+            FolderLibraryId: _testLibrary.Id,
+            Folder: "Filmes/Acao",
+            DailyStartTime: new TimeSpan(14, 0, 0),
+            DailyEndTime: new TimeSpan(22, 0, 0),
+            CompletedAt: null
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        int playoutId = 0;
+        foreach (CreatePlayoutResponse response in result.RightToSeq())
+        {
+            playoutId = response.PlayoutId;
+            playoutId.ShouldBeGreaterThan(0);
+        }
+
+        await using TvContext verifyContext = _contextFactory.CreateDbContext();
+        Playout? playout = await verifyContext.Playouts.FirstOrDefaultAsync(p => p.Id == playoutId);
+
+        playout.ShouldNotBeNull();
+        playout.ChannelId.ShouldBe(_testChannel.Id);
+        playout.SourceKind.ShouldBe(ProgramScheduleSourceKind.Folder);
+        playout.SourceId.ShouldBe(_testLibrary.Id);
+        playout.FolderLibraryId.ShouldBe(_testLibrary.Id);
+        playout.Folder.ShouldBe("Filmes/Acao");
+        playout.DeliveryMode.ShouldBe(PlayoutDeliveryMode.Loop);
+        playout.PlaybackOrder.ShouldBe(PlayoutPlaybackOrder.Sequencial);
+        playout.WindowEndBehavior.ShouldBe(PlayoutWindowEndBehavior.CortarNoHorario);
+        playout.FimDaJanela.ShouldBe(PlayoutWindowEndBehavior.CortarNoHorario);
+        playout.DailyStartTime.ShouldBe(new TimeSpan(14, 0, 0));
+        playout.DailyEndTime.ShouldBe(new TimeSpan(22, 0, 0));
+        playout.CompletedAt.ShouldBeNull();
+        playout.CalendarMode.ShouldBe(PlayoutCalendarMode.DatasEspecificas);
+
+        // Testar conclusão (CompletedAt)
+        var completedTime = DateTimeOffset.UtcNow;
+        playout.CompletedAt = completedTime;
+        await verifyContext.SaveChangesAsync();
+
+        await using TvContext verifyContext2 = _contextFactory.CreateDbContext();
+        Playout? updated = await verifyContext2.Playouts.FirstOrDefaultAsync(p => p.Id == playoutId);
+        updated.ShouldNotBeNull();
+        updated.CompletedAt.ShouldBe(completedTime);
     }
 
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>

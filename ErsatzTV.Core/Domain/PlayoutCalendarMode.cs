@@ -2,9 +2,7 @@ namespace ErsatzTV.Core.Domain;
 
 public enum PlayoutCalendarMode
 {
-    AlwaysActive = 0,
-    SpecificDaysOfWeek = 1,
-    DateRange = 2,
-    RecurringAnnual = 3,
-    CustomRules = 4
+    SempreAtivo = 0,
+    DiasDaSemana = 1,
+    DatasEspecificas = 2
 }

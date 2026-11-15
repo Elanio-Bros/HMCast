@@ -1877,7 +1877,16 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                     b.Property<int>("ChannelId")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<TimeSpan?>("DailyEndTime")
+                        .HasColumnType("time(6)");
+
                     b.Property<TimeSpan?>("DailyRebuildTime")
+                        .HasColumnType("time(6)");
+
+                    b.Property<TimeSpan?>("DailyStartTime")
                         .HasColumnType("time(6)");
 
                     b.Property<int>("DaysToBuild")
@@ -1886,11 +1895,20 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                     b.Property<int>("DeliveryMode")
                         .HasColumnType("int");
 
+                    b.Property<string>("Folder")
+                        .HasColumnType("longtext");
+
+                    b.Property<int?>("FolderLibraryId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<DateTimeOffset?>("OnDemandCheckpoint")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("PlaybackOrder")
+                        .HasColumnType("int");
 
                     b.Property<int>("PlayoutMode")
                         .HasColumnType("int");
@@ -1914,6 +1932,9 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("SourceKind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WindowEndBehavior")
                         .HasColumnType("int");
 
                     b.HasKey("Id");

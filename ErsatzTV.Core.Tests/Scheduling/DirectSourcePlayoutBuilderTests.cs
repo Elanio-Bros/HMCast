@@ -154,7 +154,7 @@ public class DirectSourcePlayoutBuilderTests
     }
 
     [Test]
-    public async Task Build_Should_Continue_Sequentially_When_DeliveryMode_Is_Conseguinte()
+    public async Task Build_Should_Continue_Sequentially_When_PlaybackOrder_Is_Sequencial()
     {
         var movie1 = new Movie
         {
@@ -175,7 +175,8 @@ public class DirectSourcePlayoutBuilderTests
             Id = 4,
             SourceId = 60,
             SourceKind = ProgramScheduleSourceKind.Collection,
-            DeliveryMode = PlayoutDeliveryMode.Conseguinte,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
             DaysToBuild = 1
         };
 
@@ -200,13 +201,13 @@ public class DirectSourcePlayoutBuilderTests
         foreach (PlayoutBuildResult buildResult in result.RightToSeq())
         {
             buildResult.AddedItems.Count.ShouldBeGreaterThan(0);
-            // O primeiro item adicionado deve ser o 302 (o próximo conseguinte)
+            // O primeiro item adicionado deve ser o 302 (o próximo sequencial)
             buildResult.AddedItems[0].MediaItemId.ShouldBe(302);
         }
     }
 
     [Test]
-    public async Task Build_Should_Shuffle_Items_When_DeliveryMode_Is_Shuffle()
+    public async Task Build_Should_Shuffle_Items_When_PlaybackOrder_Is_Aleatorio()
     {
         var movies = Enumerable.Range(1, 10).Select(i => new Movie
         {
@@ -221,7 +222,8 @@ public class DirectSourcePlayoutBuilderTests
             Id = 5,
             SourceId = 70,
             SourceKind = ProgramScheduleSourceKind.Collection,
-            DeliveryMode = PlayoutDeliveryMode.Shuffle,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Aleatorio,
             Seed = 42,
             DaysToBuild = 1
         };

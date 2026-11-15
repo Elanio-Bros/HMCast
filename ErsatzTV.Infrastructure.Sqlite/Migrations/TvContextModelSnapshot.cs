@@ -1788,7 +1788,16 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<int>("ChannelId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeSpan?>("DailyEndTime")
+                        .HasColumnType("TEXT");
+
                     b.Property<TimeSpan?>("DailyRebuildTime")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeSpan?>("DailyStartTime")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("DaysToBuild")
@@ -1797,11 +1806,20 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<int>("DeliveryMode")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Folder")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FolderLibraryId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset?>("OnDemandCheckpoint")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("PlaybackOrder")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("PlayoutMode")
                         .HasColumnType("INTEGER");
@@ -1825,6 +1843,9 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("SourceKind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WindowEndBehavior")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

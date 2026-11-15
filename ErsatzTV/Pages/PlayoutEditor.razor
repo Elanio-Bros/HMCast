@@ -127,8 +127,17 @@
                 <MudSelect T="PlayoutDeliveryMode" @bind-Value="_deliveryMode">
                     <MudSelectItem Value="PlayoutDeliveryMode.Loop">Loop Contínuo (Reinicia automaticamente ao terminar)</MudSelectItem>
                     <MudSelectItem Value="PlayoutDeliveryMode.PlayOnce">Tocar Uma Vez (Interrompe ao final da lista)</MudSelectItem>
-                    <MudSelectItem Value="PlayoutDeliveryMode.Conseguinte">Conseguinte / Sequencial Contínuo</MudSelectItem>
-                    <MudSelectItem Value="PlayoutDeliveryMode.Shuffle">Aleatório / Shuffle</MudSelectItem>
+                </MudSelect>
+            </MudStack>
+
+            <!-- Ordem de Reprodução -->
+            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                <div class="d-flex">
+                    <MudText Style="font-weight: 600;">Ordem de Reprodução</MudText>
+                </div>
+                <MudSelect T="PlayoutPlaybackOrder" @bind-Value="_playbackOrder">
+                    <MudSelectItem Value="PlayoutPlaybackOrder.Sequencial">Sequencial</MudSelectItem>
+                    <MudSelectItem Value="PlayoutPlaybackOrder.Aleatorio">Aleatório</MudSelectItem>
                 </MudSelect>
             </MudStack>
 
@@ -166,12 +175,13 @@
                     <MudText Style="font-weight: 600;">Vigência de Calendário</MudText>
                 </div>
                 <MudSelect T="PlayoutCalendarMode" @bind-Value="_calendarMode">
-                    <MudSelectItem Value="PlayoutCalendarMode.AlwaysActive">Sempre Ativo (Transmissão contínua ano todo)</MudSelectItem>
-                    <MudSelectItem Value="PlayoutCalendarMode.CustomRules">Regras Específicas (Dias da semana, períodos e horários)</MudSelectItem>
+                    <MudSelectItem Value="PlayoutCalendarMode.SempreAtivo">Sempre Ativo (Transmissão contínua ano todo)</MudSelectItem>
+                    <MudSelectItem Value="PlayoutCalendarMode.DiasDaSemana">Dias da Semana</MudSelectItem>
+                    <MudSelectItem Value="PlayoutCalendarMode.DatasEspecificas">Datas Específicas</MudSelectItem>
                 </MudSelect>
             </MudStack>
 
-            @if (_calendarMode == PlayoutCalendarMode.CustomRules)
+            @if (_calendarMode != PlayoutCalendarMode.SempreAtivo)
             {
                 <MudPaper Class="pa-4 mb-6" Elevation="1" Style="border-left: 3px solid var(--mud-palette-primary);">
                     <div class="d-flex justify-space-between align-center mb-3">
@@ -243,9 +253,10 @@
     private LocalLibraryViewModel _selectedLibrary;
     private MediaCollectionViewModel _selectedCollection;
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
+    private PlayoutPlaybackOrder _playbackOrder = PlayoutPlaybackOrder.Sequencial;
     private int _daysToBuild = 2;
     private int? _selectedScreenLayoutId;
-    private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.AlwaysActive;
+    private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.SempreAtivo;
     private bool _isEnabled = true;
 
     private List<ChannelViewModel> _channels = [];
@@ -368,7 +379,8 @@
                 _selectedScreenLayoutId,
                 _calendarMode,
                 _calendarRules,
-                _isEnabled
+                _isEnabled,
+                _playbackOrder
             );
 
             var result = await Mediator.Send(command, _cts.Token);

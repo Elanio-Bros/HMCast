@@ -29,7 +29,14 @@ public record CreateUniversalPlayout(
     int? ScreenLayoutId,
     PlayoutCalendarMode CalendarMode,
     List<PlayoutCalendarRuleDto> CalendarRules,
-    bool IsEnabled = true
+    bool IsEnabled = true,
+    PlayoutPlaybackOrder PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+    PlayoutWindowEndBehavior WindowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual,
+    int? FolderLibraryId = null,
+    string Folder = null,
+    TimeSpan? DailyStartTime = null,
+    TimeSpan? DailyEndTime = null,
+    DateTimeOffset? CompletedAt = null
 ) : IRequest<Either<BaseError, CreatePlayoutResponse>>;
 
 public record TogglePlayoutEnabled(int PlayoutId, bool IsEnabled)

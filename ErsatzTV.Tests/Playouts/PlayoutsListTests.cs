@@ -200,7 +200,7 @@ public class PlayoutsListTests
                 ChannelId = _testChannel.Id,
                 ProgramScheduleId = _testSchedule.Id,
                 ScheduleKind = PlayoutScheduleKind.Classic,
-                CalendarMode = PlayoutCalendarMode.AlwaysActive,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
                 IsEnabled = true,
                 CalendarRules = []
             };
@@ -230,7 +230,7 @@ public class PlayoutsListTests
                 ChannelId = _testChannel.Id,
                 ProgramScheduleId = _testSchedule.Id,
                 ScheduleKind = PlayoutScheduleKind.Classic,
-                CalendarMode = PlayoutCalendarMode.DateRange,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
                 IsEnabled = true,
                 CalendarRules =
                 [
@@ -269,7 +269,7 @@ public class PlayoutsListTests
                 ChannelId = _testChannel.Id,
                 ProgramScheduleId = _testSchedule.Id,
                 ScheduleKind = PlayoutScheduleKind.Classic,
-                CalendarMode = PlayoutCalendarMode.DateRange,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
                 IsEnabled = true,
                 CalendarRules =
                 [
@@ -308,7 +308,7 @@ public class PlayoutsListTests
                 ChannelId = _testChannel.Id,
                 ProgramScheduleId = _testSchedule.Id,
                 ScheduleKind = PlayoutScheduleKind.Classic,
-                CalendarMode = PlayoutCalendarMode.AlwaysActive,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
                 IsEnabled = false,
                 CalendarRules = []
             };

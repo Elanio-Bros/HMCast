@@ -106,9 +106,13 @@
                                     <MudItem xs="12" sm="6">
                                         <MudSelect T="PlayoutDeliveryMode" @bind-Value="_deliveryMode" Label="@Loc["Label_DeliveryMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
                                             <MudSelectItem Value="PlayoutDeliveryMode.Loop">@Loc["Delivery_Loop"]</MudSelectItem>
-                                            <MudSelectItem Value="PlayoutDeliveryMode.Shuffle">@Loc["Delivery_Shuffle"]</MudSelectItem>
                                             <MudSelectItem Value="PlayoutDeliveryMode.PlayOnce">@Loc["Delivery_PlayOnce"]</MudSelectItem>
-                                            <MudSelectItem Value="PlayoutDeliveryMode.Conseguinte">@Loc["Delivery_Conseguinte"]</MudSelectItem>
+                                        </MudSelect>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect T="PlayoutPlaybackOrder" @bind-Value="_playbackOrder" Label="@Loc["Label_PlaybackOrder"]" Margin="Margin.Dense" Variant="Variant.Outlined">
+                                            <MudSelectItem Value="PlayoutPlaybackOrder.Sequencial">@Loc["PlaybackOrder_Sequencial"]</MudSelectItem>
+                                            <MudSelectItem Value="PlayoutPlaybackOrder.Aleatorio">@Loc["PlaybackOrder_Aleatorio"]</MudSelectItem>
                                         </MudSelect>
                                     </MudItem>
                                 }
@@ -132,13 +136,12 @@
                     <MudTabPanel Text="@Loc["Tab_Calendar"]" Icon="@Icons.Material.Filled.CalendarMonth">
                         <div class="pt-4">
                             <MudSelect T="PlayoutCalendarMode" @bind-Value="_calendarMode" Label="@Loc["Label_CalendarMode"]" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
-                                <MudSelectItem Value="PlayoutCalendarMode.AlwaysActive">@Loc["Calendar_AlwaysActive"]</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.SpecificDaysOfWeek">@Loc["Calendar_SpecificDaysOfWeek"]</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.DateRange">@Loc["Calendar_DateRange"]</MudSelectItem>
-                                <MudSelectItem Value="PlayoutCalendarMode.RecurringAnnual">@Loc["Calendar_RecurringAnnual"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.SempreAtivo">@Loc["Calendar_AlwaysActive"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.DiasDaSemana">@Loc["Calendar_SpecificDaysOfWeek"]</MudSelectItem>
+                                <MudSelectItem Value="PlayoutCalendarMode.DatasEspecificas">@Loc["Calendar_DateRange"]</MudSelectItem>
                             </MudSelect>
 
-                            @if (_calendarMode != PlayoutCalendarMode.AlwaysActive)
+                            @if (_calendarMode != PlayoutCalendarMode.SempreAtivo)
                             {
                                 <div class="d-flex justify-space-between align-center mb-3">
                                     <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_CalendarRules"]</MudText>
@@ -223,9 +226,11 @@
     private LocalLibraryViewModel _selectedLibrary;
     private MediaCollectionViewModel _selectedCollection;
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
+    private PlayoutPlaybackOrder _playbackOrder = PlayoutPlaybackOrder.Sequencial;
+    private PlayoutWindowEndBehavior _windowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual;
     private int _daysToBuild = 2;
     private int? _selectedScreenLayoutId;
-    private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.AlwaysActive;
+    private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.SempreAtivo;
     private bool _isEnabled = true;
     private List<PlayoutCalendarRuleDto> _calendarRules = [];
 
@@ -285,6 +290,8 @@
                         _selectedChannel = _channels.FirstOrDefault(c => c.Id == vm.ChannelId);
                         _sourceKind = vm.SourceKind;
                         _deliveryMode = vm.DeliveryMode;
+                        _playbackOrder = vm.PlaybackOrder;
+                        _windowEndBehavior = vm.WindowEndBehavior;
                         _daysToBuild = vm.DaysToBuild;
                         _selectedScreenLayoutId = vm.ScreenLayoutId;
                         _calendarMode = vm.CalendarMode;
@@ -396,7 +403,9 @@
                     _selectedScreenLayoutId,
                     _calendarMode,
                     _calendarRules,
-                    _isEnabled
+                    _isEnabled,
+                    _playbackOrder,
+                    _windowEndBehavior
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);
@@ -424,7 +433,9 @@
                     _selectedScreenLayoutId,
                     _calendarMode,
                     _calendarRules,
-                    _isEnabled
+                    _isEnabled,
+                    _playbackOrder,
+                    _windowEndBehavior
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);

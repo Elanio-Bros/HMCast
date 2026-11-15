@@ -26,7 +26,10 @@ internal static class Mapper
             playout.CalendarMode,
             playout.DeliveryMode,
             evaluator.GetPlayoutStatus(playout, currentTime),
-            playout.Channel.Mode);
+            playout.Channel.Mode,
+            playout.PlaybackOrder,
+            playout.WindowEndBehavior,
+            playout.CompletedAt);
 
     internal static PlayoutNameViewModel ProjectToViewModel(Playout playout) =>
         new(
@@ -44,7 +47,10 @@ internal static class Mapper
             playout.CalendarMode,
             playout.DeliveryMode,
             playout.IsEnabled ? PlayoutRuntimeStatus.ActiveInTransmission : PlayoutRuntimeStatus.Disabled,
-            playout.Channel.Mode);
+            playout.Channel.Mode,
+            playout.PlaybackOrder,
+            playout.WindowEndBehavior,
+            playout.CompletedAt);
 
     internal static PlayoutItemViewModel ProjectToViewModel(PlayoutItem playoutItem) =>
         new(

@@ -47,6 +47,13 @@ public class UpdateUniversalPlayoutHandler(
         playout.SourceId = request.SourceId;
         playout.ScheduleFile = request.ScheduleFile;
         playout.DeliveryMode = request.DeliveryMode;
+        playout.PlaybackOrder = request.PlaybackOrder;
+        playout.WindowEndBehavior = request.WindowEndBehavior;
+        playout.FolderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null);
+        playout.Folder = request.Folder;
+        playout.DailyStartTime = request.DailyStartTime;
+        playout.DailyEndTime = request.DailyEndTime;
+        playout.CompletedAt = request.CompletedAt;
         playout.DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2;
         playout.ScreenLayoutId = request.ScreenLayoutId;
         playout.CalendarMode = request.CalendarMode;

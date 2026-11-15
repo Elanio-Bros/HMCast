@@ -88,16 +88,19 @@
         <value>Delivery Mode</value>
     </data>
     <data name="Delivery_Loop" xml:space="preserve">
-        <value>Sequential Loop</value>
-    </data>
-    <data name="Delivery_Shuffle" xml:space="preserve">
-        <value>Dynamic Shuffle</value>
+        <value>Continuous Loop</value>
     </data>
     <data name="Delivery_PlayOnce" xml:space="preserve">
         <value>Play Once</value>
     </data>
-    <data name="Delivery_Conseguinte" xml:space="preserve">
-        <value>Consequent (Resume)</value>
+    <data name="Label_PlaybackOrder" xml:space="preserve">
+        <value>Playback Order</value>
+    </data>
+    <data name="PlaybackOrder_Sequencial" xml:space="preserve">
+        <value>Sequential</value>
+    </data>
+    <data name="PlaybackOrder_Aleatorio" xml:space="preserve">
+        <value>Random</value>
     </data>
     <data name="Label_DaysToBuild" xml:space="preserve">
         <value>Days to Pre-Build</value>
