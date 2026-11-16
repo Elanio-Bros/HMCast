@@ -1,0 +1,250 @@
+@using System.Globalization
+@using ErsatzTV.Application.Channels
+@using ErsatzTV.Application.ProgramSchedules
+@using ErsatzTV.Locals.Shared
+@inject IMediator Mediator
+@inject IDialogService Dialog
+@inject IStringLocalizer<ChannelTimelineDialog> Loc
+
+<MudDialog>
+    <TitleContent>
+        <div class="d-flex align-center">
+            <MudIcon Icon="@Icons.Material.Filled.ViewTimeline" Color="Color.Primary" Class="mr-3" />
+            <MudText Typo="Typo.h6">@string.Format(Loc["Title_ChannelTimeline"], ChannelName)</MudText>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-wrap align-center justify-space-between gap-4 mb-4">
+            <div class="d-flex align-center gap-2">
+                <MudButtonGroup Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small">
+                    <MudButton Variant="@(_periodDuration == TimeSpan.FromHours(12) ? Variant.Filled : Variant.Outlined)"
+                               OnClick="@(() => SetPeriod(TimeSpan.FromHours(12)))">
+                        @Loc["Period_12Hours"]
+                    </MudButton>
+                    <MudButton Variant="@(_periodDuration == TimeSpan.FromHours(24) ? Variant.Filled : Variant.Outlined)"
+                               OnClick="@(() => SetPeriod(TimeSpan.FromHours(24)))">
+                        @Loc["Period_24Hours"]
+                    </MudButton>
+                    <MudButton Variant="@(_periodDuration == TimeSpan.FromHours(48) ? Variant.Filled : Variant.Outlined)"
+                               OnClick="@(() => SetPeriod(TimeSpan.FromHours(48)))">
+                        @Loc["Period_48Hours"]
+                    </MudButton>
+                    <MudButton Variant="@(_periodDuration == TimeSpan.FromDays(7) ? Variant.Filled : Variant.Outlined)"
+                               OnClick="@(() => SetPeriod(TimeSpan.FromDays(7)))">
+                        @Loc["Period_7Days"]
+                    </MudButton>
+                </MudButtonGroup>
+            </div>
+            <div class="d-flex align-center gap-2">
+                <MudTooltip Text="@Loc["Btn_Previous"]">
+                    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
+                                   Size="Size.Small"
+                                   OnClick="@NavigatePrevious" />
+                </MudTooltip>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Today"
+                           OnClick="@NavigateNow">
+                    @Loc["Btn_Now"]
+                </MudButton>
+                <MudTooltip Text="@Loc["Btn_Next"]">
+                    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
+                                   Size="Size.Small"
+                                   OnClick="@NavigateNext" />
+                </MudTooltip>
+                <MudTooltip Text="@Loc["Btn_Refresh"]">
+                    <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                                   Size="Size.Small"
+                                   OnClick="@RefreshTimeline" />
+                </MudTooltip>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Icon="@Icons.Material.Filled.DateRange">
+                @($"{_from.ToLocalTime().ToString("g", _dtf)} - {_to.ToLocalTime().ToString("g", _dtf)}")
+            </MudChip>
+        </div>
+
+        <MudTable Hover="true"
+                  Dense="true"
+                  ServerData="@(new Func<TableState, CancellationToken, Task<TableData<ChannelTimelineItemViewModel>>>(ServerReload))"
+                  @ref="_table"
+                  RowClassFunc="TimelineRowClassFunc">
+            <HeaderContent>
+                <MudTh>@Loc["Header_Start"]</MudTh>
+                <MudTh>@Loc["Header_Finish"]</MudTh>
+                <MudTh>@Loc["Header_Duration"]</MudTh>
+                <MudTh>@Loc["Header_MediaItem"]</MudTh>
+                <MudTh>@Loc["Header_Source"]</MudTh>
+                <MudTh Style="width: 48px;"/>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@Loc["Header_Start"]">@context.Start.ToLocalTime().ToString("G", _dtf)</MudTd>
+                <MudTd DataLabel="@Loc["Header_Finish"]">@context.Finish.ToLocalTime().ToString("G", _dtf)</MudTd>
+                <MudTd DataLabel="@Loc["Header_Duration"]">@context.Duration</MudTd>
+                <MudTd DataLabel="@Loc["Header_MediaItem"]">
+                    @if (context.IsGap)
+                    {
+                        <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Warning" Class="mr-2">
+                            @Loc["Label_GapFallback"]
+                        </MudChip>
+                        <span class="mud-text-secondary font-italic">@context.Title</span>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Style="font-weight: 500;">@context.Title</MudText>
+                    }
+                </MudTd>
+                <MudTd DataLabel="@Loc["Header_Source"]">
+                    @if (context.IsGap)
+                    {
+                        <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Outlined">
+                            @Loc["Label_GapFallback"]
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="@(!string.IsNullOrWhiteSpace(context.PlayoutName) ? context.PlayoutName : context.PlayoutSourceTitle)">
+                            <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Layers">
+                                @(!string.IsNullOrWhiteSpace(context.PlayoutSourceTitle) ? context.PlayoutSourceTitle : context.PlayoutName)
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (!string.IsNullOrWhiteSpace(context.SchedulingContext))
+                    {
+                        <MudTooltip Text="@Loc["Tooltip_SchedulingDiagnostics"]">
+                            <MudIconButton Icon="@Icons.Material.Filled.Info"
+                                           OnClick="@(_ => ShowSchedulingContext(context))"
+                                           Size="Size.Small"/>
+                        </MudTooltip>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudAlert Severity="Severity.Info" Class="my-2">
+                    @Loc["Alert_NoItems"]
+                </MudAlert>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager RowsPerPageString="@Loc["Label_RowsPerPage"]"/>
+            </PagerContent>
+        </MudTable>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@Close">@Loc["Btn_Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public int ChannelId { get; set; }
+
+    [Parameter]
+    public string ChannelName { get; set; }
+
+    private MudTable<ChannelTimelineItemViewModel> _table;
+    private DateTimeOffset _from;
+    private DateTimeOffset _to;
+    private TimeSpan _periodDuration = TimeSpan.FromHours(24);
+    private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
+
+    protected override void OnInitialized()
+    {
+        var now = DateTimeOffset.Now;
+        _from = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Offset);
+        _to = _from.Add(_periodDuration);
+    }
+
+    private void SetPeriod(TimeSpan duration)
+    {
+        _periodDuration = duration;
+        _to = _from.Add(duration);
+        _table?.ReloadServerData();
+    }
+
+    private void NavigatePrevious()
+    {
+        _from = _from.Subtract(_periodDuration);
+        _to = _from.Add(_periodDuration);
+        _table?.ReloadServerData();
+    }
+
+    private void NavigateNext()
+    {
+        _from = _from.Add(_periodDuration);
+        _to = _from.Add(_periodDuration);
+        _table?.ReloadServerData();
+    }
+
+    private void NavigateNow()
+    {
+        var now = DateTimeOffset.Now;
+        _from = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Offset);
+        _to = _from.Add(_periodDuration);
+        _table?.ReloadServerData();
+    }
+
+    private void RefreshTimeline()
+    {
+        _table?.ReloadServerData();
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    private async Task<TableData<ChannelTimelineItemViewModel>> ServerReload(TableState state, CancellationToken cancellationToken)
+    {
+        if (ChannelId <= 0)
+        {
+            return new TableData<ChannelTimelineItemViewModel>
+            {
+                TotalItems = 0,
+                Items = Array.Empty<ChannelTimelineItemViewModel>()
+            };
+        }
+
+        var query = new GetChannelTimeline(
+            ChannelId,
+            _from.ToUniversalTime(),
+            _to.ToUniversalTime(),
+            PageNumber: state.Page + 1,
+            PageSize: state.PageSize);
+
+        PagedChannelTimelineViewModel result = await Mediator.Send(query, cancellationToken);
+
+        return new TableData<ChannelTimelineItemViewModel>
+        {
+            TotalItems = result.TotalCount,
+            Items = result.Items
+        };
+    }
+
+    private string TimelineRowClassFunc(ChannelTimelineItemViewModel item, int index)
+    {
+        if (item.IsGap)
+        {
+            return "playout-filler-unscheduled";
+        }
+
+        return item.FillerKind.Match(
+            fk => "playout-filler-" + fk.ToString().ToLowerInvariant(),
+            () => string.Empty);
+    }
+
+    private async Task ShowSchedulingContext(ChannelTimelineItemViewModel item)
+    {
+        Option<string> maybeResults = await Mediator.Send(new ProcessSchedulingContext(item.SchedulingContext));
+        foreach (string result in maybeResults)
+        {
+            var parameters = new DialogParameters { { "Context", result } };
+            var options = new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium, FullWidth = true };
+            await Dialog.ShowAsync<SchedulingContextDialog>(item.Title, parameters, options);
+        }
+    }
+}

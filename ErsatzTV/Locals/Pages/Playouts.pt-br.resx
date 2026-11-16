@@ -230,4 +230,13 @@
     <data name="Day_Saturday" xml:space="preserve">
         <value>Sáb</value>
     </data>
+    <data name="Button_ChannelTimeline" xml:space="preserve">
+        <value>Timeline do Canal</value>
+    </data>
+    <data name="Tooltip_ChannelTimeline" xml:space="preserve">
+        <value>Ver a linha do tempo unificada do canal e sequência contínua de transmissão</value>
+    </data>
+    <data name="DialogTitle_ChannelTimeline" xml:space="preserve">
+        <value>Timeline do Canal - {0}</value>
+    </data>
 </root>

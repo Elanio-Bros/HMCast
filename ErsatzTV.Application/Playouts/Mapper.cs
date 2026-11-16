@@ -49,7 +49,8 @@ internal static class Mapper
             sourceName,
             calendarRules,
             playout.DailyStartTime,
-            playout.DailyEndTime);
+            playout.DailyEndTime,
+            playout.ChannelId);
     }
 
     internal static PlayoutNameViewModel ProjectToViewModel(Playout playout, string sourceName = null)
@@ -90,7 +91,8 @@ internal static class Mapper
             sourceName,
             calendarRules,
             playout.DailyStartTime,
-            playout.DailyEndTime);
+            playout.DailyEndTime,
+            playout.ChannelId);
     }
 
     internal static PlayoutItemViewModel ProjectToViewModel(PlayoutItem playoutItem) =>

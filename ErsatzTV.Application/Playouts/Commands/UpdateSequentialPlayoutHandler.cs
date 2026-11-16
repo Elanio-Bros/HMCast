@@ -54,7 +54,8 @@ public class
             playout.ProgramSchedule?.Name ?? string.Empty,
             playout.ScheduleFile,
             playout.DailyRebuildTime,
-            playout.BuildStatus);
+            playout.BuildStatus,
+            ChannelId: playout.ChannelId);
     }
 
     private static Task<Validation<BaseError, Playout>> Validate(

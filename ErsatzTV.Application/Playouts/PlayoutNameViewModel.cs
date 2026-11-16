@@ -26,7 +26,8 @@ public record PlayoutNameViewModel(
     string SourceName = null,
     IReadOnlyList<PlayoutCalendarRuleDto> CalendarRules = null,
     TimeSpan? DailyStartTime = null,
-    TimeSpan? DailyEndTime = null)
+    TimeSpan? DailyEndTime = null,
+    int ChannelId = 0)
 {
     public Option<TimeSpan> DailyRebuildTime => Optional(DbDailyRebuildTime);
 

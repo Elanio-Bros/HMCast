@@ -31,6 +31,7 @@ public class LocalizationParityTests
         "MainLayout.razor",
         "ChannelDialog.razor",
         "ChannelPreviewDialog.razor",
+        "ChannelTimelineDialog.razor",
         "CommercialPresetDialog.razor",
         "CreateExternalCollectionDialog.razor",
         "CreateLocalLibraryDialog.razor",

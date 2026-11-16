@@ -79,7 +79,7 @@
             else
             {
                 <MudExpansionPanels MultiExpansion="true" Class="mb-6">
-                    @foreach (var channelGroup in _currentPage.GroupBy(p => new { p.ChannelNumber, p.ChannelName, p.ChannelMode }).OrderBy(g => g.Key.ChannelNumber))
+                    @foreach (var channelGroup in _currentPage.GroupBy(p => new { p.ChannelId, p.ChannelNumber, p.ChannelName, p.ChannelMode }).OrderBy(g => g.Key.ChannelNumber))
                     {
                         var hasActive = channelGroup.Any(p => p.IsEnabled && p.RuntimeStatus == PlayoutRuntimeStatus.ActiveInTransmission);
                         <MudExpansionPanel>
@@ -114,6 +114,17 @@
                                                 @Loc["Status_Disabled"]
                                             </MudChip>
                                         }
+                                        <div @onclick:stopPropagation="true">
+                                            <MudTooltip Text="@Loc["Tooltip_ChannelTimeline"]">
+                                                <MudButton Variant="Variant.Outlined"
+                                                           Color="Color.Primary"
+                                                           Size="Size.Small"
+                                                           StartIcon="@Icons.Material.Filled.ViewTimeline"
+                                                           OnClick="@(() => OpenChannelTimeline(channelGroup.Key.ChannelId, $"{channelGroup.Key.ChannelNumber} - {channelGroup.Key.ChannelName}"))">
+                                                    @Loc["Button_ChannelTimeline"]
+                                                </MudButton>
+                                            </MudTooltip>
+                                        </div>
                                     </div>
                                 </div>
                             </TitleContent>
@@ -474,6 +485,24 @@
         {
             await LoadPlayoutsAsync();
         }
+    }
+
+    private async Task OpenChannelTimeline(int channelId, string channelName)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(ChannelTimelineDialog.ChannelId), channelId },
+            { nameof(ChannelTimelineDialog.ChannelName), channelName }
+        };
+
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            MaxWidth = MaxWidth.Large,
+            FullWidth = true
+        };
+
+        await Dialog.ShowAsync<ChannelTimelineDialog>(string.Format(Loc["DialogTitle_ChannelTimeline"], channelName), parameters, options);
     }
 
     private async Task LoadPlayoutsAsync()

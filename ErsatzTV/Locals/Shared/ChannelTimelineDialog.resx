@@ -1,0 +1,71 @@
+<root>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <data name="Title_ChannelTimeline" xml:space="preserve">
+        <value>Channel Timeline: {0}</value>
+    </data>
+    <data name="Period_12Hours" xml:space="preserve">
+        <value>12 Hours</value>
+    </data>
+    <data name="Period_24Hours" xml:space="preserve">
+        <value>24 Hours</value>
+    </data>
+    <data name="Period_48Hours" xml:space="preserve">
+        <value>48 Hours</value>
+    </data>
+    <data name="Period_7Days" xml:space="preserve">
+        <value>7 Days</value>
+    </data>
+    <data name="Btn_Previous" xml:space="preserve">
+        <value>Previous</value>
+    </data>
+    <data name="Btn_Now" xml:space="preserve">
+        <value>Now / Today</value>
+    </data>
+    <data name="Btn_Next" xml:space="preserve">
+        <value>Next</value>
+    </data>
+    <data name="Btn_Refresh" xml:space="preserve">
+        <value>Refresh</value>
+    </data>
+    <data name="Btn_Close" xml:space="preserve">
+        <value>Close</value>
+    </data>
+    <data name="Header_Start" xml:space="preserve">
+        <value>Start</value>
+    </data>
+    <data name="Header_Finish" xml:space="preserve">
+        <value>Finish</value>
+    </data>
+    <data name="Header_Duration" xml:space="preserve">
+        <value>Duration</value>
+    </data>
+    <data name="Header_MediaItem" xml:space="preserve">
+        <value>Media Item</value>
+    </data>
+    <data name="Header_Source" xml:space="preserve">
+        <value>Playout / Source</value>
+    </data>
+    <data name="Label_GapFallback" xml:space="preserve">
+        <value>Unscheduled / Fallback</value>
+    </data>
+    <data name="Label_RowsPerPage" xml:space="preserve">
+        <value>Items per page:</value>
+    </data>
+    <data name="Alert_NoItems" xml:space="preserve">
+        <value>No items scheduled for this period.</value>
+    </data>
+    <data name="Tooltip_SchedulingDiagnostics" xml:space="preserve">
+        <value>Scheduling Diagnostics</value>
+    </data>
+</root>
