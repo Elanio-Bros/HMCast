@@ -46,7 +46,8 @@ public class UniversalPlayoutRouter : IUniversalPlayoutRouter
             ProgramScheduleSourceKind.Library or
             ProgramScheduleSourceKind.Collection or
             ProgramScheduleSourceKind.MediaItem => await _directSourcePlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken),
-            _ => await _directSourcePlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken)
+            ProgramScheduleSourceKind.Folder => await _directSourcePlayoutBuilder.Build(start, playout, referenceData, mode, cancellationToken),
+            _ => BaseError.New($"Unsupported SourceKind for UniversalPlayoutRouter: {playout.SourceKind}")
         };
     }
 }

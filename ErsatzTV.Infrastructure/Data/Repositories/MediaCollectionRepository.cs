@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Dapper;
+using ErsatzTV.Core.Comparison;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Scheduling;
@@ -432,7 +434,69 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             new { LibraryId = libraryId });
         result.AddRange(await GetImageItems(dbContext, imageIds));
 
-        return result.Distinct().ToList();
+        return result.Distinct()
+            .OrderBy(item => item.GetPath().Replace('\\', '/'), NaturalStringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<List<MediaItem>> GetItemsFromFolder(int libraryId, string folder)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+        List<string> libraryRoots = await dbContext.LibraryPaths
+            .AsNoTracking()
+            .Where(lp => lp.LibraryId == libraryId)
+            .Select(lp => lp.Path)
+            .ToListAsync();
+
+        List<MediaItem> allItems = await GetItemsFromLibrary(libraryId);
+
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return allItems;
+        }
+
+        string normalizedFolder = folder.Replace('\\', '/').Trim('/');
+
+        var filtered = new List<MediaItem>();
+        foreach (MediaItem item in allItems)
+        {
+            string rawPath = item.GetPath();
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                continue;
+            }
+
+            string normalizedPath = rawPath.Replace('\\', '/').Trim('/');
+
+            string relativePath = normalizedPath;
+            foreach (string root in libraryRoots)
+            {
+                if (string.IsNullOrWhiteSpace(root))
+                {
+                    continue;
+                }
+
+                string normalizedRoot = root.Replace('\\', '/').Trim('/');
+                if (normalizedPath.StartsWith(normalizedRoot + "/", StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = normalizedPath.Substring(normalizedRoot.Length + 1);
+                    break;
+                }
+            }
+
+            if (relativePath.Equals(normalizedFolder, StringComparison.OrdinalIgnoreCase) ||
+                relativePath.StartsWith(normalizedFolder + "/", StringComparison.OrdinalIgnoreCase) ||
+                normalizedPath.Equals(normalizedFolder, StringComparison.OrdinalIgnoreCase) ||
+                normalizedPath.StartsWith(normalizedFolder + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                filtered.Add(item);
+            }
+        }
+
+        return filtered
+            .OrderBy(item => item.GetPath().Replace('\\', '/'), NaturalStringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public async Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken)

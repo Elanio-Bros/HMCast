@@ -104,6 +104,7 @@ public class UniversalPlayoutRouterTests
     [TestCase(ProgramScheduleSourceKind.Library)]
     [TestCase(ProgramScheduleSourceKind.Collection)]
     [TestCase(ProgramScheduleSourceKind.MediaItem)]
+    [TestCase(ProgramScheduleSourceKind.Folder)]
     public async Task RouteAndBuild_Should_Route_To_DirectSourcePlayoutBuilder_For_Direct_Sources(ProgramScheduleSourceKind sourceKind)
     {
         var playout = new Playout
@@ -326,6 +327,51 @@ public class UniversalPlayoutRouterTests
             buildResult.AddedItems.Count.ShouldBeGreaterThan(0);
             // O próximo sequencial após 802 é o 803
             buildResult.AddedItems[0].MediaItemId.ShouldBe(803);
+        }
+    }
+
+    [Test]
+    public async Task RouteAndBuild_Folder_With_Loop_Should_Generate_Items_Using_GetItemsFromFolder()
+    {
+        var directBuilder = new DirectSourcePlayoutBuilder(_mediaCollectionRepository, _directBuilderLogger);
+        var router = new UniversalPlayoutRouter(_playoutBuilder, _sequentialPlayoutBuilder, directBuilder, _routerLogger);
+
+        var movie1 = new Movie
+        {
+            Id = 901,
+            MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(1) } }
+        };
+        var movie2 = new Movie
+        {
+            Id = 902,
+            MediaVersions = new List<MediaVersion> { new() { Duration = TimeSpan.FromHours(2) } }
+        };
+
+        _mediaCollectionRepository.GetItemsFromFolder(88, "A/sub").Returns(new List<MediaItem> { movie1, movie2 });
+
+        var playout = new Playout
+        {
+            Id = 14,
+            SourceKind = ProgramScheduleSourceKind.Folder,
+            FolderLibraryId = 88,
+            Folder = "A/sub",
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            DaysToBuild = 1,
+            ProgramSchedule = null
+        };
+
+        var start = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        var referenceData = new PlayoutReferenceData(new Channel(Guid.NewGuid()), [], null, [], [], TimeSpan.Zero);
+
+        var result = await router.RouteAndBuild(start, playout, referenceData, PlayoutBuildMode.Continue, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        await _mediaCollectionRepository.Received(1).GetItemsFromFolder(88, "A/sub");
+        foreach (PlayoutBuildResult buildResult in result.RightToSeq())
+        {
+            buildResult.AddedItems.Count.ShouldBeGreaterThan(0);
+            buildResult.AddedItems[0].MediaItemId.ShouldBe(901);
+            buildResult.AddedItems[1].MediaItemId.ShouldBe(902);
         }
     }
 }

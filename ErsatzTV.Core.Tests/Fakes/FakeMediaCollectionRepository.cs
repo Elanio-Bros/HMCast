@@ -1,4 +1,5 @@
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
 
@@ -51,6 +52,27 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
     public Task<List<MediaItem>> GetItems(int id) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetItemsFromLibrary(int libraryId) =>
         _data.Find(libraryId).Match(items => items.ToList().AsTask(), () => Task.FromResult(new List<MediaItem>()));
+
+    public Task<List<MediaItem>> GetItemsFromFolder(int libraryId, string folder)
+    {
+        List<MediaItem> all = _data.Find(libraryId).Match(items => items.ToList(), () => new List<MediaItem>());
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return Task.FromResult(all);
+        }
+
+        string normalizedFolder = folder.Replace('\\', '/').Trim('/');
+        var filtered = all.Where(item =>
+        {
+            string path = item.GetPath().Replace('\\', '/').Trim('/');
+            return path.Equals(normalizedFolder, StringComparison.OrdinalIgnoreCase) ||
+                   path.StartsWith(normalizedFolder + "/", StringComparison.OrdinalIgnoreCase);
+        })
+        .OrderBy(item => item.GetPath().Replace('\\', '/'), ErsatzTV.Core.Comparison.NaturalStringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+        return Task.FromResult(filtered);
+    }
     public Task<List<MediaItem>> GetCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<List<MediaItem>> GetSmartCollectionItems(int id, CancellationToken cancellationToken) => _data[id].ToList().AsTask();
     public Task<List<MediaItem>> GetSmartCollectionItemsByName(string name, CancellationToken cancellationToken) => throw new NotSupportedException();

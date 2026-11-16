@@ -33,18 +33,23 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
         PlayoutBuildMode mode,
         CancellationToken cancellationToken)
     {
-        if (!playout.SourceId.HasValue)
+        int? targetSourceId = playout.SourceKind == ProgramScheduleSourceKind.Folder
+            ? (playout.FolderLibraryId ?? playout.SourceId)
+            : playout.SourceId;
+
+        if (!targetSourceId.HasValue)
         {
-            _logger.LogWarning("Playout {PlayoutId} has no SourceId configured for direct playback", playout.Id);
+            _logger.LogWarning("Playout {PlayoutId} has no SourceId or FolderLibraryId configured for direct playback", playout.Id);
             return PlayoutBuildResult.Empty;
         }
 
         List<MediaItem> mediaItems = playout.SourceKind switch
         {
-            ProgramScheduleSourceKind.Library => await _mediaCollectionRepository.GetItemsFromLibrary(playout.SourceId.Value),
-            ProgramScheduleSourceKind.Collection => await _mediaCollectionRepository.GetItems(playout.SourceId.Value),
-            ProgramScheduleSourceKind.MediaItem => await LoadSingleMediaItem(playout.SourceId.Value),
-            _ => await _mediaCollectionRepository.GetItems(playout.SourceId.Value)
+            ProgramScheduleSourceKind.Folder => await _mediaCollectionRepository.GetItemsFromFolder(targetSourceId.Value, playout.Folder),
+            ProgramScheduleSourceKind.Library => await _mediaCollectionRepository.GetItemsFromLibrary(targetSourceId.Value),
+            ProgramScheduleSourceKind.Collection => await _mediaCollectionRepository.GetItems(targetSourceId.Value),
+            ProgramScheduleSourceKind.MediaItem => await LoadSingleMediaItem(targetSourceId.Value),
+            _ => await _mediaCollectionRepository.GetItems(targetSourceId.Value)
         };
 
         if (mediaItems.Count == 0)

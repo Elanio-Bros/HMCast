@@ -72,6 +72,19 @@ public static class MediaItemExtensions
             return itemDuration < TimeSpan.Zero ? TimeSpan.Zero : itemDuration;
         }
 
+        public string GetPath() =>
+            mediaItem switch
+            {
+                Movie m => m.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                Episode e => e.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                MusicVideo mv => mv.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                OtherVideo ov => ov.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                Song s => s.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                Image i => i.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                RemoteStream rs => rs.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+                _ => string.Empty
+            };
+
         public MediaVersion GetHeadVersion() =>
             mediaItem switch
             {
