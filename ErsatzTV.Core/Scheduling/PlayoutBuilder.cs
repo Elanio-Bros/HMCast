@@ -384,12 +384,18 @@ public class PlayoutBuilder : IPlayoutBuilder
         DateTimeOffset start = playoutStart;
         DateTimeOffset finish = playoutStart.Date.AddDays(1);
 
-        // _logger.LogDebug(
-        //     "Trim before: {TrimBefore}, Start: {Start}, Finish: {Finish}, PlayoutFinish: {PlayoutFinish}",
-        //     trimBefore,
-        //     start,
-        //     finish,
-        //     playoutFinish);
+        IReadOnlyList<Playout> channelPlayouts = referenceData?.ChannelPlayouts ?? new[] { playout };
+        IReadOnlyList<PlayoutWindow> effectiveWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            playout,
+            channelPlayouts,
+            playoutStart,
+            playoutFinish);
+
+        if (effectiveWindows.Count == 0)
+        {
+            _logger.LogInformation("Playout {PlayoutId} has no effective windows between {Start} and {Finish}", playout.Id, playoutStart, playoutFinish);
+            return result;
+        }
 
         if (playout.Anchor is not null && playout.Anchor.NextStartOffset > playoutFinish)
         {
@@ -404,6 +410,16 @@ public class PlayoutBuilder : IPlayoutBuilder
             if (cancellationToken.IsCancellationRequested)
             {
                 return BaseError.New("Playout build was canceled");
+            }
+
+            // Gating por dia do Schedule dentro de janelas efetivas (T11.7)
+            bool hasEffective = effectiveWindows.Any(w => w.End > start && w.Start < finish);
+            if (!hasEffective)
+            {
+                _logger.LogDebug("Skipping schedule pass from {Start} to {Finish} because day has no effective windows", start, finish);
+                start = finish;
+                finish = finish.AddDays(1);
+                continue;
             }
 
             _logger.LogDebug("Building playout from {Start} to {Finish}", start, finish);
@@ -437,24 +453,28 @@ public class PlayoutBuilder : IPlayoutBuilder
 
         if (start < playoutFinish)
         {
-            _logger.LogDebug("Building final playout from {Start} to {Finish}", start, playoutFinish);
-            Either<BaseError, PlayoutBuildResult> buildResult = await BuildPlayoutItemsForPass(
-                playout,
-                referenceData,
-                result,
-                start,
-                playoutFinish,
-                collectionMediaItems,
-                cancellationToken);
-
-            foreach (BaseError error in buildResult.LeftToSeq())
+            bool hasEffective = effectiveWindows.Any(w => w.End > start && w.Start < playoutFinish);
+            if (hasEffective)
             {
-                return error;
-            }
+                _logger.LogDebug("Building final playout from {Start} to {Finish}", start, playoutFinish);
+                Either<BaseError, PlayoutBuildResult> buildResult = await BuildPlayoutItemsForPass(
+                    playout,
+                    referenceData,
+                    result,
+                    start,
+                    playoutFinish,
+                    collectionMediaItems,
+                    cancellationToken);
 
-            foreach (PlayoutBuildResult r in buildResult.RightToSeq())
-            {
-                result = r;
+                foreach (BaseError error in buildResult.LeftToSeq())
+                {
+                    return error;
+                }
+
+                foreach (PlayoutBuildResult r in buildResult.RightToSeq())
+                {
+                    result = r;
+                }
             }
         }
 

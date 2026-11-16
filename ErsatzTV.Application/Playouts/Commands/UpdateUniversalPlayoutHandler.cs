@@ -145,6 +145,18 @@ public class UpdateUniversalPlayoutHandler(
             await workerChannel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
         }
 
+        // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
+        List<int> siblingIds = await dbContext.Playouts
+            .AsNoTracking()
+            .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (int siblingId in siblingIds)
+        {
+            await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+        }
+
         await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
 
         return Unit.Default;

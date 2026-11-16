@@ -315,6 +315,67 @@ public class ChannelScheduleResolverTests
         result[1].End.ShouldBe(new DateTimeOffset(2026, 1, 1, 18, 0, 0, TimeSpan.Zero));
     }
 
+    [Test]
+    public void GetEffectiveWindows_PlayOnce_30Min_Should_Delay_Loop_Start_By_30Min()
+    {
+        var playOncePlayout = CreateAlwaysActivePlayout(id: 1);
+        playOncePlayout.DeliveryMode = PlayoutDeliveryMode.PlayOnce;
+        var start = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        playOncePlayout.CompletedAt = start.AddMinutes(30);
+
+        var loopPlayout = CreateAlwaysActivePlayout(id: 2);
+        loopPlayout.DeliveryMode = PlayoutDeliveryMode.Loop;
+
+        var playouts = new[] { playOncePlayout, loopPlayout };
+        var rangeEnd = start.AddDays(1);
+
+        IReadOnlyList<PlayoutWindow> loopWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            loopPlayout,
+            playouts,
+            start,
+            rangeEnd);
+
+        loopWindows.Count.ShouldBe(1);
+        loopWindows[0].Start.ShouldBe(new DateTimeOffset(2026, 6, 1, 12, 30, 0, TimeSpan.Zero));
+        loopWindows[0].End.ShouldBe(rangeEnd);
+    }
+
+    [Test]
+    public void GetEffectiveWindows_MonFri_Should_Be_Completely_Suppressed_On_24Dec_By_Specific_Date()
+    {
+        var monFriPlayout = CreateWeekdaysPlayout(id: 1);
+
+        var christmasEvePlayout = new Playout
+        {
+            Id = 2,
+            IsEnabled = true,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+            CalendarRules =
+            [
+                new PlayoutCalendarRule
+                {
+                    Index = 0,
+                    StartDate = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc),
+                    EndDate = new DateTime(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc)
+                }
+            ]
+        };
+
+        var playouts = new[] { monFriPlayout, christmasEvePlayout };
+        var rangeStart = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero);
+        var rangeEnd = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero);
+
+        IReadOnlyList<PlayoutWindow> monFriWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            monFriPlayout,
+            playouts,
+            rangeStart,
+            rangeEnd);
+
+        // Deve ter janelas para 23/12 (quarta) e 25/12 (sexta), mas NENHUMA janela para 24/12 (quinta)!
+        monFriWindows.Any(w => w.Start < new DateTimeOffset(2026, 12, 25, 0, 0, 0, TimeSpan.Zero) &&
+                               w.End > new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero)).ShouldBeFalse();
+    }
+
     private static Playout CreateAlwaysActivePlayout(int id, TimeSpan? dailyStart = null, TimeSpan? dailyEnd = null) =>
         new()
         {

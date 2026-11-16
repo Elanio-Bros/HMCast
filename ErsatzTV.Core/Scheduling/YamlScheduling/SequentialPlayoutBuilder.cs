@@ -116,6 +116,23 @@ public class SequentialPlayoutBuilder(
         int daysToBuild = await GetDaysToBuild(cancellationToken);
         DateTimeOffset finish = start.AddDays(daysToBuild);
 
+        IReadOnlyList<Playout> channelPlayouts = referenceData?.ChannelPlayouts ?? new[] { playout };
+        IReadOnlyList<PlayoutWindow> effectiveWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            playout,
+            channelPlayouts,
+            start,
+            finish);
+
+        if (effectiveWindows.Count == 0)
+        {
+            logger.LogInformation("YAML Playout {PlayoutId} has no effective windows between {Start} and {Finish}", playout.Id, start, finish);
+            return result with
+            {
+                RemoveBefore = start,
+                ClearItems = mode is PlayoutBuildMode.Reset
+            };
+        }
+
         Dictionary<YamlPlayoutInstruction, IYamlPlayoutHandler> handlers = new();
         Dictionary<string, List<YamlPlayoutInstruction>> fillerSequences = new();
         var enumeratorCache = new EnumeratorCache(mediaCollectionRepository, logger);
@@ -282,9 +299,33 @@ public class SequentialPlayoutBuilder(
 
         context.RestoreSequenceOrders();
 
+        int currentWindowIndex = 0;
+        if (context.CurrentTime < effectiveWindows[0].Start)
+        {
+            context.CurrentTime = effectiveWindows[0].Start;
+        }
+
         // handle all playout instructions
         while (context.CurrentTime < finish)
         {
+            while (currentWindowIndex < effectiveWindows.Count && context.CurrentTime >= effectiveWindows[currentWindowIndex].End)
+            {
+                currentWindowIndex++;
+                if (currentWindowIndex < effectiveWindows.Count)
+                {
+                    context.CurrentTime = effectiveWindows[currentWindowIndex].Start;
+                }
+            }
+
+            if (currentWindowIndex >= effectiveWindows.Count)
+            {
+                break;
+            }
+
+            if (context.CurrentTime < effectiveWindows[currentWindowIndex].Start)
+            {
+                context.CurrentTime = effectiveWindows[currentWindowIndex].Start;
+            }
             // select the active schedule (if any) for the current time; a null name means the default playout
             string activeScheduleName = null;
             foreach (YamlPlayoutScheduleItem activeSchedule in
@@ -810,44 +851,71 @@ public class SequentialPlayoutBuilder(
             }
         }
 
+        IReadOnlyList<Playout> channelPlayouts = referenceData?.ChannelPlayouts ?? new[] { playout };
         int daysToBuild = playout.DaysToBuild > 0 ? playout.DaysToBuild : await GetDaysToBuild(cancellationToken);
         DateTimeOffset targetEnd = start.AddDays(daysToBuild);
 
-        var itemsToAdd = new List<PlayoutItem>();
-        DateTimeOffset current = start;
+        IReadOnlyList<PlayoutWindow> effectiveWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            playout,
+            channelPlayouts,
+            start,
+            targetEnd);
 
-        while (current < targetEnd && !cancellationToken.IsCancellationRequested)
+        if (effectiveWindows.Count == 0)
         {
-            CommercialQueueItem queueItem = queue[queueIndex % queue.Count];
-            TimeSpan duration = queueItem.Duration;
-            if (duration <= TimeSpan.Zero)
+            logger.LogInformation("Playout {PlayoutId} has no effective windows between {Start} and {TargetEnd}", playout.Id, start, targetEnd);
+            return PlayoutBuildResult.Empty with
             {
-                duration = TimeSpan.FromMinutes(30);
-            }
-
-            DateTimeOffset itemFinish = current.Add(duration);
-
-            var playoutItem = new PlayoutItem
-            {
-                PlayoutId = playout.Id,
-                MediaItemId = queueItem.MediaItem.Id,
-                Start = current.UtcDateTime,
-                Finish = itemFinish.UtcDateTime,
-                InPoint = queueItem.InPoint,
-                OutPoint = queueItem.InPoint + duration,
-                FillerKind = queueItem.FillerKind
+                RemoveBefore = start,
+                ClearItems = mode is PlayoutBuildMode.Reset
             };
+        }
 
-            itemsToAdd.Add(playoutItem);
-            current = itemFinish;
-            queueIndex++;
+        var itemsToAdd = new List<PlayoutItem>();
 
-            if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && queueIndex >= queue.Count)
+        foreach (PlayoutWindow window in effectiveWindows)
+        {
+            if (cancellationToken.IsCancellationRequested)
             {
-                playout.CompletedAt = itemFinish;
                 break;
             }
+
+            DateTimeOffset current = window.Start;
+
+            while (current < window.End && !cancellationToken.IsCancellationRequested)
+            {
+                CommercialQueueItem queueItem = queue[queueIndex % queue.Count];
+                TimeSpan duration = queueItem.Duration;
+                if (duration <= TimeSpan.Zero)
+                {
+                    duration = TimeSpan.FromMinutes(30);
+                }
+
+                DateTimeOffset itemFinish = current.Add(duration);
+
+                var playoutItem = new PlayoutItem
+                {
+                    PlayoutId = playout.Id,
+                    MediaItemId = queueItem.MediaItem.Id,
+                    Start = current.UtcDateTime,
+                    Finish = itemFinish.UtcDateTime,
+                    InPoint = queueItem.InPoint,
+                    OutPoint = queueItem.InPoint + duration,
+                    FillerKind = queueItem.FillerKind
+                };
+
+                itemsToAdd.Add(playoutItem);
+                current = itemFinish;
+                queueIndex++;
+
+                if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && queueIndex >= queue.Count)
+                {
+                    playout.CompletedAt = itemFinish;
+                    goto AllPlaylistWindowsDone;
+                }
+            }
         }
+AllPlaylistWindowsDone:
 
         if (playout.CompletedAt == null)
         {
@@ -857,7 +925,7 @@ public class SequentialPlayoutBuilder(
                 Index = queueIndex % queue.Count,
                 Seed = playout.Seed
             };
-            playout.Anchor.NextStart = current.UtcDateTime;
+            playout.Anchor.NextStart = itemsToAdd.Count > 0 ? itemsToAdd.Last().Finish : start.UtcDateTime;
         }
         else
         {

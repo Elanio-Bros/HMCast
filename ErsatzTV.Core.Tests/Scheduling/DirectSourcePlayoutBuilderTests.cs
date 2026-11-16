@@ -466,4 +466,206 @@ public class DirectSourcePlayoutBuilderTests
         playout.CompletedAt.ShouldNotBeNull();
         playout.CompletedAt.Value.ShouldBe(start.AddHours(2));
     }
+
+    [Test]
+    public async Task Build_Sequential_With_Daily_Window_Across_2_Days_Should_Continue_From_Next_Item_On_Day_2()
+    {
+        // 6 itens de 45 minutos cada
+        var movies = Enumerable.Range(1, 6).Select(i => new Movie
+        {
+            Id = 500 + i,
+            MediaVersions = [new() { Duration = TimeSpan.FromMinutes(45) }]
+        }).Cast<MediaItem>().ToList();
+
+        _mediaCollectionRepository.GetItemsFromLibrary(77).Returns(movies);
+
+        var channel = new Channel(Guid.NewGuid()) { Id = 1, Name = "Canal Janela" };
+        var playout = new Playout
+        {
+            Id = 77,
+            ChannelId = 1,
+            Channel = channel,
+            SourceId = 77,
+            SourceKind = ProgramScheduleSourceKind.Library,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+            CalendarMode = PlayoutCalendarMode.SempreAtivo,
+            DailyStartTime = new TimeSpan(14, 0, 0),
+            DailyEndTime = new TimeSpan(16, 0, 0),
+            DaysToBuild = 2
+        };
+
+        var start = new DateTimeOffset(2026, 6, 1, 14, 0, 0, TimeSpan.Zero);
+        var referenceData = new PlayoutReferenceData(channel, [], null, [], [], TimeSpan.Zero, new[] { playout });
+
+        var result = await _builder.Build(start, playout, referenceData, PlayoutBuildMode.Reset, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        var buildResult = result.RightToSeq().Head();
+
+        // Dia 1 (14:00 às 16:00 = 120 min):
+        // Item 1 (45m): 14:00 - 14:45
+        // Item 2 (45m): 14:45 - 15:30
+        // Item 3 (45m): 15:30 - 16:15 (atinge o fim da janela)
+        // Dia 2 (14:00 às 16:00):
+        // Deve retomar do Item 4 (504)!
+        // Item 4 (45m): 14:00 - 14:45
+        // Item 5 (45m): 14:45 - 15:30
+        // Item 6 (45m): 15:30 - 16:15
+        buildResult.AddedItems.Count.ShouldBe(6);
+
+        // Dia 1
+        buildResult.AddedItems[0].MediaItemId.ShouldBe(501);
+        buildResult.AddedItems[0].StartOffset.ShouldBe(new DateTimeOffset(2026, 6, 1, 14, 0, 0, TimeSpan.Zero));
+        buildResult.AddedItems[1].MediaItemId.ShouldBe(502);
+        buildResult.AddedItems[2].MediaItemId.ShouldBe(503);
+
+        // Dia 2: continua no item seguinte (504) às 14:00 do dia 2
+        buildResult.AddedItems[3].StartOffset.ShouldBe(new DateTimeOffset(2026, 6, 2, 14, 0, 0, TimeSpan.Zero));
+        buildResult.AddedItems[3].MediaItemId.ShouldBe(504);
+        buildResult.AddedItems[4].MediaItemId.ShouldBe(505);
+        buildResult.AddedItems[5].MediaItemId.ShouldBe(506);
+    }
+
+    [Test]
+    public async Task Build_MonFri_Playout_Should_Not_Generate_Items_On_24_Dec_When_Overridden_By_Specific_Date_Playout()
+    {
+        // 20 itens de 1 hora cada
+        var movies = Enumerable.Range(1, 20).Select(i => new Movie
+        {
+            Id = 600 + i,
+            MediaVersions = [new() { Duration = TimeSpan.FromHours(1) }]
+        }).Cast<MediaItem>().ToList();
+
+        _mediaCollectionRepository.GetItemsFromLibrary(88).Returns(movies);
+
+        var channel = new Channel(Guid.NewGuid()) { Id = 1, Name = "Canal Natal" };
+
+        // Playout 1: Seg-Sex (Nível 2)
+        var monFriPlayout = new Playout
+        {
+            Id = 88,
+            ChannelId = 1,
+            Channel = channel,
+            SourceId = 88,
+            SourceKind = ProgramScheduleSourceKind.Library,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+            CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+            CalendarRules =
+            [
+                new PlayoutCalendarRule
+                {
+                    Index = 0,
+                    DaysOfWeek = CalendarDayOfWeek.Monday | CalendarDayOfWeek.Tuesday | CalendarDayOfWeek.Wednesday |
+                                 CalendarDayOfWeek.Thursday | CalendarDayOfWeek.Friday
+                }
+            ],
+            DaysToBuild = 3
+        };
+
+        // Playout 2: 24/12/2026 (Nível 4, quinta-feira)
+        var christmasEvePlayout = new Playout
+        {
+            Id = 99,
+            ChannelId = 1,
+            Channel = channel,
+            CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+            CalendarRules =
+            [
+                new PlayoutCalendarRule
+                {
+                    Index = 0,
+                    StartDate = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc),
+                    EndDate = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc)
+                }
+            ]
+        };
+
+        var allPlayouts = new[] { monFriPlayout, christmasEvePlayout };
+
+        // Construir Playout 1 cobrindo de 23/12/2026 a 26/12/2026 (quarta a sábado)
+        var start = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero);
+        var referenceData = new PlayoutReferenceData(channel, [], null, [], [], TimeSpan.Zero, allPlayouts);
+
+        var result = await _builder.Build(start, monFriPlayout, referenceData, PlayoutBuildMode.Reset, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+        var buildResult = result.RightToSeq().Head();
+
+        buildResult.AddedItems.ShouldNotBeEmpty();
+
+        // 23/12 (quarta-feira): deve ter itens
+        buildResult.AddedItems.Any(i => i.Start.Date == new DateTime(2026, 12, 23)).ShouldBeTrue();
+
+        // 24/12 (quinta-feira, suprimido pelo playout de Nível 4): NÃO deve ter nenhum item!
+        buildResult.AddedItems.Any(i => i.Start.Date == new DateTime(2026, 12, 24)).ShouldBeFalse();
+
+        // 25/12 (sexta-feira): deve ter itens
+        buildResult.AddedItems.Any(i => i.Start.Date == new DateTime(2026, 12, 25)).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Build_Loop_Always_Active_Should_Start_30_Minutes_After_PlayOnce_Completes()
+    {
+        // Playout 1: PlayOnce de 30 min
+        var movie30Min = new Movie
+        {
+            Id = 701,
+            MediaVersions = [new() { Duration = TimeSpan.FromMinutes(30) }]
+        };
+        _mediaCollectionRepository.GetMovie(701).Returns(new List<Movie> { movie30Min });
+
+        var channel = new Channel(Guid.NewGuid()) { Id = 1, Name = "Canal PlayOnce Loop" };
+
+        var playOncePlayout = new Playout
+        {
+            Id = 1,
+            ChannelId = 1,
+            Channel = channel,
+            SourceId = 701,
+            SourceKind = ProgramScheduleSourceKind.MediaItem,
+            DeliveryMode = PlayoutDeliveryMode.PlayOnce,
+            CalendarMode = PlayoutCalendarMode.SempreAtivo,
+            DaysToBuild = 1
+        };
+
+        var start = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var refDataPlayOnce = new PlayoutReferenceData(channel, [], null, [], [], TimeSpan.Zero, new[] { playOncePlayout });
+
+        var resPlayOnce = await _builder.Build(start, playOncePlayout, refDataPlayOnce, PlayoutBuildMode.Reset, CancellationToken.None);
+        resPlayOnce.IsRight.ShouldBeTrue();
+        playOncePlayout.CompletedAt.ShouldBe(new DateTimeOffset(2026, 6, 1, 12, 30, 0, TimeSpan.Zero));
+
+        // Playout 2: Loop Sempre Ativo
+        var movie1Hour = new Movie
+        {
+            Id = 702,
+            MediaVersions = [new() { Duration = TimeSpan.FromHours(1) }]
+        };
+        _mediaCollectionRepository.GetItemsFromLibrary(200).Returns(new List<MediaItem> { movie1Hour });
+
+        var loopPlayout = new Playout
+        {
+            Id = 2,
+            ChannelId = 1,
+            Channel = channel,
+            SourceId = 200,
+            SourceKind = ProgramScheduleSourceKind.Library,
+            DeliveryMode = PlayoutDeliveryMode.Loop,
+            CalendarMode = PlayoutCalendarMode.SempreAtivo,
+            DaysToBuild = 1
+        };
+
+        var allPlayouts = new[] { playOncePlayout, loopPlayout };
+        var refDataLoop = new PlayoutReferenceData(channel, [], null, [], [], TimeSpan.Zero, allPlayouts);
+
+        var resLoop = await _builder.Build(start, loopPlayout, refDataLoop, PlayoutBuildMode.Reset, CancellationToken.None);
+        resLoop.IsRight.ShouldBeTrue();
+        var buildLoop = resLoop.RightToSeq().Head();
+
+        buildLoop.AddedItems.ShouldNotBeEmpty();
+        // O primeiro item do Loop deve começar exatamente 30 minutos depois (12:30:00 UTC)!
+        buildLoop.AddedItems[0].Start.ShouldBe(new DateTime(2026, 6, 1, 12, 30, 0, DateTimeKind.Utc));
+    }
 }

@@ -4,6 +4,7 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Notifications;
+using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -27,8 +28,21 @@ public class DeletePlayoutHandler(
 
         foreach (Playout playout in maybePlayout)
         {
+            int channelId = playout.ChannelId;
             dbContext.Playouts.Remove(playout);
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
+            List<int> siblingIds = await dbContext.Playouts
+                .AsNoTracking()
+                .Where(p => p.ChannelId == channelId && p.Id != playout.Id && p.IsEnabled)
+                .Select(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (int siblingId in siblingIds)
+            {
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+            }
 
             // delete channel data from channel guide cache
             string cacheFile = Path.Combine(FileSystemLayout.ChannelGuideCacheFolder, $"{playout.Channel.Number}.xml");

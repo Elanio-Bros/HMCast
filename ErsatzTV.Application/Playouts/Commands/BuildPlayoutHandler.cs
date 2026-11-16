@@ -339,6 +339,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     {
         Option<Playout> maybePlayout = await dbContext.Playouts
             .Include(p => p.Anchor)
+            .Include(p => p.CalendarRules)
             .SelectOneAsync(p => p.Id, p => p.Id == buildPlayout.PlayoutId, cancellationToken);
 
         foreach (Playout playout in maybePlayout)
@@ -448,12 +449,20 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             .Where(h => h.PlayoutId == playoutId)
             .ToListAsync();
 
+        List<Playout> channelPlayouts = await dbContext.Playouts
+            .AsNoTracking()
+            .Where(p => p.ChannelId == channel.Id)
+            .Include(p => p.CalendarRules)
+            .Include(p => p.ProgramSchedule)
+            .ToListAsync();
+
         return new PlayoutReferenceData(
             channel,
             existingItems,
             programSchedule,
             programScheduleAlternates,
             playoutHistory,
-            maxPlayoutOffset);
+            maxPlayoutOffset,
+            channelPlayouts);
     }
 }

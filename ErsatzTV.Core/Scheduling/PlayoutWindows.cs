@@ -16,7 +16,7 @@ public static class PlayoutWindows
         DateTimeOffset rangeStart,
         DateTimeOffset rangeEnd)
     {
-        if (playout is null || !playout.IsEnabled || playout.CompletedAt.HasValue || rangeStart >= rangeEnd)
+        if (playout is null || !playout.IsEnabled || (playout.CompletedAt.HasValue && playout.CompletedAt.Value <= rangeStart) || rangeStart >= rangeEnd)
         {
             return Array.Empty<PlayoutWindow>();
         }
@@ -42,7 +42,7 @@ public static class PlayoutWindows
                 if (!hasPlayoutDailyWindow)
                 {
                     // Modo SempreAtivo sem janela diária = intervalo contínuo
-                    return new[] { new PlayoutWindow(rangeStart, rangeEnd) };
+                    return TrimToCompletedAt(new[] { new PlayoutWindow(rangeStart, rangeEnd) }, playout.CompletedAt);
                 }
 
                 // SempreAtivo com janela diária
@@ -54,7 +54,7 @@ public static class PlayoutWindows
                     offset,
                     rawWindows);
 
-                return MergeWindows(rawWindows);
+                return TrimToCompletedAt(MergeWindows(rawWindows), playout.CompletedAt);
             }
 
             case PlayoutCalendarMode.DiasDaSemana:
@@ -90,7 +90,7 @@ public static class PlayoutWindows
                     }
                 }
 
-                return MergeWindows(rawWindows);
+                return TrimToCompletedAt(MergeWindows(rawWindows), playout.CompletedAt);
             }
 
             case PlayoutCalendarMode.DatasEspecificas:
@@ -241,12 +241,37 @@ public static class PlayoutWindows
                     }
                 }
 
-                return MergeWindows(rawWindows);
+                return TrimToCompletedAt(MergeWindows(rawWindows), playout.CompletedAt);
             }
 
             default:
                 return Array.Empty<PlayoutWindow>();
         }
+    }
+
+    private static IReadOnlyList<PlayoutWindow> TrimToCompletedAt(
+        IReadOnlyList<PlayoutWindow> windows,
+        DateTimeOffset? completedAt)
+    {
+        if (!completedAt.HasValue)
+        {
+            return windows;
+        }
+
+        var trimmed = new List<PlayoutWindow>();
+        foreach (PlayoutWindow w in windows)
+        {
+            if (w.Start < completedAt.Value)
+            {
+                DateTimeOffset end = w.End < completedAt.Value ? w.End : completedAt.Value;
+                if (w.Start < end)
+                {
+                    trimmed.Add(new PlayoutWindow(w.Start, end));
+                }
+            }
+        }
+
+        return MergeWindows(trimmed);
     }
 
     private static void GenerateDailyWindows(

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
 
@@ -9,4 +10,6 @@ public record PlayoutReferenceData(
     ProgramSchedule ProgramSchedule,
     List<ProgramScheduleAlternate> ProgramScheduleAlternates,
     List<PlayoutHistory> PlayoutHistory,
-    TimeSpan MaxPlayoutOffset);
+    TimeSpan MaxPlayoutOffset,
+    IReadOnlyList<Playout> ChannelPlayouts = null);
+

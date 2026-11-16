@@ -34,7 +34,7 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             return PlayoutRuntimeStatus.Disabled;
         }
 
-        if (playout.CompletedAt.HasValue)
+        if (playout.CompletedAt.HasValue && playout.CompletedAt.Value <= currentTime)
         {
             return PlayoutRuntimeStatus.OutOfPeriod;
         }

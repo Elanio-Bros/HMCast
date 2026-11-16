@@ -97,41 +97,68 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
             }
         }
 
-        DateTimeOffset current = start;
+        IReadOnlyList<Playout> channelPlayouts = referenceData?.ChannelPlayouts ?? new[] { playout };
         DateTimeOffset targetEnd = start.AddDays(Math.Max(1, playout.DaysToBuild));
+        IReadOnlyList<PlayoutWindow> effectiveWindows = ChannelScheduleResolver.GetEffectiveWindows(
+            playout,
+            channelPlayouts,
+            start,
+            targetEnd);
+
+        if (effectiveWindows.Count == 0)
+        {
+            _logger.LogInformation("Playout {PlayoutId} has no effective windows between {Start} and {TargetEnd}", playout.Id, start, targetEnd);
+            return PlayoutBuildResult.Empty with
+            {
+                RemoveBefore = start,
+                ClearItems = mode is PlayoutBuildMode.Reset
+            };
+        }
+
         var itemsToAdd = new List<PlayoutItem>();
 
-        while (current < targetEnd && !cancellationToken.IsCancellationRequested)
+        foreach (PlayoutWindow window in effectiveWindows)
         {
-            MediaItem mediaItem = mediaItems[itemIndex % mediaItems.Count];
-            TimeSpan duration = GetMediaDuration(mediaItem);
-
-            if (duration <= TimeSpan.Zero)
+            if (cancellationToken.IsCancellationRequested)
             {
-                duration = TimeSpan.FromMinutes(30); // fallback padrão
-            }
-
-            DateTimeOffset itemFinish = current.Add(duration);
-
-            var playoutItem = new PlayoutItem
-            {
-                PlayoutId = playout.Id,
-                MediaItemId = mediaItem.Id,
-                Start = current.UtcDateTime,
-                Finish = itemFinish.UtcDateTime,
-                FillerKind = FillerKind.None
-            };
-
-            itemsToAdd.Add(playoutItem);
-            current = itemFinish;
-            itemIndex++;
-
-            if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && itemIndex >= mediaItems.Count)
-            {
-                playout.CompletedAt = itemFinish;
                 break;
             }
+
+            DateTimeOffset current = window.Start;
+
+            while (current < window.End && !cancellationToken.IsCancellationRequested)
+            {
+                MediaItem mediaItem = mediaItems[itemIndex % mediaItems.Count];
+                TimeSpan duration = GetMediaDuration(mediaItem);
+
+                if (duration <= TimeSpan.Zero)
+                {
+                    duration = TimeSpan.FromMinutes(30); // fallback padrão
+                }
+
+                DateTimeOffset itemFinish = current.Add(duration);
+
+                var playoutItem = new PlayoutItem
+                {
+                    PlayoutId = playout.Id,
+                    MediaItemId = mediaItem.Id,
+                    Start = current.UtcDateTime,
+                    Finish = itemFinish.UtcDateTime,
+                    FillerKind = FillerKind.None
+                };
+
+                itemsToAdd.Add(playoutItem);
+                current = itemFinish;
+                itemIndex++;
+
+                if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && itemIndex >= mediaItems.Count)
+                {
+                    playout.CompletedAt = itemFinish;
+                    goto AllDirectWindowsDone;
+                }
+            }
         }
+AllDirectWindowsDone:
 
         if (playout.CompletedAt == null)
         {
@@ -141,7 +168,7 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
                 Index = itemIndex % mediaItems.Count,
                 Seed = playout.Seed
             };
-            playout.Anchor.NextStart = current.UtcDateTime;
+            playout.Anchor.NextStart = itemsToAdd.Count > 0 ? itemsToAdd.Last().Finish : start.UtcDateTime;
         }
         else
         {

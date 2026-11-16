@@ -24,7 +24,7 @@ public static class ChannelScheduleResolver
         }
 
         var validPlayouts = channelPlayouts
-            .Where(p => p != null && p.IsEnabled && !p.CompletedAt.HasValue)
+            .Where(p => p != null && p.IsEnabled && (!p.CompletedAt.HasValue || p.CompletedAt.Value > currentTime))
             .ToList();
 
         if (validPlayouts.Count == 0)
@@ -90,7 +90,7 @@ public static class ChannelScheduleResolver
         }
 
         var validPlayouts = channelPlayouts
-            .Where(p => p != null && p.IsEnabled && !p.CompletedAt.HasValue)
+            .Where(p => p != null && p.IsEnabled && (!p.CompletedAt.HasValue || p.CompletedAt.Value > currentTime))
             .ToList();
 
         if (validPlayouts.Count == 0)
@@ -118,6 +118,11 @@ public static class ChannelScheduleResolver
                     boundaryTimes.Add(w.End);
                 }
             }
+
+            if (playout.CompletedAt.HasValue && playout.CompletedAt.Value > currentTime && playout.CompletedAt.Value <= horizonEnd)
+            {
+                boundaryTimes.Add(playout.CompletedAt.Value);
+            }
         }
 
         int activeId = activePlayout.Match(p => p.Id, () => 0);
@@ -144,13 +149,18 @@ public static class ChannelScheduleResolver
         DateTimeOffset rangeStart,
         DateTimeOffset rangeEnd)
     {
-        if (playout is null || !playout.IsEnabled || playout.CompletedAt.HasValue || rangeStart >= rangeEnd)
+        if (playout is null || !playout.IsEnabled || rangeStart >= rangeEnd)
+        {
+            return Array.Empty<PlayoutWindow>();
+        }
+
+        if (playout.CompletedAt.HasValue && playout.CompletedAt.Value <= rangeStart)
         {
             return Array.Empty<PlayoutWindow>();
         }
 
         IReadOnlyList<PlayoutWindow> rawWindows = PlayoutWindows.For(playout, rangeStart, rangeEnd);
-        if (rawWindows.Count == 0 || channelPlayouts is null || channelPlayouts.Count == 0)
+        if (rawWindows.Count == 0)
         {
             return rawWindows;
         }
@@ -158,11 +168,36 @@ public static class ChannelScheduleResolver
         int targetLevel = PlayoutCollision.GetPrecedenceLevel(playout);
         bool targetIsPlayOnce = PlayoutCollision.IsPlayOnce(playout);
 
+        if (targetIsPlayOnce && playout.CompletedAt.HasValue)
+        {
+            var trimmedRaw = new List<PlayoutWindow>();
+            foreach (PlayoutWindow w in rawWindows)
+            {
+                if (w.Start < playout.CompletedAt.Value)
+                {
+                    DateTimeOffset effectiveEnd = w.End < playout.CompletedAt.Value ? w.End : playout.CompletedAt.Value;
+                    trimmedRaw.Add(new PlayoutWindow(w.Start, effectiveEnd));
+                }
+            }
+
+            rawWindows = trimmedRaw;
+        }
+
+        if (rawWindows.Count == 0 || channelPlayouts is null || channelPlayouts.Count == 0)
+        {
+            return rawWindows;
+        }
+
         var maskWindowsList = new List<PlayoutWindow>();
 
         foreach (Playout other in channelPlayouts)
         {
-            if (other is null || !other.IsEnabled || other.CompletedAt.HasValue)
+            if (other is null || !other.IsEnabled)
+            {
+                continue;
+            }
+
+            if (other.CompletedAt.HasValue && other.CompletedAt.Value <= rangeStart)
             {
                 continue;
             }
@@ -203,6 +238,31 @@ public static class ChannelScheduleResolver
             if (hasHigherPrecedence)
             {
                 IReadOnlyList<PlayoutWindow> otherWindows = PlayoutWindows.For(other, rangeStart, rangeEnd);
+
+                if (PlayoutCollision.IsPlayOnce(other))
+                {
+                    DateTimeOffset? playOnceLimit = other.CompletedAt;
+                    if (!playOnceLimit.HasValue && other.Items?.Count > 0)
+                    {
+                        playOnceLimit = other.Items.Max(i => (DateTimeOffset)i.FinishOffset);
+                    }
+
+                    if (playOnceLimit.HasValue)
+                    {
+                        var trimmedWindows = new List<PlayoutWindow>();
+                        foreach (PlayoutWindow w in otherWindows)
+                        {
+                            if (w.Start < playOnceLimit.Value)
+                            {
+                                DateTimeOffset effectiveEnd = w.End < playOnceLimit.Value ? w.End : playOnceLimit.Value;
+                                trimmedWindows.Add(new PlayoutWindow(w.Start, effectiveEnd));
+                            }
+                        }
+
+                        otherWindows = trimmedWindows;
+                    }
+                }
+
                 maskWindowsList.AddRange(otherWindows);
             }
         }
