@@ -12,4 +12,5 @@ public interface IPlayoutCalendarEvaluator
     PlayoutRuntimeStatus GetPlayoutStatus(Playout playout, DateTimeOffset currentTime);
     Option<Playout> SelectActivePlayout(IEnumerable<Playout> channelPlayouts, DateTimeOffset currentTime);
     IReadOnlyList<PlayoutWindow> GetActiveWindows(Playout playout, DateTimeOffset rangeStart, DateTimeOffset rangeEnd);
+    IReadOnlyList<PlayoutWindow> GetEffectiveWindows(Playout playout, IReadOnlyList<Playout> channelPlayouts, DateTimeOffset rangeStart, DateTimeOffset rangeEnd);
 }

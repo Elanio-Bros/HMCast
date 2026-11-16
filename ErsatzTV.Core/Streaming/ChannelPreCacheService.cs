@@ -8,6 +8,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
+using ErsatzTV.Core.Scheduling;
 using LanguageExt;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -78,7 +79,9 @@ public class ChannelPreCacheService : IChannelPreCacheService
             IPlayoutCalendarEvaluator calendarEvaluator = _playoutCalendarEvaluator ?? scope.ServiceProvider.GetService<IPlayoutCalendarEvaluator>();
             Playout activePlayout = calendarEvaluator != null && channel.Playouts != null
                 ? calendarEvaluator.SelectActivePlayout(channel.Playouts, now).Match(p => p, () => null)
-                : channel.Playouts?.FirstOrDefault(p => p.IsEnabled);
+                : (channel.Playouts != null
+                    ? ChannelScheduleResolver.ResolveActivePlayout(channel.Playouts, now).Match(p => p, () => null)
+                    : null);
             if (activePlayout is null || activePlayout.Items is null || activePlayout.Items.Count == 0)
             {
                 return;

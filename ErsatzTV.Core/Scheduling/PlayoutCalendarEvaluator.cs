@@ -148,32 +148,13 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
         return hasFuture ? PlayoutRuntimeStatus.ScheduledFuture : PlayoutRuntimeStatus.OutOfPeriod;
     }
 
-    public Option<Playout> SelectActivePlayout(IEnumerable<Playout> channelPlayouts, DateTimeOffset currentTime)
-    {
-        if (channelPlayouts is null)
-        {
-            return Option<Playout>.None;
-        }
+    public Option<Playout> SelectActivePlayout(IEnumerable<Playout> channelPlayouts, DateTimeOffset currentTime) =>
+        ChannelScheduleResolver.ResolveActivePlayout(channelPlayouts, currentTime);
 
-        List<Playout> active = channelPlayouts
-            .Where(p => IsPlayoutActive(p, currentTime))
-            .ToList();
-
-        if (active.Count == 0)
-        {
-            return Option<Playout>.None;
-        }
-
-        // Prioridade de seleção: CustomRules > DateRange > RecurringAnnual > SpecificDaysOfWeek > AlwaysActive
-        Playout selected = active
-            .OrderByDescending(p => p.CalendarMode switch
-            {
-                PlayoutCalendarMode.DatasEspecificas => 3,
-                PlayoutCalendarMode.DiasDaSemana => 2,
-                _ => 1
-            })
-            .FirstOrDefault();
-
-        return Optional(selected);
-    }
+    public IReadOnlyList<PlayoutWindow> GetEffectiveWindows(
+        Playout playout,
+        IReadOnlyList<Playout> channelPlayouts,
+        DateTimeOffset rangeStart,
+        DateTimeOffset rangeEnd) =>
+        ChannelScheduleResolver.GetEffectiveWindows(playout, channelPlayouts, rangeStart, rangeEnd);
 }

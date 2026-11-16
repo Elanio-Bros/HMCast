@@ -348,14 +348,20 @@ public static class PlayoutWindows
         return inLaterYear || inEarlierYear;
     }
 
-    private static IReadOnlyList<PlayoutWindow> MergeWindows(List<PlayoutWindow> rawWindows)
+    public static IReadOnlyList<PlayoutWindow> MergeWindows(IEnumerable<PlayoutWindow> rawWindows)
     {
-        if (rawWindows.Count == 0)
+        if (rawWindows is null)
         {
             return Array.Empty<PlayoutWindow>();
         }
 
-        var sorted = rawWindows.OrderBy(w => w.Start).ThenBy(w => w.End).ToList();
+        var list = rawWindows.Where(w => w.Start < w.End).ToList();
+        if (list.Count == 0)
+        {
+            return Array.Empty<PlayoutWindow>();
+        }
+
+        var sorted = list.OrderBy(w => w.Start).ThenBy(w => w.End).ToList();
         var merged = new List<PlayoutWindow>();
 
         PlayoutWindow current = sorted[0];
