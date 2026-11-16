@@ -9,6 +9,7 @@ using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
+using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Core.Streaming;
 using ErsatzTV.FFmpeg;
 using ErsatzTV.FFmpeg.State;
@@ -76,6 +77,9 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
     {
         DateTimeOffset now = request.Now;
 
+        List<Playout> channelPlayouts = null;
+        Option<Playout> activePlayout = Option<Playout>.None;
+
         Either<BaseError, PlayoutItemWithPath> maybePlayoutItem;
 
         if (request.ForceFallback)
@@ -111,13 +115,13 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
         }
 
         int targetChannelId = channel.MirrorSourceChannelId ?? channel.Id;
-        List<Playout> channelPlayouts = await dbContext.Playouts
+        channelPlayouts = await dbContext.Playouts
             .AsNoTracking()
             .Include(p => p.CalendarRules)
             .Where(p => p.ChannelId == targetChannelId)
             .ToListAsync(cancellationToken);
 
-        Option<Playout> activePlayout = _playoutCalendarEvaluator.SelectActivePlayout(channelPlayouts, now);
+        activePlayout = _playoutCalendarEvaluator.SelectActivePlayout(channelPlayouts, now);
 
         if (activePlayout.IsNone)
         {
@@ -281,6 +285,66 @@ ResolveFallbackSlateDirect:
             TimeSpan originalDuration = duration;
 
             bool isComplete = true;
+
+            Playout currentPlayout = channelPlayouts?.FirstOrDefault(p => p.Id == playoutItemWithPath.PlayoutItem.PlayoutId)
+                ?? activePlayout.IfNoneUnsafe((Playout)null);
+
+            if (currentPlayout == null && channelPlayouts == null)
+            {
+                int targetId = channel.MirrorSourceChannelId ?? channel.Id;
+                channelPlayouts = await dbContext.Playouts
+                    .AsNoTracking()
+                    .Include(p => p.CalendarRules)
+                    .Where(p => p.ChannelId == targetId)
+                    .ToListAsync(cancellationToken);
+                currentPlayout = channelPlayouts.FirstOrDefault(p => p.Id == playoutItemWithPath.PlayoutItem.PlayoutId);
+            }
+
+            // HMCast 3.0 (T11.8 / D15): Fim da janela: CortarNoHorario vs TerminarItemAtual
+            if (currentPlayout != null && currentPlayout.WindowEndBehavior == PlayoutWindowEndBehavior.CortarNoHorario)
+            {
+                DateTimeOffset rangeStart = effectiveNow.AddDays(-1);
+                DateTimeOffset rangeEnd = effectiveNow.AddDays(2);
+                IReadOnlyList<PlayoutWindow> effectiveWindows = _playoutCalendarEvaluator.GetEffectiveWindows(
+                    currentPlayout,
+                    channelPlayouts ?? new List<Playout> { currentPlayout },
+                    rangeStart,
+                    rangeEnd);
+
+                Option<PlayoutWindow> maybeCurrentWindow = effectiveWindows.Find(w => w.Contains(effectiveNow) || w.Contains(now));
+                if (maybeCurrentWindow.IsNone && effectiveWindows.Count > 0)
+                {
+                    maybeCurrentWindow = effectiveWindows.Find(w => w.Start <= effectiveNow && w.End > effectiveNow);
+                }
+
+                foreach (PlayoutWindow currentWindow in maybeCurrentWindow)
+                {
+                    DateTimeOffset windowEnd = currentWindow.End;
+                    if (finish > windowEnd)
+                    {
+                        _logger.LogInformation(
+                            "Playout {PlayoutId} WindowEndBehavior is CortarNoHorario. Limiting item finish from {OriginalFinish} to window end {WindowEnd}",
+                            currentPlayout.Id,
+                            finish,
+                            windowEnd);
+
+                        finish = windowEnd;
+                        outPoint = inPoint + (windowEnd - start);
+                        if (outPoint < inPoint)
+                        {
+                            outPoint = inPoint;
+                        }
+
+                        duration = finish - effectiveNow;
+                        if (duration < TimeSpan.Zero)
+                        {
+                            duration = TimeSpan.Zero;
+                        }
+
+                        isComplete = false;
+                    }
+                }
+            }
 
             bool effectiveRealtime = request.HlsRealtime;
 
