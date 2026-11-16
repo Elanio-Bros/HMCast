@@ -1,0 +1,21 @@
+using System;
+using ErsatzTV.Core.Domain.Filler;
+using LanguageExt;
+
+namespace ErsatzTV.Application.Channels;
+
+public record ChannelTimelineItemViewModel(
+    int? PlayoutId,
+    string PlayoutName,
+    string PlayoutSourceTitle,
+    string Title,
+    DateTimeOffset Start,
+    DateTimeOffset Finish,
+    string Duration,
+    string CustomTitle,
+    bool IsGap = false,
+    Option<FillerKind> FillerKind = default,
+    string SchedulingContext = "")
+{
+    public TimeSpan DurationTimeSpan => Finish - Start;
+}

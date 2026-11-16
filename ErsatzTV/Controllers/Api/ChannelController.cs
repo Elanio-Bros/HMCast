@@ -17,6 +17,22 @@ public class ChannelController(ChannelWriter<IBackgroundServiceRequest> workerCh
     [EndpointGroupName("general")]
     public async Task<List<ChannelResponseModel>> GetAll() => await mediator.Send(new GetAllChannelsForApi());
 
+    [HttpGet("/api/channels/{channelId:int}/timeline")]
+    [Tags("Channels")]
+    [EndpointSummary("Get unified channel timeline")]
+    [EndpointGroupName("general")]
+    public async Task<PagedChannelTimelineViewModel> GetTimeline(
+        int channelId,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 100)
+    {
+        DateTimeOffset fromTime = from ?? DateTimeOffset.Now;
+        DateTimeOffset toTime = to ?? fromTime.AddDays(3);
+        return await mediator.Send(new GetChannelTimeline(channelId, fromTime, toTime, pageNumber, pageSize));
+    }
+
     [HttpPost("/api/channels/{channelNumber}/playout/reset")]
     [Tags("Channels")]
     [EndpointSummary("Reset channel playout")]
