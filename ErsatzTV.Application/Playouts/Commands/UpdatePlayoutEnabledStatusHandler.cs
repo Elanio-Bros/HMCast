@@ -25,11 +25,32 @@ public class UpdatePlayoutEnabledStatusHandler(
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         Playout playout = await dbContext.Playouts
+            .Include(p => p.CalendarRules)
+            .Include(p => p.ProgramSchedule)
             .FirstOrDefaultAsync(p => p.Id == request.PlayoutId, cancellationToken);
 
         if (playout == null)
         {
             return BaseError.New($"Playout with ID {request.PlayoutId} not found.");
+        }
+
+        if (request.IsEnabled)
+        {
+            List<Playout> otherActivePlayouts = await dbContext.Playouts
+                .AsNoTracking()
+                .Include(p => p.ProgramSchedule)
+                .Include(p => p.CalendarRules)
+                .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled && p.CompletedAt == null)
+                .ToListAsync(cancellationToken);
+
+            playout.IsEnabled = true;
+            Option<PlayoutCollisionResult> collision = PlayoutCollision.Find(playout, otherActivePlayouts);
+            if (collision.IsSome)
+            {
+                playout.IsEnabled = false;
+                PlayoutCollisionResult conflict = (PlayoutCollisionResult)collision;
+                return BaseError.New($"Conflito de agendamento: o playout colide com '{PlayoutCollision.GetPlayoutName(conflict.ConflictingPlayout)}' no canal.");
+            }
         }
 
         playout.IsEnabled = request.IsEnabled;

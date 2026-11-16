@@ -77,6 +77,29 @@ public class CreateUniversalPlayoutHandler(
             }).ToList() ?? new List<PlayoutCalendarRule>()
         };
 
+        if (programScheduleId.HasValue)
+        {
+            playout.ProgramSchedule = await dbContext.ProgramSchedules
+                .FirstOrDefaultAsync(ps => ps.Id == programScheduleId.Value, cancellationToken);
+        }
+
+        if (playout.IsEnabled)
+        {
+            List<Playout> existingActivePlayouts = await dbContext.Playouts
+                .AsNoTracking()
+                .Include(p => p.ProgramSchedule)
+                .Include(p => p.CalendarRules)
+                .Where(p => p.ChannelId == channel.Id && p.IsEnabled && p.CompletedAt == null)
+                .ToListAsync(cancellationToken);
+
+            Option<PlayoutCollisionResult> collision = PlayoutCollision.Find(playout, existingActivePlayouts);
+            if (collision.IsSome)
+            {
+                PlayoutCollisionResult conflict = (PlayoutCollisionResult)collision;
+                return BaseError.New($"Conflito de agendamento: o playout colide com '{PlayoutCollision.GetPlayoutName(conflict.ConflictingPlayout)}' no canal {channel.Name}.");
+            }
+        }
+
         await dbContext.Playouts.AddAsync(playout, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 

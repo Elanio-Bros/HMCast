@@ -23,6 +23,7 @@ public class UpdateUniversalPlayoutHandler(
 
         Playout playout = await dbContext.Playouts
             .Include(p => p.CalendarRules)
+            .Include(p => p.ProgramSchedule)
             .FirstOrDefaultAsync(p => p.Id == request.PlayoutId, cancellationToken);
 
         if (playout == null)
@@ -40,6 +41,67 @@ public class UpdateUniversalPlayoutHandler(
         int? programScheduleId = request.SourceKind == ProgramScheduleSourceKind.Schedule
             ? request.SourceId
             : null;
+
+        if (request.IsEnabled)
+        {
+            List<Playout> otherActivePlayouts = await dbContext.Playouts
+                .AsNoTracking()
+                .Include(p => p.ProgramSchedule)
+                .Include(p => p.CalendarRules)
+                .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled && p.CompletedAt == null)
+                .ToListAsync(cancellationToken);
+
+            ProgramSchedule schedule = null;
+            if (programScheduleId.HasValue)
+            {
+                schedule = await dbContext.ProgramSchedules
+                    .FirstOrDefaultAsync(ps => ps.Id == programScheduleId.Value, cancellationToken);
+            }
+
+            var candidate = new Playout
+            {
+                Id = playout.Id,
+                ChannelId = playout.ChannelId,
+                ScheduleKind = scheduleKind,
+                ProgramScheduleId = programScheduleId,
+                ProgramSchedule = schedule,
+                SourceKind = request.SourceKind,
+                SourceId = request.SourceId,
+                ScheduleFile = request.ScheduleFile,
+                DeliveryMode = request.DeliveryMode,
+                PlaybackOrder = request.PlaybackOrder,
+                WindowEndBehavior = request.WindowEndBehavior,
+                FolderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null),
+                Folder = request.Folder,
+                DailyStartTime = request.DailyStartTime,
+                DailyEndTime = request.DailyEndTime,
+                CompletedAt = request.CompletedAt,
+                DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2,
+                ScreenLayoutId = request.ScreenLayoutId,
+                CalendarMode = request.CalendarMode,
+                IsEnabled = true,
+                CalendarRules = request.CalendarRules?.Select(r => new PlayoutCalendarRule
+                {
+                    Index = r.Index,
+                    DaysOfWeek = r.DaysOfWeek,
+                    StartDate = r.StartDate,
+                    EndDate = r.EndDate,
+                    RecurringStartMonth = r.RecurringStartMonth,
+                    RecurringStartDay = r.RecurringStartDay,
+                    RecurringEndMonth = r.RecurringEndMonth,
+                    RecurringEndDay = r.RecurringEndDay,
+                    DailyStartTime = r.DailyStartTime,
+                    DailyEndTime = r.DailyEndTime
+                }).ToList() ?? new List<PlayoutCalendarRule>()
+            };
+
+            Option<PlayoutCollisionResult> collision = PlayoutCollision.Find(candidate, otherActivePlayouts);
+            if (collision.IsSome)
+            {
+                PlayoutCollisionResult conflict = (PlayoutCollisionResult)collision;
+                return BaseError.New($"Conflito de agendamento: o playout colide com '{PlayoutCollision.GetPlayoutName(conflict.ConflictingPlayout)}' no canal.");
+            }
+        }
 
         playout.ScheduleKind = scheduleKind;
         playout.ProgramScheduleId = programScheduleId;
