@@ -132,10 +132,10 @@
         <value>Itens por página:</value>
     </data>
     <data name="DialogTitle_EditUniversal" xml:space="preserve">
-        <value>Editar Playout Universal</value>
+        <value>Editar Playout</value>
     </data>
     <data name="DialogTitle_NewUniversal" xml:space="preserve">
-        <value>Novo Playout Universal</value>
+        <value>Novo Playout</value>
     </data>
     <data name="DialogTitle_DeletePlayout" xml:space="preserve">
         <value>Excluir Playout</value>

@@ -13,10 +13,19 @@
         <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </resheader>
     <data name="Title_CreatePlayout" xml:space="preserve">
-        <value>Create Universal Playout</value>
+        <value>New Playout</value>
     </data>
     <data name="Title_EditPlayout" xml:space="preserve">
-        <value>Edit Universal Playout</value>
+        <value>Edit Playout</value>
+    </data>
+    <data name="Tab_Source" xml:space="preserve">
+        <value>Source</value>
+    </data>
+    <data name="Tab_Playback" xml:space="preserve">
+        <value>Playback</value>
+    </data>
+    <data name="Tab_Exhibition" xml:space="preserve">
+        <value>Exhibition</value>
     </data>
     <data name="Tab_ChannelAndSource" xml:space="preserve">
         <value>Channel &amp; Source</value>
@@ -76,7 +85,13 @@
         <value>Collection is required</value>
     </data>
     <data name="Label_PlayoutEnabled" xml:space="preserve">
-        <value>Playout Active on Broadcast</value>
+        <value>Active Playout</value>
+    </data>
+    <data name="Search_Channel" xml:space="preserve">
+        <value>Search channels...</value>
+    </data>
+    <data name="Empty_NoChannelsFound" xml:space="preserve">
+        <value>No channels found</value>
     </data>
     <data name="Radio_Channel" xml:space="preserve">
         <value>Radio</value>
