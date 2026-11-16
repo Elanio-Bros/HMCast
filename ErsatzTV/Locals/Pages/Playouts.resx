@@ -104,9 +104,6 @@
     <data name="Action_RebuildPlayout" xml:space="preserve">
         <value>Rebuild Playout</value>
     </data>
-    <data name="Action_ScheduleReset" xml:space="preserve">
-        <value>Schedule Daily Reset</value>
-    </data>
     <data name="Tooltip_Delete" xml:space="preserve">
         <value>Delete Playout</value>
     </data>
@@ -148,8 +145,5 @@
     </data>
     <data name="Msg_RebuildStarted" xml:space="preserve">
         <value>Rebuild started for {0} - {1}.</value>
-    </data>
-    <data name="DialogTitle_ScheduleReset" xml:space="preserve">
-        <value>Schedule Playout Reset</value>
     </data>
 </root>

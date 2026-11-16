@@ -181,11 +181,11 @@
                                                        Value="@context.IsEnabled"
                                                        ValueChanged="@(val => OnToggleEnabled(context, val))"
                                                        Color="Color.Success"
-                                                       Disabled="@EntityLocker.IsPlayoutLocked(context.PlayoutId)" />
+                                                       Disabled="@IsPlayoutRebuildingOrLocked(context.PlayoutId)" />
                                         </MudTd>
                                         <MudTd Style="text-align: right">
                                             <div class="d-flex justify-end align-center">
-                                                @if (EntityLocker.IsPlayoutLocked(context.PlayoutId))
+                                                @if (IsPlayoutRebuildingOrLocked(context.PlayoutId))
                                                 {
                                                     <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" Class="mr-2"/>
                                                 }
@@ -198,29 +198,20 @@
 
                                                 <MudTooltip Text="@Loc["Tooltip_Edit"]">
                                                     <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                                                   Disabled="@EntityLocker.IsPlayoutLocked(context.PlayoutId)"
+                                                                   Disabled="@IsPlayoutRebuildingOrLocked(context.PlayoutId)"
                                                                    OnClick="@(() => OpenPlayoutDialog(context.PlayoutId))" />
                                                 </MudTooltip>
 
                                                 <MudTooltip Text="@Loc["Action_RebuildPlayout"]">
                                                     <MudIconButton Icon="@Icons.Material.Filled.Build"
-                                                                   Disabled="@EntityLocker.IsPlayoutLocked(context.PlayoutId)"
+                                                                   Disabled="@IsPlayoutRebuildingOrLocked(context.PlayoutId)"
                                                                    OnClick="@(_ => RebuildPlayout(context))" />
                                                 </MudTooltip>
-
-                                                @if (context.ScheduleKind == PlayoutScheduleKind.Classic)
-                                                {
-                                                    <MudTooltip Text="@Loc["Action_ScheduleReset"]">
-                                                        <MudIconButton Icon="@Icons.Material.Filled.Update"
-                                                                       Disabled="@EntityLocker.IsPlayoutLocked(context.PlayoutId)"
-                                                                       OnClick="@(_ => ScheduleReset(context))" />
-                                                    </MudTooltip>
-                                                }
 
                                                 <MudTooltip Text="@Loc["Tooltip_Delete"]">
                                                     <MudIconButton Icon="@Icons.Material.Filled.Delete"
                                                                    Color="Color.Error"
-                                                                   Disabled="@EntityLocker.IsPlayoutLocked(context.PlayoutId)"
+                                                                   Disabled="@IsPlayoutRebuildingOrLocked(context.PlayoutId)"
                                                                    OnClick="@(_ => DeletePlayout(context))" />
                                                 </MudTooltip>
                                             </div>
@@ -299,6 +290,7 @@
     private CancellationTokenSource _cts;
     private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
     private readonly List<PlayoutNameViewModel> _currentPage = [];
+    private readonly System.Collections.Generic.HashSet<int> _rebuildingPlayoutIds = [];
     private MudTable<PlayoutItemViewModel> _detailTable;
     private int _detailRowsPerPage = 10;
     private string _searchString = string.Empty;
@@ -306,6 +298,9 @@
     private bool _showFiller;
     private string _buildMessage = string.Empty;
     private bool _loading = true;
+
+    private bool IsPlayoutRebuildingOrLocked(int playoutId) =>
+        EntityLocker.IsPlayoutLocked(playoutId) || _rebuildingPlayoutIds.Contains(playoutId);
 
     private bool ShowFiller
     {
@@ -341,6 +336,7 @@
         {
             if (!notification.IsLocked)
             {
+                _rebuildingPlayoutIds.Remove(notification.PlayoutId);
                 await InvokeAsync(LoadPlayoutsAsync);
 
                 if (notification.PlayoutId == _selectedPlayoutId)
@@ -350,6 +346,10 @@
                         await InvokeAsync(() => _detailTable.ReloadServerData());
                     }
                 }
+            }
+            else
+            {
+                _rebuildingPlayoutIds.Add(notification.PlayoutId);
             }
 
             await InvokeAsync(StateHasChanged);
@@ -469,9 +469,11 @@
         StateHasChanged();
 
         var result = await Mediator.Send(new UpdatePlayoutEnabledStatus(playout.PlayoutId, isEnabled), _cts.Token);
-        result.Match(
-            _ =>
+        await result.Match(
+            async _ =>
             {
+                await LoadPlayoutsAsync();
+                StateHasChanged();
                 Snackbar.Add(Loc["Msg_EnabledSuccess"], Severity.Success);
             },
             error =>
@@ -479,7 +481,8 @@
                 playout.IsEnabled = originalEnabled;
                 playout.RuntimeStatus = originalStatus;
                 StateHasChanged();
-                Snackbar.Add($"{Loc["Msg_EnabledError"]} {error.Value}", Severity.Error);
+                Snackbar.Add(error.Value, Severity.Error);
+                return Task.CompletedTask;
             });
     }
 
@@ -504,6 +507,8 @@
 
     private async Task RebuildPlayout(PlayoutNameViewModel playout)
     {
+        _rebuildingPlayoutIds.Add(playout.PlayoutId);
+        StateHasChanged();
         await WorkerChannel.WriteAsync(new BuildPlayout(playout.PlayoutId, PlayoutBuildMode.Reset), _cts.Token);
         Snackbar.Add(string.Format(Loc["Msg_RebuildStarted"], playout.ChannelNumber, playout.ChannelName), Severity.Info);
     }
@@ -537,23 +542,6 @@
         await Mediator.Send(new ResetAllPlayouts(), _cts.Token);
         await LoadPlayoutsAsync();
         Snackbar.Add(Loc["Msg_ResetAllSuccess"], Severity.Info);
-    }
-
-    private async Task ScheduleReset(PlayoutNameViewModel playout)
-    {
-        var parameters = new DialogParameters
-        {
-            { "PlayoutId", playout.PlayoutId },
-            { "ChannelName", playout.ChannelName },
-            { "ScheduleName", playout.ScheduleName },
-            { "DailyResetTime", playout.DailyRebuildTime }
-        };
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
-
-        IDialogReference dialog = await Dialog.ShowAsync<SchedulePlayoutReset>(Loc["DialogTitle_ScheduleReset"], parameters, options);
-        await dialog.Result;
-
-        await LoadPlayoutsAsync();
     }
 
     private async Task<TableData<PlayoutItemViewModel>> DetailServerReload(TableState state, CancellationToken cancellationToken)

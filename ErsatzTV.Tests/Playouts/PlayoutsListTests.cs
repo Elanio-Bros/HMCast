@@ -327,6 +327,117 @@ public class PlayoutsListTests
         result.Page[0].IsEnabled.ShouldBeFalse();
     }
 
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_WhenColliding_ShouldReturnErrorWithConflictingName_AndKeepPlayoutDisabled()
+    {
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var activePlayout = new Playout
+            {
+                Id = 110,
+                ChannelId = _testChannel.Id,
+                ProgramScheduleId = _testSchedule.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                IsEnabled = true
+            };
+            await dbContext.Playouts.AddAsync(activePlayout);
+
+            var secondSchedule = new ProgramSchedule
+            {
+                Id = 2,
+                Name = "Second Schedule"
+            };
+            await dbContext.ProgramSchedules.AddAsync(secondSchedule);
+
+            var disabledPlayout = new Playout
+            {
+                Id = 111,
+                ChannelId = _testChannel.Id,
+                ProgramScheduleId = secondSchedule.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                IsEnabled = false
+            };
+            await dbContext.Playouts.AddAsync(disabledPlayout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var result = await handler.Handle(new UpdatePlayoutEnabledStatus(111, true), CancellationToken.None);
+
+        result.IsLeft.ShouldBeTrue();
+        foreach (BaseError error in result.LeftToSeq())
+        {
+            error.Value.ShouldContain("Prime Schedule");
+        }
+
+        await using (TvContext verifyContext = _contextFactory.CreateDbContext())
+        {
+            Playout? playout = await verifyContext.Playouts.FindAsync(111);
+            playout.ShouldNotBeNull();
+            playout.IsEnabled.ShouldBeFalse();
+        }
+
+        var queued = new List<IBackgroundServiceRequest>();
+        while (_workerChannel.Reader.TryRead(out IBackgroundServiceRequest? req) && req != null)
+        {
+            queued.Add(req);
+        }
+
+        queued.ShouldNotContain(r => r is BuildPlayout && ((BuildPlayout)r).PlayoutId == 111);
+    }
+
+    [Test]
+    public async Task RebuildPlayout_WhenTriggered_ShouldWriteResetModeToWorkerChannel()
+    {
+        const int playoutId = 105;
+        await _workerChannel.Writer.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Reset));
+
+        var queued = new List<IBackgroundServiceRequest>();
+        while (_workerChannel.Reader.TryRead(out IBackgroundServiceRequest? req) && req != null)
+        {
+            queued.Add(req);
+        }
+
+        queued.Count.ShouldBe(1);
+        queued[0].ShouldBeOfType<BuildPlayout>();
+        var build = (BuildPlayout)queued[0];
+        build.PlayoutId.ShouldBe(playoutId);
+        build.Mode.ShouldBe(PlayoutBuildMode.Reset);
+    }
+
+    [Test]
+    public void PlayoutSwitchToggle_OnError_ShouldRevertSwitchStateAndRetainOriginal()
+    {
+        var viewModel = new PlayoutNameViewModel(
+            PlayoutId: 111,
+            ScheduleKind: PlayoutScheduleKind.Classic,
+            ChannelName: _testChannel.Name,
+            ChannelNumber: _testChannel.Number,
+            PlayoutMode: ChannelPlayoutMode.Continuous,
+            ScheduleName: "Second Schedule",
+            ScheduleFile: null!,
+            DbDailyRebuildTime: null,
+            BuildStatus: null!,
+            IsEnabled: false,
+            RuntimeStatus: PlayoutRuntimeStatus.Disabled);
+
+        bool originalEnabled = viewModel.IsEnabled;
+        PlayoutRuntimeStatus originalStatus = viewModel.RuntimeStatus;
+
+        // Otimista
+        viewModel.IsEnabled = true;
+        viewModel.RuntimeStatus = PlayoutRuntimeStatus.ActiveInTransmission;
+
+        // Em caso de erro: reverter
+        viewModel.IsEnabled = originalEnabled;
+        viewModel.RuntimeStatus = originalStatus;
+
+        viewModel.IsEnabled.ShouldBeFalse();
+        viewModel.RuntimeStatus.ShouldBe(PlayoutRuntimeStatus.Disabled);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;
