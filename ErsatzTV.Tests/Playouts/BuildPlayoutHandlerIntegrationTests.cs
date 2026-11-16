@@ -361,6 +361,149 @@ public class BuildPlayoutHandlerIntegrationTests
         status.Success.ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Handle_PlayOnce_Should_Generate_Items_And_Persist_CompletedAt_To_Database()
+    {
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var playOncePlayout = new Playout
+            {
+                Id = 10,
+                ChannelId = _testChannel.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                SourceKind = ProgramScheduleSourceKind.Library,
+                SourceId = _testLibrary.Id,
+                DeliveryMode = PlayoutDeliveryMode.PlayOnce,
+                PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+                DaysToBuild = 5,
+                IsEnabled = true,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                CompletedAt = null
+            };
+            await dbContext.Playouts.AddAsync(playOncePlayout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var request = new BuildPlayout(10, PlayoutBuildMode.Reset);
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(request, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        await using (TvContext verifyContext = _contextFactory.CreateDbContext())
+        {
+            Playout persisted = await verifyContext.Playouts.FirstAsync(p => p.Id == 10);
+            persisted.CompletedAt.ShouldNotBeNull();
+
+            List<PlayoutItem> items = await verifyContext.PlayoutItems
+                .Where(pi => pi.PlayoutId == 10)
+                .OrderBy(pi => pi.Start)
+                .ToListAsync();
+
+            items.Count.ShouldBe(2); // _movie1 e _movie2
+            items[0].MediaItemId.ShouldBe(_movie1.Id);
+            items[1].MediaItemId.ShouldBe(_movie2.Id);
+        }
+    }
+
+    [Test]
+    public async Task Handle_Refresh_Or_Continue_Should_Skip_Completed_Playout_Without_Modifying_Or_Reactivating()
+    {
+        var originalCompletedAt = new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var completedPlayout = new Playout
+            {
+                Id = 11,
+                ChannelId = _testChannel.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                SourceKind = ProgramScheduleSourceKind.Library,
+                SourceId = _testLibrary.Id,
+                DeliveryMode = PlayoutDeliveryMode.PlayOnce,
+                PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+                DaysToBuild = 5,
+                IsEnabled = true,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                CompletedAt = originalCompletedAt
+            };
+            await dbContext.Playouts.AddAsync(completedPlayout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        // Testar com Refresh
+        var refreshRequest = new BuildPlayout(11, PlayoutBuildMode.Refresh);
+        Either<BaseError, LanguageExt.Unit> refreshResult = await _handler.Handle(refreshRequest, CancellationToken.None);
+        refreshResult.IsRight.ShouldBeTrue();
+
+        await using (TvContext verifyContext = _contextFactory.CreateDbContext())
+        {
+            Playout persisted = await verifyContext.Playouts.FirstAsync(p => p.Id == 11);
+            persisted.CompletedAt.ShouldBe(originalCompletedAt);
+
+            int itemCount = await verifyContext.PlayoutItems.CountAsync(pi => pi.PlayoutId == 11);
+            itemCount.ShouldBe(0);
+        }
+
+        // Testar com Continue
+        var continueRequest = new BuildPlayout(11, PlayoutBuildMode.Continue);
+        Either<BaseError, LanguageExt.Unit> continueResult = await _handler.Handle(continueRequest, CancellationToken.None);
+        continueResult.IsRight.ShouldBeTrue();
+
+        await using (TvContext verifyContext = _contextFactory.CreateDbContext())
+        {
+            Playout persisted = await verifyContext.Playouts.FirstAsync(p => p.Id == 11);
+            persisted.CompletedAt.ShouldBe(originalCompletedAt);
+
+            int itemCount = await verifyContext.PlayoutItems.CountAsync(pi => pi.PlayoutId == 11);
+            itemCount.ShouldBe(0);
+        }
+    }
+
+    [Test]
+    public async Task Handle_Reset_Should_Clear_CompletedAt_And_Reactivate_Playout()
+    {
+        var originalCompletedAt = new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var completedPlayout = new Playout
+            {
+                Id = 12,
+                ChannelId = _testChannel.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                SourceKind = ProgramScheduleSourceKind.Library,
+                SourceId = _testLibrary.Id,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
+                DaysToBuild = 1,
+                IsEnabled = true,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                CompletedAt = originalCompletedAt
+            };
+            await dbContext.Playouts.AddAsync(completedPlayout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        // Ação explícita de Reconstruir (Reset)
+        var resetRequest = new BuildPlayout(12, PlayoutBuildMode.Reset);
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(resetRequest, CancellationToken.None);
+        result.IsRight.ShouldBeTrue();
+
+        await using (TvContext verifyContext = _contextFactory.CreateDbContext())
+        {
+            Playout persisted = await verifyContext.Playouts.FirstAsync(p => p.Id == 12);
+            // CompletedAt deve ter sido limpo
+            persisted.CompletedAt.ShouldBeNull();
+
+            // Itens devem ter sido gerados no banco
+            List<PlayoutItem> items = await verifyContext.PlayoutItems
+                .Where(pi => pi.PlayoutId == 12)
+                .ToListAsync();
+            items.ShouldNotBeEmpty();
+            items.Count.ShouldBeGreaterThan(0);
+        }
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

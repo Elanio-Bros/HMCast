@@ -772,12 +772,49 @@ public class SequentialPlayoutBuilder(
             return PlayoutBuildResult.Empty;
         }
 
+        // Aplicar regras de PlaybackOrder e DeliveryMode do Playout (HMCast 3.0, D17, D19)
+        if (playout.PlaybackOrder == PlayoutPlaybackOrder.Aleatorio)
+        {
+            var random = new Random(playout.Seed != 0 ? playout.Seed : (int)DateTime.UtcNow.Ticks);
+            queue = queue.OrderBy(_ => random.Next()).ToList();
+        }
+
+        int queueIndex = 0;
+        if (playout.PlaybackOrder == PlayoutPlaybackOrder.Sequencial)
+        {
+            if (mode is PlayoutBuildMode.Reset)
+            {
+                queueIndex = 0;
+            }
+            else
+            {
+                if (referenceData?.ExistingItems?.Count > 0)
+                {
+                    int? lastMediaId = referenceData.ExistingItems
+                        .OrderBy(i => i.Finish)
+                        .LastOrDefault()?.MediaItemId;
+
+                    if (lastMediaId.HasValue)
+                    {
+                        int found = queue.FindIndex(q => q.MediaItem.Id == lastMediaId.Value);
+                        if (found >= 0)
+                        {
+                            queueIndex = (found + 1) % queue.Count;
+                        }
+                    }
+                }
+                else if (playout.Anchor?.ScheduleItemsEnumeratorState != null)
+                {
+                    queueIndex = playout.Anchor.ScheduleItemsEnumeratorState.Index % queue.Count;
+                }
+            }
+        }
+
         int daysToBuild = playout.DaysToBuild > 0 ? playout.DaysToBuild : await GetDaysToBuild(cancellationToken);
         DateTimeOffset targetEnd = start.AddDays(daysToBuild);
 
         var itemsToAdd = new List<PlayoutItem>();
         DateTimeOffset current = start;
-        int queueIndex = 0;
 
         while (current < targetEnd && !cancellationToken.IsCancellationRequested)
         {
@@ -807,8 +844,24 @@ public class SequentialPlayoutBuilder(
 
             if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && queueIndex >= queue.Count)
             {
+                playout.CompletedAt = itemFinish;
                 break;
             }
+        }
+
+        if (playout.CompletedAt == null)
+        {
+            playout.Anchor ??= new PlayoutAnchor();
+            playout.Anchor.ScheduleItemsEnumeratorState = new CollectionEnumeratorState
+            {
+                Index = queueIndex % queue.Count,
+                Seed = playout.Seed
+            };
+            playout.Anchor.NextStart = current.UtcDateTime;
+        }
+        else
+        {
+            playout.Anchor = null;
         }
 
         logger.LogInformation(

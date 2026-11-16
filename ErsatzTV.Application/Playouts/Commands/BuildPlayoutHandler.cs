@@ -58,6 +58,25 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     {
         try
         {
+            await using (TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
+            {
+                var playoutStatus = await dbContext.Playouts
+                    .AsNoTracking()
+                    .Where(p => p.Id == request.PlayoutId)
+                    .Select(p => new { p.CompletedAt })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (playoutStatus != null && playoutStatus.CompletedAt != null && request.Mode is not PlayoutBuildMode.Reset)
+                {
+                    _logger.LogInformation(
+                        "Playout {PlayoutId} is completed at {CompletedAt}; skipping build for mode {Mode}",
+                        request.PlayoutId,
+                        playoutStatus.CompletedAt,
+                        request.Mode);
+                    return Unit.Default;
+                }
+            }
+
             await _entityLocker.LockPlayout(request.PlayoutId);
             if (request.Mode is not PlayoutBuildMode.Reset)
             {
@@ -113,6 +132,13 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         CancellationToken cancellationToken)
     {
         var channelName = "[unknown]";
+
+        if (request.Mode is PlayoutBuildMode.Reset)
+        {
+            playout.CompletedAt = null;
+            playout.OnDemandCheckpoint = null;
+            playout.Anchor = null;
+        }
 
         await dbContext.PlayoutBuildStatus
             .Where(pbs => pbs.PlayoutId == playout.Id)
@@ -210,6 +236,9 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                         changeCount += 1;
                         await dbContext.BulkInsertAsync(result.AddedHistory, cancellationToken: cancellationToken);
                     }
+
+                    dbContext.Entry(playout).Property(p => p.CompletedAt).IsModified = true;
+                    dbContext.Entry(playout).Property(p => p.OnDemandCheckpoint).IsModified = true;
 
                     // let any active segmenter processes know that the playout has been modified
                     // and therefore the segmenter may need to seek into the next item instead of
@@ -370,7 +399,11 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             }
         }
 
-        List<PlayoutItem> existingItems = [];
+        List<PlayoutItem> existingItems = await dbContext.PlayoutItems
+            .AsNoTracking()
+            .Where(pi => pi.PlayoutId == playoutId)
+            .OrderBy(pi => pi.Finish)
+            .ToListAsync();
 
         ProgramSchedule programSchedule = await dbContext.ProgramSchedules
             .AsNoTracking()

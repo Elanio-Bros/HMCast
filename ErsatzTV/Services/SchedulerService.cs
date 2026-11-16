@@ -157,7 +157,7 @@ public class SchedulerService : BackgroundService
 
             List<Playout> playouts = await dbContext.Playouts
                 .AsNoTracking()
-                .Filter(p => p.DailyRebuildTime != null)
+                .Filter(p => p.DailyRebuildTime != null && p.CompletedAt == null)
                 .Include(p => p.Channel)
                 .ToListAsync(cancellationToken);
 
@@ -195,6 +195,7 @@ public class SchedulerService : BackgroundService
 
             List<Playout> playouts = await dbContext.Playouts
                 .AsNoTracking()
+                .Filter(p => p.CompletedAt == null)
                 .Include(p => p.Channel)
                 .ToListAsync(cancellationToken);
 

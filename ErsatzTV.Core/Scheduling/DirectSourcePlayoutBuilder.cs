@@ -58,30 +58,41 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
             return PlayoutBuildResult.Empty;
         }
 
-        // Aplicar regras de DeliveryMode e PlaybackOrder (HMCast 3.0, D17)
+        // Aplicar regras de DeliveryMode e PlaybackOrder (HMCast 3.0, D17, D19)
         int itemIndex = 0;
 
-        if (playout.PlaybackOrder == PlayoutPlaybackOrder.Aleatorio)
+        if (playout.SourceKind != ProgramScheduleSourceKind.MediaItem && playout.PlaybackOrder == PlayoutPlaybackOrder.Aleatorio)
         {
-            var random = new Random(playout.Seed);
+            var random = new Random(playout.Seed != 0 ? playout.Seed : (int)DateTime.UtcNow.Ticks);
             mediaItems = mediaItems.OrderBy(_ => random.Next()).ToList();
         }
         else
         {
-            // Sequencial: Retoma a reprodução a partir do último item tocado
-            if (referenceData?.ExistingItems?.Count > 0)
+            if (mode is PlayoutBuildMode.Reset)
             {
-                int? lastMediaId = referenceData.ExistingItems
-                    .OrderBy(i => i.Finish)
-                    .LastOrDefault()?.MediaItemId;
-
-                if (lastMediaId.HasValue)
+                itemIndex = 0;
+            }
+            else
+            {
+                // Sequencial: Retoma a reprodução a partir do último item tocado
+                if (referenceData?.ExistingItems?.Count > 0)
                 {
-                    int found = mediaItems.FindIndex(m => m.Id == lastMediaId.Value);
-                    if (found >= 0)
+                    int? lastMediaId = referenceData.ExistingItems
+                        .OrderBy(i => i.Finish)
+                        .LastOrDefault()?.MediaItemId;
+
+                    if (lastMediaId.HasValue)
                     {
-                        itemIndex = (found + 1) % mediaItems.Count;
+                        int found = mediaItems.FindIndex(m => m.Id == lastMediaId.Value);
+                        if (found >= 0)
+                        {
+                            itemIndex = (found + 1) % mediaItems.Count;
+                        }
                     }
+                }
+                else if (playout.Anchor?.ScheduleItemsEnumeratorState != null)
+                {
+                    itemIndex = playout.Anchor.ScheduleItemsEnumeratorState.Index % mediaItems.Count;
                 }
             }
         }
@@ -117,8 +128,24 @@ public class DirectSourcePlayoutBuilder : IDirectSourcePlayoutBuilder
 
             if (playout.DeliveryMode == PlayoutDeliveryMode.PlayOnce && itemIndex >= mediaItems.Count)
             {
+                playout.CompletedAt = itemFinish;
                 break;
             }
+        }
+
+        if (playout.CompletedAt == null)
+        {
+            playout.Anchor ??= new PlayoutAnchor();
+            playout.Anchor.ScheduleItemsEnumeratorState = new CollectionEnumeratorState
+            {
+                Index = itemIndex % mediaItems.Count,
+                Seed = playout.Seed
+            };
+            playout.Anchor.NextStart = current.UtcDateTime;
+        }
+        else
+        {
+            playout.Anchor = null;
         }
 
         _logger.LogInformation(
