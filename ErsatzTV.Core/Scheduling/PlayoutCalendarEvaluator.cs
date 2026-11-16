@@ -34,9 +34,9 @@ public class PlayoutCalendarEvaluator : IPlayoutCalendarEvaluator
             return PlayoutRuntimeStatus.Disabled;
         }
 
-        if (playout.CompletedAt.HasValue && playout.CompletedAt.Value <= currentTime)
+        if (playout.CompletedAt.HasValue)
         {
-            return PlayoutRuntimeStatus.OutOfPeriod;
+            return PlayoutRuntimeStatus.Completed;
         }
 
         // Janela local ao redor de currentTime preservando o offset original

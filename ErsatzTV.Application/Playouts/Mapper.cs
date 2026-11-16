@@ -10,8 +10,24 @@ internal static class Mapper
     internal static PlayoutNameViewModel ProjectToViewModel(
         Playout playout,
         IPlayoutCalendarEvaluator evaluator,
-        DateTimeOffset currentTime) =>
-        new(
+        DateTimeOffset currentTime,
+        string sourceName = null)
+    {
+        var calendarRules = playout.CalendarRules?.OrderBy(r => r.Index).Select(r => new PlayoutCalendarRuleDto
+        {
+            Index = r.Index,
+            DaysOfWeek = r.DaysOfWeek,
+            StartDate = r.StartDate,
+            EndDate = r.EndDate,
+            RecurringStartMonth = r.RecurringStartMonth,
+            RecurringStartDay = r.RecurringStartDay,
+            RecurringEndMonth = r.RecurringEndMonth,
+            RecurringEndDay = r.RecurringEndDay,
+            DailyStartTime = r.DailyStartTime,
+            DailyEndTime = r.DailyEndTime
+        }).ToList();
+
+        return new(
             playout.Id,
             playout.ScheduleKind,
             playout.Channel.Name,
@@ -29,10 +45,30 @@ internal static class Mapper
             playout.Channel.Mode,
             playout.PlaybackOrder,
             playout.WindowEndBehavior,
-            playout.CompletedAt);
+            playout.CompletedAt,
+            sourceName,
+            calendarRules,
+            playout.DailyStartTime,
+            playout.DailyEndTime);
+    }
 
-    internal static PlayoutNameViewModel ProjectToViewModel(Playout playout) =>
-        new(
+    internal static PlayoutNameViewModel ProjectToViewModel(Playout playout, string sourceName = null)
+    {
+        var calendarRules = playout.CalendarRules?.OrderBy(r => r.Index).Select(r => new PlayoutCalendarRuleDto
+        {
+            Index = r.Index,
+            DaysOfWeek = r.DaysOfWeek,
+            StartDate = r.StartDate,
+            EndDate = r.EndDate,
+            RecurringStartMonth = r.RecurringStartMonth,
+            RecurringStartDay = r.RecurringStartDay,
+            RecurringEndMonth = r.RecurringEndMonth,
+            RecurringEndDay = r.RecurringEndDay,
+            DailyStartTime = r.DailyStartTime,
+            DailyEndTime = r.DailyEndTime
+        }).ToList();
+
+        return new(
             playout.Id,
             playout.ScheduleKind,
             playout.Channel.Name,
@@ -50,7 +86,12 @@ internal static class Mapper
             playout.Channel.Mode,
             playout.PlaybackOrder,
             playout.WindowEndBehavior,
-            playout.CompletedAt);
+            playout.CompletedAt,
+            sourceName,
+            calendarRules,
+            playout.DailyStartTime,
+            playout.DailyEndTime);
+    }
 
     internal static PlayoutItemViewModel ProjectToViewModel(PlayoutItem playoutItem) =>
         new(

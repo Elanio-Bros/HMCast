@@ -63,7 +63,7 @@
         <value>Channel</value>
     </data>
     <data name="Header_Source" xml:space="preserve">
-        <value>Schedule / Source</value>
+        <value>Source</value>
     </data>
     <data name="Header_Type" xml:space="preserve">
         <value>Type</value>
@@ -145,5 +145,89 @@
     </data>
     <data name="Msg_RebuildStarted" xml:space="preserve">
         <value>Rebuild started for {0} - {1}.</value>
+    </data>
+    <data name="Header_DeliveryAndPlayback" xml:space="preserve">
+        <value>Delivery &amp; Playback</value>
+    </data>
+    <data name="Header_Exhibition" xml:space="preserve">
+        <value>Exhibition</value>
+    </data>
+    <data name="Status_Completed" xml:space="preserve">
+        <value>Completed</value>
+    </data>
+    <data name="Type_Schedule" xml:space="preserve">
+        <value>Schedule</value>
+    </data>
+    <data name="Type_Playlist" xml:space="preserve">
+        <value>Playlist</value>
+    </data>
+    <data name="Type_Library" xml:space="preserve">
+        <value>Library</value>
+    </data>
+    <data name="Type_Folder" xml:space="preserve">
+        <value>Folder</value>
+    </data>
+    <data name="Type_Collection" xml:space="preserve">
+        <value>Collection</value>
+    </data>
+    <data name="Type_Media" xml:space="preserve">
+        <value>Media</value>
+    </data>
+    <data name="Delivery_Loop" xml:space="preserve">
+        <value>Loop</value>
+    </data>
+    <data name="Delivery_PlayOnce" xml:space="preserve">
+        <value>Play Once</value>
+    </data>
+    <data name="Playback_Sequential" xml:space="preserve">
+        <value>Sequential</value>
+    </data>
+    <data name="Playback_Random" xml:space="preserve">
+        <value>Random</value>
+    </data>
+    <data name="Delivery_DefinedInSchedule" xml:space="preserve">
+        <value>Defined in Schedule</value>
+    </data>
+    <data name="Delivery_Playback_Combined" xml:space="preserve">
+        <value>{0} • {1}</value>
+    </data>
+    <data name="Exhibition_AlwaysActive" xml:space="preserve">
+        <value>Always Active</value>
+    </data>
+    <data name="Exhibition_EveryDay" xml:space="preserve">
+        <value>Every day</value>
+    </data>
+    <data name="Exhibition_Weekdays" xml:space="preserve">
+        <value>Mon to Fri</value>
+    </data>
+    <data name="Exhibition_Weekends" xml:space="preserve">
+        <value>Weekends</value>
+    </data>
+    <data name="Exhibition_EveryYear" xml:space="preserve">
+        <value>every year</value>
+    </data>
+    <data name="Exhibition_NoRules" xml:space="preserve">
+        <value>No rules</value>
+    </data>
+    <data name="Day_Sunday" xml:space="preserve">
+        <value>Sun</value>
+    </data>
+    <data name="Day_Monday" xml:space="preserve">
+        <value>Mon</value>
+    </data>
+    <data name="Day_Tuesday" xml:space="preserve">
+        <value>Tue</value>
+    </data>
+    <data name="Day_Wednesday" xml:space="preserve">
+        <value>Wed</value>
+    </data>
+    <data name="Day_Thursday" xml:space="preserve">
+        <value>Thu</value>
+    </data>
+    <data name="Day_Friday" xml:space="preserve">
+        <value>Fri</value>
+    </data>
+    <data name="Day_Saturday" xml:space="preserve">
+        <value>Sat</value>
     </data>
 </root>

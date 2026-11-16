@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Application.Playouts;
@@ -20,11 +22,16 @@ public record PlayoutNameViewModel(
     ChannelMode ChannelMode = ChannelMode.Television,
     PlayoutPlaybackOrder PlaybackOrder = PlayoutPlaybackOrder.Sequencial,
     PlayoutWindowEndBehavior WindowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual,
-    DateTimeOffset? CompletedAt = null)
+    DateTimeOffset? CompletedAt = null,
+    string SourceName = null,
+    IReadOnlyList<PlayoutCalendarRuleDto> CalendarRules = null,
+    TimeSpan? DailyStartTime = null,
+    TimeSpan? DailyEndTime = null)
 {
     public Option<TimeSpan> DailyRebuildTime => Optional(DbDailyRebuildTime);
 
     public string ScheduleFile { get; set; } = ScheduleFile;
     public bool IsEnabled { get; set; } = IsEnabled;
     public PlayoutRuntimeStatus RuntimeStatus { get; set; } = RuntimeStatus;
+    public string SourceName { get; set; } = SourceName;
 }

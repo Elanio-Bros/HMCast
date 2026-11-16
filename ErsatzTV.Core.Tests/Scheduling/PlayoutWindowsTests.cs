@@ -325,7 +325,7 @@ public class PlayoutWindowsTests
 
         PlayoutWindows.For(completedPlayout, rangeStart, rangeEnd).ShouldBeEmpty();
         _evaluator.IsPlayoutActive(completedPlayout, rangeStart).ShouldBeFalse();
-        _evaluator.GetPlayoutStatus(completedPlayout, rangeStart).ShouldBe(PlayoutRuntimeStatus.OutOfPeriod);
+        _evaluator.GetPlayoutStatus(completedPlayout, rangeStart).ShouldBe(PlayoutRuntimeStatus.Completed);
     }
 
     [Test]

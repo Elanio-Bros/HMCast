@@ -438,6 +438,69 @@ public class PlayoutsListTests
         viewModel.RuntimeStatus.ShouldBe(PlayoutRuntimeStatus.Disabled);
     }
 
+    [Test]
+    public async Task GetPagedPlayouts_ShouldMapCompleted_WhenPlayoutHasCompletedAt()
+    {
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var playout = new Playout
+            {
+                Id = 205,
+                ChannelId = _testChannel.Id,
+                ProgramScheduleId = _testSchedule.Id,
+                ScheduleKind = PlayoutScheduleKind.Classic,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                IsEnabled = true,
+                CompletedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+                CalendarRules = []
+            };
+            await dbContext.Playouts.AddAsync(playout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var calendarEvaluator = new PlayoutCalendarEvaluator();
+        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
+
+        result.Page.Any(p => p.PlayoutId == 205 && p.RuntimeStatus == PlayoutRuntimeStatus.Completed).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task GetPagedPlayouts_ShouldMapSourceName_ForPlaylistSource()
+    {
+        int playlistId;
+        await using (TvContext dbContext = _contextFactory.CreateDbContext())
+        {
+            var playlist = new Playlist { Name = "Minha Playlist 90s" };
+            await dbContext.Playlists.AddAsync(playlist);
+            await dbContext.SaveChangesAsync();
+            playlistId = playlist.Id;
+
+            var playout = new Playout
+            {
+                Id = 206,
+                ChannelId = _testChannel.Id,
+                SourceKind = ProgramScheduleSourceKind.Playlist,
+                SourceId = playlistId,
+                ScheduleKind = PlayoutScheduleKind.Sequential,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                IsEnabled = true,
+                CalendarRules = []
+            };
+            await dbContext.Playouts.AddAsync(playout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var calendarEvaluator = new PlayoutCalendarEvaluator();
+        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
+
+        PlayoutNameViewModel? playoutVm = result.Page.FirstOrDefault(p => p.PlayoutId == 206);
+        playoutVm.ShouldNotBeNull();
+        playoutVm.SourceName.ShouldBe("Minha Playlist 90s");
+        playoutVm.SourceKind.ShouldBe(ProgramScheduleSourceKind.Playlist);
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

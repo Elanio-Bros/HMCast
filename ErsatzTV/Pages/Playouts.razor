@@ -12,6 +12,7 @@
 @using ErsatzTV.Core.Interfaces.Locking
 @using ErsatzTV.Core.Notifications
 @using ErsatzTV.Core.Scheduling
+@using ErsatzTV.Formatters
 @using ErsatzTV.Shared
 @using MediatR.Courier
 @implements IDisposable
@@ -121,15 +122,19 @@
                                     <HeaderContent>
                                         <MudTh>@Loc["Header_Source"]</MudTh>
                                         <MudTh>@Loc["Header_Type"]</MudTh>
-                                        <MudTh>@Loc["Header_Delivery"]</MudTh>
-                                        <MudTh>@Loc["Header_Calendar"]</MudTh>
+                                        <MudTh>@Loc["Header_DeliveryAndPlayback"]</MudTh>
+                                        <MudTh>@Loc["Header_Exhibition"]</MudTh>
                                         <MudTh>@Loc["Header_Status"]</MudTh>
                                         <MudTh>@Loc["Header_Active"]</MudTh>
                                         <MudTh Style="text-align: right">@Loc["Header_Actions"]</MudTh>
                                     </HeaderContent>
                                     <RowTemplate>
                                         <MudTd DataLabel="@Loc["Header_Source"]">
-                                            @if (!string.IsNullOrWhiteSpace(context.ScheduleName))
+                                            @if (!string.IsNullOrWhiteSpace(context.SourceName))
+                                            {
+                                                <MudText Typo="Typo.body2" Style="font-weight: 600;">@context.SourceName</MudText>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(context.ScheduleName))
                                             {
                                                 <MudText Typo="Typo.body2" Style="font-weight: 600;">@context.ScheduleName</MudText>
                                             }
@@ -146,17 +151,17 @@
                                         </MudTd>
                                         <MudTd DataLabel="@Loc["Header_Type"]">
                                             <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
-                                                @context.SourceKind
+                                                @PlayoutDisplayFormatter.FormatSourceKind(context.SourceKind, Loc)
                                             </MudChip>
                                         </MudTd>
-                                        <MudTd DataLabel="@Loc["Header_Delivery"]">
+                                        <MudTd DataLabel="@Loc["Header_DeliveryAndPlayback"]">
                                             <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">
-                                                @context.DeliveryMode
+                                                @PlayoutDisplayFormatter.FormatDeliveryAndPlayback(context.SourceKind, context.DeliveryMode, context.PlaybackOrder, Loc)
                                             </MudChip>
                                         </MudTd>
-                                        <MudTd DataLabel="@Loc["Header_Calendar"]">
+                                        <MudTd DataLabel="@Loc["Header_Exhibition"]">
                                             <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">
-                                                @context.CalendarMode
+                                                @PlayoutDisplayFormatter.FormatExhibition(context, Loc)
                                             </MudChip>
                                         </MudTd>
                                         <MudTd DataLabel="@Loc["Header_Status"]">
@@ -170,6 +175,9 @@
                                                     break;
                                                 case PlayoutRuntimeStatus.OutOfPeriod:
                                                     <MudChip T="string" Color="Color.Warning" Size="Size.Small" Icon="@Icons.Material.Filled.HourglassEmpty">@Loc["Status_OutOfPeriod"]</MudChip>
+                                                    break;
+                                                case PlayoutRuntimeStatus.Completed:
+                                                    <MudChip T="string" Color="Color.Secondary" Size="Size.Small" Icon="@Icons.Material.Filled.DoneAll">@Loc["Status_Completed"]</MudChip>
                                                     break;
                                                 default:
                                                     <MudChip T="string" Color="Color.Default" Size="Size.Small">@Loc["Status_Disabled"]</MudChip>
@@ -287,6 +295,8 @@
 </MudForm>
 
 @code {
+    private System.Threading.Timer _refreshTimer;
+    private readonly CancellationTokenSource _timerCts = new();
     private CancellationTokenSource _cts;
     private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
     private readonly List<PlayoutNameViewModel> _currentPage = [];
@@ -321,11 +331,49 @@
     protected override void OnInitialized()
     {
         Courier.Subscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
+        StartPeriodicRefreshTimer();
+    }
+
+    private void StartPeriodicRefreshTimer()
+    {
+        _refreshTimer = new System.Threading.Timer(async _ =>
+        {
+            if (_timerCts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                await InvokeAsync(() =>
+                {
+                    if (_timerCts.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    var now = DateTimeOffset.UtcNow;
+                    foreach (var playout in _currentPage)
+                    {
+                        playout.RuntimeStatus = PlayoutDisplayFormatter.CalculateStatus(playout, now);
+                    }
+                    StateHasChanged();
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
     public void Dispose()
     {
         Courier.UnSubscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
+        _timerCts.Cancel();
+        _timerCts.Dispose();
+        _refreshTimer?.Change(Timeout.Infinite, 0);
+        _refreshTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }
@@ -455,16 +503,7 @@
         PlayoutRuntimeStatus originalStatus = playout.RuntimeStatus;
 
         playout.IsEnabled = isEnabled;
-        if (!isEnabled)
-        {
-            playout.RuntimeStatus = PlayoutRuntimeStatus.Disabled;
-        }
-        else
-        {
-            playout.RuntimeStatus = playout.CalendarMode == PlayoutCalendarMode.SempreAtivo
-                ? PlayoutRuntimeStatus.ActiveInTransmission
-                : PlayoutRuntimeStatus.ScheduledFuture;
-        }
+        playout.RuntimeStatus = PlayoutDisplayFormatter.CalculateStatus(playout, DateTimeOffset.UtcNow);
 
         StateHasChanged();
 
