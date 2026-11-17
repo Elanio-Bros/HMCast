@@ -79,8 +79,8 @@ public class UpdateUniversalPlayoutHandler(
                 WindowEndBehavior = request.WindowEndBehavior,
                 FolderLibraryId = folderLibraryId,
                 Folder = request.Folder,
-                DailyStartTime = request.DailyStartTime,
-                DailyEndTime = request.DailyEndTime,
+                DailyStartTime = request.SourceKind == ProgramScheduleSourceKind.Schedule ? null : request.DailyStartTime,
+                DailyEndTime = request.SourceKind == ProgramScheduleSourceKind.Schedule ? null : request.DailyEndTime,
                 DailyRebuildTime = request.DailyRebuildTime,
                 CompletedAt = request.CompletedAt,
                 DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2,
@@ -120,8 +120,8 @@ public class UpdateUniversalPlayoutHandler(
         playout.WindowEndBehavior = request.WindowEndBehavior;
         playout.FolderLibraryId = folderLibraryId;
         playout.Folder = request.Folder;
-        playout.DailyStartTime = request.DailyStartTime;
-        playout.DailyEndTime = request.DailyEndTime;
+        playout.DailyStartTime = request.SourceKind == ProgramScheduleSourceKind.Schedule ? null : request.DailyStartTime;
+        playout.DailyEndTime = request.SourceKind == ProgramScheduleSourceKind.Schedule ? null : request.DailyEndTime;
         playout.DailyRebuildTime = request.DailyRebuildTime;
         playout.CompletedAt = request.CompletedAt;
         playout.DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2;

@@ -270,4 +270,55 @@
     <data name="WindowEnd_TerminarItemAtual" xml:space="preserve">
         <value>Finish Current Item</value>
     </data>
+    <data name="AlwaysActive_Description" xml:space="preserve">
+        <value>This playout runs continuously on the channel (24/7 or within the daily time window below, if specified).</value>
+    </data>
+    <data name="Title_DaysOfWeek" xml:space="preserve">
+        <value>Days of the Week</value>
+    </data>
+    <data name="Help_DaysOfWeek" xml:space="preserve">
+        <value>Select the days of the week when this playout is active.</value>
+    </data>
+    <data name="Button_SelectAllDays" xml:space="preserve">
+        <value>All Days</value>
+    </data>
+    <data name="Button_SelectWeekdays" xml:space="preserve">
+        <value>Mon - Fri</value>
+    </data>
+    <data name="Button_SelectWeekend" xml:space="preserve">
+        <value>Weekend</value>
+    </data>
+    <data name="Error_SelectAtLeastOneDay" xml:space="preserve">
+        <value>Please select at least one day of the week.</value>
+    </data>
+    <data name="Title_DateRanges" xml:space="preserve">
+        <value>Specific Dates &amp; Periods</value>
+    </data>
+    <data name="Help_DateRanges" xml:space="preserve">
+        <value>Configure periods with a specific year or recurring every year.</value>
+    </data>
+    <data name="Button_AddDateRange" xml:space="preserve">
+        <value>Add Date Range</value>
+    </data>
+    <data name="Label_EveryYear" xml:space="preserve">
+        <value>Every Year</value>
+    </data>
+    <data name="Label_SpecificYear" xml:space="preserve">
+        <value>Specific Year</value>
+    </data>
+    <data name="Error_DefineAtLeastOneDateRule" xml:space="preserve">
+        <value>Please add at least one valid date range.</value>
+    </data>
+    <data name="Title_DailyTimeWindow" xml:space="preserve">
+        <value>Daily Time Window</value>
+    </data>
+    <data name="Help_DailyTimeWindow" xml:space="preserve">
+        <value>Optional daily broadcast window (e.g., 22:00 to 02:00). Leave empty for full day.</value>
+    </data>
+    <data name="Label_CrossMidnight" xml:space="preserve">
+        <value>Crosses midnight</value>
+    </data>
+    <data name="Help_CrossMidnight" xml:space="preserve">
+        <value>This window crosses midnight and continues into the next day.</value>
+    </data>
 </root>

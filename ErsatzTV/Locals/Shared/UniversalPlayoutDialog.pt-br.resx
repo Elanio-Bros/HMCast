@@ -270,4 +270,55 @@
     <data name="WindowEnd_TerminarItemAtual" xml:space="preserve">
         <value>Terminar Item Atual</value>
     </data>
+    <data name="AlwaysActive_Description" xml:space="preserve">
+        <value>Este playout é exibido continuamente no canal (24/7 ou dentro da janela diária abaixo, se especificada).</value>
+    </data>
+    <data name="Title_DaysOfWeek" xml:space="preserve">
+        <value>Dias da Semana</value>
+    </data>
+    <data name="Help_DaysOfWeek" xml:space="preserve">
+        <value>Selecione os dias da semana em que este playout fica ativo.</value>
+    </data>
+    <data name="Button_SelectAllDays" xml:space="preserve">
+        <value>Todos os Dias</value>
+    </data>
+    <data name="Button_SelectWeekdays" xml:space="preserve">
+        <value>Seg a Sex</value>
+    </data>
+    <data name="Button_SelectWeekend" xml:space="preserve">
+        <value>Fim de Semana</value>
+    </data>
+    <data name="Error_SelectAtLeastOneDay" xml:space="preserve">
+        <value>Selecione pelo menos um dia da semana.</value>
+    </data>
+    <data name="Title_DateRanges" xml:space="preserve">
+        <value>Datas e Períodos Específicos</value>
+    </data>
+    <data name="Help_DateRanges" xml:space="preserve">
+        <value>Configure períodos com ano específico ou recorrentes todo ano.</value>
+    </data>
+    <data name="Button_AddDateRange" xml:space="preserve">
+        <value>Adicionar Período</value>
+    </data>
+    <data name="Label_EveryYear" xml:space="preserve">
+        <value>Todo Ano</value>
+    </data>
+    <data name="Label_SpecificYear" xml:space="preserve">
+        <value>Com Ano</value>
+    </data>
+    <data name="Error_DefineAtLeastOneDateRule" xml:space="preserve">
+        <value>Adicione pelo menos um período de datas válido.</value>
+    </data>
+    <data name="Title_DailyTimeWindow" xml:space="preserve">
+        <value>Janela Diária de Horário</value>
+    </data>
+    <data name="Help_DailyTimeWindow" xml:space="preserve">
+        <value>Janela diária de exibição opcional (ex.: 22:00 às 02:00). Deixe em branco para o dia todo.</value>
+    </data>
+    <data name="Label_CrossMidnight" xml:space="preserve">
+        <value>Cruza a meia-noite</value>
+    </data>
+    <data name="Help_CrossMidnight" xml:space="preserve">
+        <value>Esta janela cruza a meia-noite e continua pela madrugada do dia seguinte.</value>
+    </data>
 </root>

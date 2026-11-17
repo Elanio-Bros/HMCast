@@ -418,56 +418,137 @@
                     <!-- ABA 3: EXIBIÇÃO -->
                     <MudTabPanel Text="@Loc["Tab_Exhibition"]" Icon="@Icons.Material.Filled.CalendarMonth">
                         <div class="pt-4">
-                            <MudSelect T="PlayoutCalendarMode" @bind-Value="_calendarMode" Label="@Loc["Label_CalendarMode"]" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-3">
+                            <!-- 1. SELETOR DE MODO ÚNICO -->
+                            <MudSelect T="PlayoutCalendarMode" 
+                                       Value="_calendarMode" 
+                                       ValueChanged="OnCalendarModeChanged" 
+                                       Label="@Loc["Label_CalendarMode"]" 
+                                       Margin="Margin.Dense" 
+                                       Variant="Variant.Outlined" 
+                                       Class="mb-4">
                                 <MudSelectItem Value="PlayoutCalendarMode.SempreAtivo">@Loc["Calendar_AlwaysActive"]</MudSelectItem>
                                 <MudSelectItem Value="PlayoutCalendarMode.DiasDaSemana">@Loc["Calendar_SpecificDaysOfWeek"]</MudSelectItem>
                                 <MudSelectItem Value="PlayoutCalendarMode.DatasEspecificas">@Loc["Calendar_DateRange"]</MudSelectItem>
                             </MudSelect>
 
-                            @if (_calendarMode != PlayoutCalendarMode.SempreAtivo)
+                            <!-- MODO 1: SEMPRE ATIVO -->
+                            @if (_calendarMode == PlayoutCalendarMode.SempreAtivo)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                                    @Loc["AlwaysActive_Description"]
+                                </MudAlert>
+                            }
+                            <!-- MODO 2: DIAS DA SEMANA -->
+                            else if (_calendarMode == PlayoutCalendarMode.DiasDaSemana)
+                            {
+                                <MudCard Outlined="true" Class="pa-4 mb-4">
+                                    <div class="d-flex justify-space-between align-center mb-3">
+                                        <div>
+                                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DaysOfWeek"]</MudText>
+                                            <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DaysOfWeek"]</MudText>
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectAllDays">@Loc["Button_SelectAllDays"]</MudButton>
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekdays">@Loc["Button_SelectWeekdays"]</MudButton>
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekend">@Loc["Button_SelectWeekend"]</MudButton>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-wrap gap-3">
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Monday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Monday, v))" Label="@Loc["Day_Monday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Tuesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Tuesday, v))" Label="@Loc["Day_Tuesday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Wednesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Wednesday, v))" Label="@Loc["Day_Wednesday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Thursday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Thursday, v))" Label="@Loc["Day_Thursday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Friday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Friday, v))" Label="@Loc["Day_Friday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Saturday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Saturday, v))" Label="@Loc["Day_Saturday"]" Dense="true" Color="Color.Primary" />
+                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Sunday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Sunday, v))" Label="@Loc["Day_Sunday"]" Dense="true" Color="Color.Primary" />
+                                    </div>
+                                </MudCard>
+                            }
+                            <!-- MODO 3: DATAS ESPECÍFICAS -->
+                            else if (_calendarMode == PlayoutCalendarMode.DatasEspecificas)
                             {
                                 <div class="d-flex justify-space-between align-center mb-3">
-                                    <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_CalendarRules"]</MudText>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddCalendarRule">
-                                        @Loc["Button_AddRule"]
+                                    <div>
+                                        <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DateRanges"]</MudText>
+                                        <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DateRanges"]</MudText>
+                                    </div>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddDateRule">
+                                        @Loc["Button_AddDateRange"]
                                     </MudButton>
                                 </div>
 
                                 @if (_calendarRules.Count == 0)
                                 {
-                                    <MudAlert Severity="Severity.Info" Dense="true">@Loc["Alert_NoRules"]</MudAlert>
+                                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@Loc["Alert_NoRules"]</MudAlert>
                                 }
                                 else
                                 {
-                                    @for (int i = 0; i < _calendarRules.Count; i++)
-                                    {
-                                        int index = i;
-                                        PlayoutCalendarRuleDto rule = _calendarRules[index];
-                                        <MudCard Class="pa-3 mb-2" Elevation="0" Outlined="true">
-                                            <div class="d-flex justify-space-between align-center mb-2">
-                                                <MudText Typo="Typo.caption" Class="fw-bold">@string.Format(Loc["Rule_Header"], index + 1)</MudText>
-                                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => _calendarRules.RemoveAt(index))" />
-                                            </div>
-                                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Sunday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Sunday, v))" Label="@Loc["Day_Sunday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Monday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Monday, v))" Label="@Loc["Day_Monday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Tuesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Tuesday, v))" Label="@Loc["Day_Tuesday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Wednesday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Wednesday, v))" Label="@Loc["Day_Wednesday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Thursday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Thursday, v))" Label="@Loc["Day_Thursday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Friday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Friday, v))" Label="@Loc["Day_Friday"]" Dense="true" Color="Color.Primary" />
-                                                <MudCheckBox T="bool" Value="@((rule.DaysOfWeek & CalendarDayOfWeek.Saturday) != 0)" ValueChanged="@(v => SetDay(rule, CalendarDayOfWeek.Saturday, v))" Label="@Loc["Day_Saturday"]" Dense="true" Color="Color.Primary" />
-                                            </div>
-                                            <div class="d-flex flex-wrap gap-4 mt-2">
-                                                <MudDatePicker Label="@Loc["Label_StartDate"]" Date="@GetRuleStartDate(rule)" DateChanged="@(d => SetRuleStartDate(rule, d))" Clearable="true" Margin="Margin.Dense" />
-                                                <MudDatePicker Label="@Loc["Label_EndDate"]" Date="@GetRuleEndDate(rule)" DateChanged="@(d => SetRuleEndDate(rule, d))" Clearable="true" Margin="Margin.Dense" />
-                                            </div>
-                                            <div class="d-flex flex-wrap gap-4 mt-2">
-                                                <MudTimePicker Label="@Loc["Label_DailyStartTime"]" @bind-Time="_calendarRules[index].DailyStartTime" Clearable="true" Margin="Margin.Dense" />
-                                                <MudTimePicker Label="@Loc["Label_DailyEndTime"]" @bind-Time="_calendarRules[index].DailyEndTime" Clearable="true" Margin="Margin.Dense" />
-                                            </div>
-                                        </MudCard>
-                                    }
+                                    <div class="d-flex flex-column gap-3 mb-4">
+                                        @for (int i = 0; i < _calendarRules.Count; i++)
+                                        {
+                                            int index = i;
+                                            PlayoutCalendarRuleDto rule = _calendarRules[index];
+                                            bool isRecurring = IsRuleRecurring(rule);
+
+                                            <MudCard Class="pa-3" Elevation="0" Outlined="true">
+                                                <div class="d-flex justify-space-between align-center mb-2">
+                                                    <MudText Typo="Typo.caption" Class="fw-bold">@string.Format(Loc["Rule_Header"], index + 1)</MudText>
+                                                    <div class="d-flex align-center gap-2">
+                                                        <MudSwitch T="bool" 
+                                                                   Value="isRecurring" 
+                                                                   ValueChanged="@(val => ToggleRuleRecurring(rule, val))" 
+                                                                   Color="Color.Secondary" 
+                                                                   Label="@(isRecurring ? Loc["Label_EveryYear"] : Loc["Label_SpecificYear"])" />
+                                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveDateRuleAt(index))" />
+                                                    </div>
+                                                </div>
+
+                                                <div class="d-flex flex-wrap gap-4 mt-2">
+                                                    <MudDatePicker Label="@Loc["Label_StartDate"]" 
+                                                                   Date="@GetRuleStartDate(rule, isRecurring)" 
+                                                                   DateChanged="@(d => SetRuleStartDate(rule, isRecurring, d))" 
+                                                                   Clearable="true" 
+                                                                   Margin="Margin.Dense" />
+                                                    <MudDatePicker Label="@Loc["Label_EndDate"]" 
+                                                                   Date="@GetRuleEndDate(rule, isRecurring)" 
+                                                                   DateChanged="@(d => SetRuleEndDate(rule, isRecurring, d))" 
+                                                                   Clearable="true" 
+                                                                   Margin="Margin.Dense" />
+                                                </div>
+                                            </MudCard>
+                                        }
+                                    </div>
                                 }
+                            }
+
+                            <!-- 2. JANELA DIÁRIA NO NÍVEL DO PLAYOUT (OCULTA QUANDO ORIGEM É SCHEDULE) -->
+                            @if (_sourceKind != ProgramScheduleSourceKind.Schedule)
+                            {
+                                <MudCard Outlined="true" Class="pa-4 mb-2">
+                                    <div class="d-flex justify-space-between align-center mb-2">
+                                        <div>
+                                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DailyTimeWindow"]</MudText>
+                                            <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DailyTimeWindow"]</MudText>
+                                        </div>
+                                        @if (IsWindowOvernight)
+                                        {
+                                            <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Nightlight">
+                                                @Loc["Label_CrossMidnight"]
+                                            </MudChip>
+                                        }
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-4 mt-2">
+                                        <MudTimePicker Label="@Loc["Label_DailyStartTime"]" @bind-Time="_dailyStartTime" Clearable="true" Margin="Margin.Dense" />
+                                        <MudTimePicker Label="@Loc["Label_DailyEndTime"]" @bind-Time="_dailyEndTime" Clearable="true" Margin="Margin.Dense" />
+                                    </div>
+                                    @if (IsWindowOvernight)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="text-warning mt-1 d-block">
+                                            @Loc["Help_CrossMidnight"]
+                                        </MudText>
+                                    }
+                                </MudCard>
                             }
                         </div>
                     </MudTabPanel>
@@ -545,6 +626,8 @@
     private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.SempreAtivo;
     private bool _isEnabled = true;
     private List<PlayoutCalendarRuleDto> _calendarRules = [];
+    private TimeSpan? _dailyStartTime;
+    private TimeSpan? _dailyEndTime;
 
     private List<ChannelViewModel> _channels = [];
     private List<ProgramScheduleViewModel> _programSchedules = [];
@@ -611,6 +694,8 @@
                         _calendarMode = vm.CalendarMode;
                         _isEnabled = vm.IsEnabled;
                         _calendarRules = vm.CalendarRules ?? new();
+                        _dailyStartTime = vm.DailyStartTime;
+                        _dailyEndTime = vm.DailyEndTime;
 
                         if (vm.SourceKind == ProgramScheduleSourceKind.Schedule && vm.SourceId.HasValue)
                         {
@@ -704,6 +789,8 @@
                 _selectedFolderLibrary = _localLibraries.FirstOrDefault();
                 _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault();
                 _mediaFilterSelectedCollection = _mediaCollections.FirstOrDefault();
+                _dailyStartTime = null;
+                _dailyEndTime = null;
             }
         }
         catch (OperationCanceledException)
@@ -952,17 +1039,64 @@
         }
     }
 
-    private void AddCalendarRule()
+    private bool IsWindowOvernight =>
+        _dailyStartTime.HasValue && _dailyEndTime.HasValue && _dailyStartTime.Value > _dailyEndTime.Value;
+
+    private void OnCalendarModeChanged(PlayoutCalendarMode newMode)
     {
-        _calendarRules.Add(new PlayoutCalendarRuleDto
+        _calendarMode = newMode;
+        if (_calendarMode == PlayoutCalendarMode.DiasDaSemana)
         {
-            Index = _calendarRules.Count,
-            DaysOfWeek = CalendarDayOfWeek.All
-        });
+            if (_calendarRules.Count == 0 || _calendarRules[0].DaysOfWeek == CalendarDayOfWeek.None)
+            {
+                _calendarRules = new List<PlayoutCalendarRuleDto>
+                {
+                    new PlayoutCalendarRuleDto
+                    {
+                        Index = 0,
+                        DaysOfWeek = CalendarDayOfWeek.All
+                    }
+                };
+            }
+        }
+        else if (_calendarMode == PlayoutCalendarMode.SempreAtivo)
+        {
+            _calendarRules = [];
+        }
+        else if (_calendarMode == PlayoutCalendarMode.DatasEspecificas)
+        {
+            if (_calendarRules.All(r => !r.StartDate.HasValue && !r.EndDate.HasValue && !r.RecurringStartMonth.HasValue))
+            {
+                _calendarRules = [];
+                AddDateRule();
+            }
+        }
     }
 
-    private void SetDay(PlayoutCalendarRuleDto rule, CalendarDayOfWeek day, bool selected)
+    private PlayoutCalendarRuleDto GetOrAddDaysOfWeekRule()
     {
+        if (_calendarRules.Count == 0)
+        {
+            var rule = new PlayoutCalendarRuleDto
+            {
+                Index = 0,
+                DaysOfWeek = CalendarDayOfWeek.All
+            };
+            _calendarRules.Add(rule);
+            return rule;
+        }
+        return _calendarRules[0];
+    }
+
+    private bool IsDaySelected(CalendarDayOfWeek day)
+    {
+        var rule = GetOrAddDaysOfWeekRule();
+        return (rule.DaysOfWeek & day) != 0;
+    }
+
+    private void ToggleDay(CalendarDayOfWeek day, bool selected)
+    {
+        var rule = GetOrAddDaysOfWeekRule();
         if (selected)
         {
             rule.DaysOfWeek |= day;
@@ -973,11 +1107,173 @@
         }
     }
 
-    private static DateTime? GetRuleStartDate(PlayoutCalendarRuleDto rule) => rule.StartDate?.DateTime;
-    private static void SetRuleStartDate(PlayoutCalendarRuleDto rule, DateTime? date) => rule.StartDate = date.HasValue ? new DateTimeOffset(date.Value) : null;
+    private void SelectAllDays()
+    {
+        var rule = GetOrAddDaysOfWeekRule();
+        rule.DaysOfWeek = CalendarDayOfWeek.All;
+    }
 
-    private static DateTime? GetRuleEndDate(PlayoutCalendarRuleDto rule) => rule.EndDate?.DateTime;
-    private static void SetRuleEndDate(PlayoutCalendarRuleDto rule, DateTime? date) => rule.EndDate = date.HasValue ? new DateTimeOffset(date.Value) : null;
+    private void SelectWeekdays()
+    {
+        var rule = GetOrAddDaysOfWeekRule();
+        rule.DaysOfWeek = CalendarDayOfWeek.Monday | CalendarDayOfWeek.Tuesday |
+                          CalendarDayOfWeek.Wednesday | CalendarDayOfWeek.Thursday |
+                          CalendarDayOfWeek.Friday;
+    }
+
+    private void SelectWeekend()
+    {
+        var rule = GetOrAddDaysOfWeekRule();
+        rule.DaysOfWeek = CalendarDayOfWeek.Saturday | CalendarDayOfWeek.Sunday;
+    }
+
+    private void AddDateRule()
+    {
+        _calendarRules.Add(new PlayoutCalendarRuleDto
+        {
+            Index = _calendarRules.Count,
+            DaysOfWeek = CalendarDayOfWeek.All,
+            StartDate = DateTimeOffset.Now.Date,
+            EndDate = DateTimeOffset.Now.Date
+        });
+    }
+
+    private void RemoveDateRuleAt(int index)
+    {
+        if (index >= 0 && index < _calendarRules.Count)
+        {
+            _calendarRules.RemoveAt(index);
+            for (int i = 0; i < _calendarRules.Count; i++)
+            {
+                _calendarRules[i].Index = i;
+            }
+        }
+    }
+
+    private static bool IsRuleRecurring(PlayoutCalendarRuleDto rule)
+    {
+        return rule.RecurringStartMonth.HasValue && rule.RecurringStartDay.HasValue;
+    }
+
+    private static void ToggleRuleRecurring(PlayoutCalendarRuleDto rule, bool makeRecurring)
+    {
+        if (makeRecurring)
+        {
+            if (rule.StartDate.HasValue)
+            {
+                rule.RecurringStartMonth = rule.StartDate.Value.Month;
+                rule.RecurringStartDay = rule.StartDate.Value.Day;
+            }
+            else
+            {
+                rule.RecurringStartMonth = DateTime.Today.Month;
+                rule.RecurringStartDay = DateTime.Today.Day;
+            }
+
+            if (rule.EndDate.HasValue)
+            {
+                rule.RecurringEndMonth = rule.EndDate.Value.Month;
+                rule.RecurringEndDay = rule.EndDate.Value.Day;
+            }
+            else
+            {
+                rule.RecurringEndMonth = rule.RecurringStartMonth;
+                rule.RecurringEndDay = rule.RecurringStartDay;
+            }
+
+            rule.StartDate = null;
+            rule.EndDate = null;
+        }
+        else
+        {
+            int year = DateTime.Today.Year;
+            int sm = rule.RecurringStartMonth ?? DateTime.Today.Month;
+            int sd = rule.RecurringStartDay ?? DateTime.Today.Day;
+            int em = rule.RecurringEndMonth ?? sm;
+            int ed = rule.RecurringEndDay ?? sd;
+
+            rule.StartDate = new DateTimeOffset(new DateTime(year, sm, sd));
+            rule.EndDate = new DateTimeOffset(new DateTime(year, em, ed));
+            rule.RecurringStartMonth = null;
+            rule.RecurringStartDay = null;
+            rule.RecurringEndMonth = null;
+            rule.RecurringEndDay = null;
+        }
+    }
+
+    private static DateTime? GetRuleStartDate(PlayoutCalendarRuleDto rule, bool isRecurring)
+    {
+        if (isRecurring)
+        {
+            if (rule.RecurringStartMonth.HasValue && rule.RecurringStartDay.HasValue)
+            {
+                return new DateTime(DateTime.Today.Year, rule.RecurringStartMonth.Value, rule.RecurringStartDay.Value);
+            }
+            return null;
+        }
+        return rule.StartDate?.DateTime;
+    }
+
+    private static void SetRuleStartDate(PlayoutCalendarRuleDto rule, bool isRecurring, DateTime? date)
+    {
+        if (isRecurring)
+        {
+            if (date.HasValue)
+            {
+                rule.RecurringStartMonth = date.Value.Month;
+                rule.RecurringStartDay = date.Value.Day;
+            }
+            else
+            {
+                rule.RecurringStartMonth = null;
+                rule.RecurringStartDay = null;
+            }
+            rule.StartDate = null;
+        }
+        else
+        {
+            rule.StartDate = date.HasValue ? new DateTimeOffset(date.Value.Date) : null;
+            rule.RecurringStartMonth = null;
+            rule.RecurringStartDay = null;
+        }
+    }
+
+    private static DateTime? GetRuleEndDate(PlayoutCalendarRuleDto rule, bool isRecurring)
+    {
+        if (isRecurring)
+        {
+            if (rule.RecurringEndMonth.HasValue && rule.RecurringEndDay.HasValue)
+            {
+                return new DateTime(DateTime.Today.Year, rule.RecurringEndMonth.Value, rule.RecurringEndDay.Value);
+            }
+            return null;
+        }
+        return rule.EndDate?.DateTime;
+    }
+
+    private static void SetRuleEndDate(PlayoutCalendarRuleDto rule, bool isRecurring, DateTime? date)
+    {
+        if (isRecurring)
+        {
+            if (date.HasValue)
+            {
+                rule.RecurringEndMonth = date.Value.Month;
+                rule.RecurringEndDay = date.Value.Day;
+            }
+            else
+            {
+                rule.RecurringEndMonth = null;
+                rule.RecurringEndDay = null;
+            }
+            rule.EndDate = null;
+        }
+        else
+        {
+            rule.EndDate = date.HasValue ? new DateTimeOffset(date.Value.Date) : null;
+            rule.RecurringEndMonth = null;
+            rule.RecurringEndDay = null;
+        }
+    }
 
     private async Task HandleSubmitAsync()
     {
@@ -1062,6 +1358,58 @@
             return;
         }
 
+        List<PlayoutCalendarRuleDto> rulesToSave = [];
+
+        if (_calendarMode == PlayoutCalendarMode.DiasDaSemana)
+        {
+            var rule = GetOrAddDaysOfWeekRule();
+            if (rule.DaysOfWeek == CalendarDayOfWeek.None)
+            {
+                _collisionErrorMessage = Loc["Error_SelectAtLeastOneDay"];
+                Snackbar.Add(Loc["Error_SelectAtLeastOneDay"], Severity.Error);
+                return;
+            }
+            rulesToSave.Add(rule);
+        }
+        else if (_calendarMode == PlayoutCalendarMode.DatasEspecificas)
+        {
+            if (_calendarRules.Count == 0)
+            {
+                _collisionErrorMessage = Loc["Error_DefineAtLeastOneDateRule"];
+                Snackbar.Add(Loc["Error_DefineAtLeastOneDateRule"], Severity.Error);
+                return;
+            }
+
+            for (int i = 0; i < _calendarRules.Count; i++)
+            {
+                var r = _calendarRules[i];
+                r.Index = i;
+                bool isRec = IsRuleRecurring(r);
+                if (isRec)
+                {
+                    if (!r.RecurringStartMonth.HasValue || !r.RecurringStartDay.HasValue)
+                    {
+                        _collisionErrorMessage = Loc["Error_DefineAtLeastOneDateRule"];
+                        Snackbar.Add(Loc["Error_DefineAtLeastOneDateRule"], Severity.Error);
+                        return;
+                    }
+                }
+                else
+                {
+                    if (!r.StartDate.HasValue && !r.EndDate.HasValue)
+                    {
+                        _collisionErrorMessage = Loc["Error_DefineAtLeastOneDateRule"];
+                        Snackbar.Add(Loc["Error_DefineAtLeastOneDateRule"], Severity.Error);
+                        return;
+                    }
+                }
+                rulesToSave.Add(r);
+            }
+        }
+
+        TimeSpan? dailyStartToSave = _sourceKind == ProgramScheduleSourceKind.Schedule ? null : _dailyStartTime;
+        TimeSpan? dailyEndToSave = _sourceKind == ProgramScheduleSourceKind.Schedule ? null : _dailyEndTime;
+
         _isSaving = true;
 
         try
@@ -1077,12 +1425,14 @@
                     _daysToBuild,
                     _selectedScreenLayoutId,
                     _calendarMode,
-                    _calendarRules,
+                    rulesToSave,
                     _isEnabled,
                     _playbackOrder,
                     _windowEndBehavior,
                     FolderLibraryId: folderLibraryId,
                     Folder: folder,
+                    DailyStartTime: dailyStartToSave,
+                    DailyEndTime: dailyEndToSave,
                     DailyRebuildTime: _dailyRebuildTime
                 );
 
@@ -1112,12 +1462,14 @@
                     _daysToBuild,
                     _selectedScreenLayoutId,
                     _calendarMode,
-                    _calendarRules,
+                    rulesToSave,
                     _isEnabled,
                     _playbackOrder,
                     _windowEndBehavior,
                     FolderLibraryId: folderLibraryId,
                     Folder: folder,
+                    DailyStartTime: dailyStartToSave,
+                    DailyEndTime: dailyEndToSave,
                     DailyRebuildTime: _dailyRebuildTime
                 );
 
