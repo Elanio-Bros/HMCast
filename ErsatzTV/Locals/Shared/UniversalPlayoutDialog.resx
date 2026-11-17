@@ -321,4 +321,13 @@
     <data name="Help_CrossMidnight" xml:space="preserve">
         <value>This window crosses midnight and continues into the next day.</value>
     </data>
+    <data name="Title_ConfirmChangeChannel" xml:space="preserve">
+        <value>Change Channel</value>
+    </data>
+    <data name="Message_ConfirmChangeChannel" xml:space="preserve">
+        <value>Changing the channel will reset the playout schedule, history, items, and regenerate both the source and target channel schedules. Do you want to continue?</value>
+    </data>
+    <data name="Button_ConfirmChangeChannel" xml:space="preserve">
+        <value>Change Channel</value>
+    </data>
 </root>

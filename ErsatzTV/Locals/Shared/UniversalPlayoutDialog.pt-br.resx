@@ -321,4 +321,13 @@
     <data name="Help_CrossMidnight" xml:space="preserve">
         <value>Esta janela cruza a meia-noite e continua pela madrugada do dia seguinte.</value>
     </data>
+    <data name="Title_ConfirmChangeChannel" xml:space="preserve">
+        <value>Alterar Canal</value>
+    </data>
+    <data name="Message_ConfirmChangeChannel" xml:space="preserve">
+        <value>A troca de canal irá reiniciar a grade, histórico e itens deste playout, além de regenerar a grade dos dois canais (origem e destino). Deseja continuar?</value>
+    </data>
+    <data name="Button_ConfirmChangeChannel" xml:space="preserve">
+        <value>Alterar Canal</value>
+    </data>
 </root>

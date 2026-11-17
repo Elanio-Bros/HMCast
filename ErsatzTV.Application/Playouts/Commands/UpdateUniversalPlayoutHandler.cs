@@ -31,6 +31,10 @@ public class UpdateUniversalPlayoutHandler(
             return BaseError.New($"Playout with ID {request.PlayoutId} not found.");
         }
 
+        int oldChannelId = playout.ChannelId;
+        int targetChannelId = request.ChannelId ?? oldChannelId;
+        bool channelChanged = targetChannelId != oldChannelId;
+
         PlayoutScheduleKind scheduleKind = request.SourceKind switch
         {
             ProgramScheduleSourceKind.Schedule => PlayoutScheduleKind.Classic,
@@ -54,7 +58,7 @@ public class UpdateUniversalPlayoutHandler(
                 .AsNoTracking()
                 .Include(p => p.ProgramSchedule)
                 .Include(p => p.CalendarRules)
-                .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled && p.CompletedAt == null)
+                .Where(p => p.ChannelId == targetChannelId && p.Id != playout.Id && p.IsEnabled && p.CompletedAt == null)
                 .ToListAsync(cancellationToken);
 
             ProgramSchedule schedule = null;
@@ -67,7 +71,7 @@ public class UpdateUniversalPlayoutHandler(
             var candidate = new Playout
             {
                 Id = playout.Id,
-                ChannelId = playout.ChannelId,
+                ChannelId = targetChannelId,
                 ScheduleKind = scheduleKind,
                 ProgramScheduleId = programScheduleId,
                 ProgramSchedule = schedule,
@@ -108,6 +112,34 @@ public class UpdateUniversalPlayoutHandler(
                 PlayoutCollisionResult conflict = (PlayoutCollisionResult)collision;
                 return BaseError.New($"Conflito de agendamento: o playout colide com '{PlayoutCollision.GetPlayoutName(conflict.ConflictingPlayout)}' no canal.");
             }
+        }
+
+        if (channelChanged)
+        {
+            playout.Anchor = null;
+            playout.OnDemandCheckpoint = null;
+
+            await dbContext.PlayoutItems
+                .Where(pi => pi.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutGaps
+                .Where(pg => pg.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutProgramScheduleItemAnchors
+                .Where(a => a.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutHistory
+                .Where(ph => ph.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutBuildStatus
+                .Where(pb => pb.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            playout.ChannelId = targetChannelId;
         }
 
         playout.ScheduleKind = scheduleKind;
@@ -153,19 +185,51 @@ public class UpdateUniversalPlayoutHandler(
             await workerChannel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
         }
 
-        // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
-        List<int> siblingIds = await dbContext.Playouts
-            .AsNoTracking()
-            .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
-
-        foreach (int siblingId in siblingIds)
+        if (channelChanged)
         {
-            await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
-        }
+            // Reconstruir os irmãos dos DOIS canais:
+            // Buscar irmãos ativos do canal antigo (oldChannelId)
+            List<int> oldSiblingIds = await dbContext.Playouts
+                .AsNoTracking()
+                .Where(p => p.ChannelId == oldChannelId && p.Id != playout.Id && p.IsEnabled)
+                .Select(p => p.Id)
+                .ToListAsync(cancellationToken);
 
-        await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+            foreach (int siblingId in oldSiblingIds)
+            {
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+            }
+
+            // Buscar irmãos ativos do canal novo (targetChannelId) exceto o próprio playout
+            List<int> newSiblingIds = await dbContext.Playouts
+                .AsNoTracking()
+                .Where(p => p.ChannelId == targetChannelId && p.Id != playout.Id && p.IsEnabled)
+                .Select(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (int siblingId in newSiblingIds)
+            {
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+            }
+
+            await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+        }
+        else
+        {
+            // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
+            List<int> siblingIds = await dbContext.Playouts
+                .AsNoTracking()
+                .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled)
+                .Select(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (int siblingId in siblingIds)
+            {
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+            }
+
+            await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+        }
 
         return Unit.Default;
     }

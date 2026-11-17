@@ -23,5 +23,6 @@ public record UpdateUniversalPlayout(
     TimeSpan? DailyStartTime = null,
     TimeSpan? DailyEndTime = null,
     DateTimeOffset? CompletedAt = null,
-    TimeSpan? DailyRebuildTime = null
+    TimeSpan? DailyRebuildTime = null,
+    int? ChannelId = null
 ) : IRequest<Either<BaseError, Unit>>;

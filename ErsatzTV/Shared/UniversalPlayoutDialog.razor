@@ -13,6 +13,7 @@
 @inject ILogger<UniversalPlayoutDialog> Logger
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
+@inject IDialogService Dialog
 
 <MudDialog>
     <TitleContent>
@@ -45,7 +46,6 @@
                         <MudItem xs="12" sm="8">
                             <MudSelect T="ChannelViewModel" 
                                        @bind-Value="_selectedChannel" 
-                                       Disabled="@IsEdit"
                                        Label="@Loc["Label_Channel"]" 
                                        Margin="Margin.Dense" 
                                        Variant="Variant.Outlined" 
@@ -53,19 +53,16 @@
                                        RequiredError="@Loc["Required_Channel"]"
                                        AnchorOrigin="Origin.BottomCenter"
                                        ToStringFunc="@FormatChannel">
-                                @if (!IsEdit)
-                                {
-                                    <div class="px-3 pt-2 pb-1" @onclick:stopPropagation="true">
-                                        <MudTextField T="string" 
-                                                      @bind-Value="_channelSearchString" 
-                                                      Placeholder="@Loc["Search_Channel"]" 
-                                                      Immediate="true" 
-                                                      Clearable="true" 
-                                                      Adornment="Adornment.Start" 
-                                                      AdornmentIcon="@Icons.Material.Filled.Search" 
-                                                      Margin="Margin.Dense" />
-                                    </div>
-                                }
+                                <div class="px-3 pt-2 pb-1" @onclick:stopPropagation="true">
+                                    <MudTextField T="string" 
+                                                  @bind-Value="_channelSearchString" 
+                                                  Placeholder="@Loc["Search_Channel"]" 
+                                                  Immediate="true" 
+                                                  Clearable="true" 
+                                                  Adornment="Adornment.Start" 
+                                                  AdornmentIcon="@Icons.Material.Filled.Search" 
+                                                  Margin="Margin.Dense" />
+                                </div>
                                 @if (!FilteredChannels.Any())
                                 {
                                     <MudSelectItem Value="@((ChannelViewModel)null)" Disabled="true">
@@ -582,6 +579,7 @@
     private MudForm _form;
 
     private ChannelViewModel _selectedChannel;
+    private int? _originalChannelId;
     private string _channelName;
     private string _channelNumber;
     private string _channelSearchString = string.Empty;
@@ -684,6 +682,7 @@
                         _channelName = vm.ChannelName;
                         _channelNumber = vm.ChannelNumber;
                         _selectedChannel = _channels.FirstOrDefault(c => c.Id == vm.ChannelId);
+                        _originalChannelId = vm.ChannelId;
                         _sourceKind = vm.SourceKind;
                         _deliveryMode = vm.DeliveryMode;
                         _playbackOrder = vm.PlaybackOrder;
@@ -1285,11 +1284,25 @@
             if (!_form.IsValid) return;
         }
 
-        if (!IsEdit && _selectedChannel == null)
+        if (_selectedChannel == null)
         {
             _collisionErrorMessage = Loc["Message_SelectChannel"];
             Snackbar.Add(Loc["Message_SelectChannel"], Severity.Error);
             return;
+        }
+
+        if (IsEdit && _originalChannelId.HasValue && _selectedChannel.Id != _originalChannelId.Value)
+        {
+            bool? confirmed = await Dialog.ShowMessageBoxAsync(
+                title: Loc["Title_ConfirmChangeChannel"],
+                message: Loc["Message_ConfirmChangeChannel"],
+                yesText: Loc["Button_ConfirmChangeChannel"],
+                cancelText: Loc["Button_Cancel"]);
+
+            if (confirmed != true)
+            {
+                return;
+            }
         }
 
         int? sourceId = null;
@@ -1433,7 +1446,8 @@
                     Folder: folder,
                     DailyStartTime: dailyStartToSave,
                     DailyEndTime: dailyEndToSave,
-                    DailyRebuildTime: _dailyRebuildTime
+                    DailyRebuildTime: _dailyRebuildTime,
+                    ChannelId: _selectedChannel.Id
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);
