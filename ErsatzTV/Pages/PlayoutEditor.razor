@@ -62,61 +62,60 @@
             </MudStack>
 
             <!-- Campo dinâmico de acordo com a fonte selecionada -->
-            @if (_sourceKind == ProgramScheduleSourceKind.Schedule)
+            @switch (_sourceKind)
             {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText Style="font-weight: 600;">Grade de Programação</MudText>
-                    </div>
-                    <MudSelect T="ProgramScheduleViewModel" @bind-Value="_selectedSchedule" Label="Selecione a grade 24h" Required="true" RequiredError="A grade é obrigatória">
-                        @foreach (ProgramScheduleViewModel schedule in _programSchedules)
-                        {
-                            <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-            }
-            else if (_sourceKind == ProgramScheduleSourceKind.Playlist)
-            {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText Style="font-weight: 600;">Playlist de Conteúdo</MudText>
-                    </div>
-                    <MudSelect T="PlaylistViewModel" @bind-Value="_selectedPlaylist" Label="Selecione a playlist" Required="true" RequiredError="A playlist é obrigatória">
-                        @foreach (PlaylistViewModel playlist in _playlists)
-                        {
-                            <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-            }
-            else if (_sourceKind == ProgramScheduleSourceKind.Library)
-            {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText Style="font-weight: 600;">Biblioteca de Mídia</MudText>
-                    </div>
-                    <MudSelect T="LocalLibraryViewModel" @bind-Value="_selectedLibrary" Label="Selecione a biblioteca" Required="true" RequiredError="A biblioteca é obrigatória">
-                        @foreach (LocalLibraryViewModel lib in _localLibraries)
-                        {
-                            <MudSelectItem Value="@lib">@lib.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
-            }
-            else if (_sourceKind == ProgramScheduleSourceKind.Collection)
-            {
-                <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                    <div class="d-flex">
-                        <MudText Style="font-weight: 600;">Coleção de Mídia</MudText>
-                    </div>
-                    <MudSelect T="MediaCollectionViewModel" @bind-Value="_selectedCollection" Label="Selecione a coleção" Required="true" RequiredError="A coleção é obrigatória">
-                        @foreach (MediaCollectionViewModel collection in _mediaCollections)
-                        {
-                            <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudStack>
+                case ProgramScheduleSourceKind.Schedule:
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText Style="font-weight: 600;">Grade de Programação</MudText>
+                        </div>
+                        <MudSelect T="ProgramScheduleViewModel" @bind-Value="_selectedSchedule" Label="Selecione a grade 24h" Required="true" RequiredError="A grade é obrigatória">
+                            @foreach (ProgramScheduleViewModel schedule in _programSchedules)
+                            {
+                                <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+                    break;
+                case ProgramScheduleSourceKind.Playlist:
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText Style="font-weight: 600;">Playlist de Conteúdo</MudText>
+                        </div>
+                        <MudSelect T="PlaylistViewModel" @bind-Value="_selectedPlaylist" Label="Selecione a playlist" Required="true" RequiredError="A playlist é obrigatória">
+                            @foreach (PlaylistViewModel playlist in _playlists)
+                            {
+                                <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+                    break;
+                case ProgramScheduleSourceKind.Library:
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText Style="font-weight: 600;">Biblioteca de Mídia</MudText>
+                        </div>
+                        <MudSelect T="LocalLibraryViewModel" @bind-Value="_selectedLibrary" Label="Selecione a biblioteca" Required="true" RequiredError="A biblioteca é obrigatória">
+                            @foreach (LocalLibraryViewModel lib in _localLibraries)
+                            {
+                                <MudSelectItem Value="@lib">@lib.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+                    break;
+                case ProgramScheduleSourceKind.Collection:
+                    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                        <div class="d-flex">
+                            <MudText Style="font-weight: 600;">Coleção de Mídia</MudText>
+                        </div>
+                        <MudSelect T="MediaCollectionViewModel" @bind-Value="_selectedCollection" Label="Selecione a coleção" Required="true" RequiredError="A coleção é obrigatória">
+                            @foreach (MediaCollectionViewModel collection in _mediaCollections)
+                            {
+                                <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+                    break;
             }
 
             <!-- Modalidade de Entrega -->

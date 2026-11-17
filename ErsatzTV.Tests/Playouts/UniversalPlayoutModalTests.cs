@@ -338,6 +338,77 @@ public class UniversalPlayoutModalTests
             $"Encontrada marcação HTML entre '}}' e 'else' em UniversalPlayoutDialog.razor.");
     }
 
+    [Test]
+    public void AllRazorFiles_ShouldNotContain_HtmlComments_OrMarkup_BeforeElseBlocks()
+    {
+        string currentDir = TestContext.CurrentContext.TestDirectory;
+        string? ersatzTvDir = null;
+        for (var i = 0; i < 6; i++)
+        {
+            string candidate = Path.Combine(currentDir, "ErsatzTV");
+            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "ErsatzTV.csproj")))
+            {
+                ersatzTvDir = candidate;
+                break;
+            }
+
+            DirectoryInfo? parent = Directory.GetParent(currentDir);
+            if (parent == null) break;
+            currentDir = parent.FullName;
+        }
+
+        ersatzTvDir.ShouldNotBeNull();
+
+        string[] razorFiles = Directory.GetFiles(ersatzTvDir, "*.razor", SearchOption.AllDirectories);
+        razorFiles.Length.ShouldBeGreaterThan(0);
+
+        var commentBeforeElseRegex = new System.Text.RegularExpressions.Regex(@"(?s)<!--.*?-->\s*else");
+        var markupBeforeElseRegex = new System.Text.RegularExpressions.Regex(@"(?s)\}\s*<[^>]+>\s*else");
+
+        foreach (string file in razorFiles)
+        {
+            string content = File.ReadAllText(file);
+            commentBeforeElseRegex.IsMatch(content).ShouldBeFalse(
+                $"Comentário HTML encontrado antes de cláusula else no arquivo: {Path.GetFileName(file)}");
+            markupBeforeElseRegex.IsMatch(content).ShouldBeFalse(
+                $"Marcação HTML encontrada entre '}}' e 'else' no arquivo: {Path.GetFileName(file)}");
+        }
+    }
+
+    [Test]
+    public void RazorFiles_ShouldNotContain_LeakedCSharpElseIfMarkup()
+    {
+        string currentDir = TestContext.CurrentContext.TestDirectory;
+        string? ersatzTvDir = null;
+        for (var i = 0; i < 6; i++)
+        {
+            string candidate = Path.Combine(currentDir, "ErsatzTV");
+            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "ErsatzTV.csproj")))
+            {
+                ersatzTvDir = candidate;
+                break;
+            }
+
+            DirectoryInfo? parent = Directory.GetParent(currentDir);
+            if (parent == null) break;
+            currentDir = parent.FullName;
+        }
+
+        ersatzTvDir.ShouldNotBeNull();
+
+        string[] razorFiles = Directory.GetFiles(ersatzTvDir, "*.razor", SearchOption.AllDirectories);
+        foreach (string file in razorFiles)
+        {
+            string content = File.ReadAllText(file);
+            // Verifica que em nenhum arquivo razor há a expressão de sourceKind vazando fora de @code
+            int codeIndex = content.IndexOf("@code", StringComparison.Ordinal);
+            string markupSection = codeIndex >= 0 ? content.Substring(0, codeIndex) : content;
+
+            markupSection.Contains("else if (_sourceKind == ProgramScheduleSourceKind.Playlist)")
+                .ShouldBeFalse($"Texto C# vazando como marcação no arquivo: {Path.GetFileName(file)}");
+        }
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

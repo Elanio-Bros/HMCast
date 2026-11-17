@@ -40,7 +40,7 @@
                     </MudAlert>
                 }
 
-                <!-- CABEÃ‡ALHO SUPERIOR FIXO (FORA E ACIMA DAS ABAS) -->
+                <!-- CABEÇALHO SUPERIOR FIXO (FORA E ACIMA DAS ABAS) -->
                 <MudCard Outlined="true" Class="pa-4 mb-4">
                     <MudGrid Spacing="3" Class="align-center">
                         <MudItem xs="12" sm="8">
@@ -110,161 +110,64 @@
                                 <MudSelectItem Value="ProgramScheduleSourceKind.MediaItem">@Loc["Source_MediaItem"]</MudSelectItem>
                             </MudSelect>
 
-                            @if (_sourceKind == ProgramScheduleSourceKind.Schedule)
+                            @switch (_sourceKind)
                             {
-                                @* 1. SCHEDULE (GRADE) *@
-                                <MudSelect T="ProgramScheduleViewModel" 
-                                           @bind-Value="_selectedSchedule" 
-                                           Label="@Loc["Label_Schedule"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_Schedule"]" 
-                                           Class="mb-4">
-                                    @foreach (ProgramScheduleViewModel schedule in _programSchedules)
-                                    {
-                                        <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            }
-                            else if (_sourceKind == ProgramScheduleSourceKind.Playlist)
-                            {
-                                @* 2. PLAYLIST *@
-                                <MudSelect T="PlaylistViewModel" 
-                                           @bind-Value="_selectedPlaylist" 
-                                           Label="@Loc["Label_Playlist"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_Playlist"]" 
-                                           Class="mb-4">
-                                    @foreach (PlaylistViewModel playlist in _playlists)
-                                    {
-                                        <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            }
-                            else if (_sourceKind == ProgramScheduleSourceKind.Library)
-                            {
-                                @* 3. BIBLIOTECA (LIBRARY) *@
-                                <MudSelect T="LocalLibraryViewModel" 
-                                           @bind-Value="_selectedLibrary" 
-                                           Label="@Loc["Label_Library"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_Library"]" 
-                                           Class="mb-4">
-                                    @foreach (LocalLibraryViewModel library in _localLibraries)
-                                    {
-                                        <MudSelectItem Value="@library">@library.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            }
-                            else if (_sourceKind == ProgramScheduleSourceKind.Folder)
-                            {
-                                @* 4. PASTA (FOLDER) *@
-                                <MudSelect T="LocalLibraryViewModel" 
-                                           Value="_selectedFolderLibrary" 
-                                           ValueChanged="OnFolderLibraryChanged" 
-                                           Label="@Loc["Label_FolderLibrary"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_FolderLibrary"]" 
-                                           Class="mb-4">
-                                    @foreach (LocalLibraryViewModel library in _localLibraries)
-                                    {
-                                        <MudSelectItem Value="@library">@library.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-
-                                <MudSelect T="string" 
-                                           @bind-Value="_selectedFolder" 
-                                           Label="@Loc["Label_Folder"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_Folder"]" 
-                                           Disabled="@(_selectedFolderLibrary == null || _isLoadingFolders)" 
-                                           Class="mb-4">
-                                    @if (_isLoadingFolders)
-                                    {
-                                        <MudSelectItem Value="@((string)null)" Disabled="true">
-                                            @Loc["Loading_Folders"]
-                                        </MudSelectItem>
-                                    }
-                                    else if (!_folderList.Any())
-                                    {
-                                        <MudSelectItem Value="@((string)null)" Disabled="true">
-                                            @Loc["Empty_NoFoldersFound"]
-                                        </MudSelectItem>
-                                    }
-                                    else
-                                    {
-                                        @foreach (string folder in _folderList)
-                                        {
-                                            <MudSelectItem Value="@folder">@folder</MudSelectItem>
-                                        }
-                                    }
-                                </MudSelect>
-                            }
-                            else if (_sourceKind == ProgramScheduleSourceKind.Collection)
-                            {
-                                @* 5. COLEÃ‡ÃƒO (COLLECTION) *@
-                                <MudSelect T="MediaCollectionViewModel" 
-                                           @bind-Value="_selectedCollection" 
-                                           Label="@Loc["Label_Collection"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_Collection"]" 
-                                           Class="mb-4">
-                                    @foreach (MediaCollectionViewModel collection in _mediaCollections)
-                                    {
-                                        <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            }
-                            else if (_sourceKind == ProgramScheduleSourceKind.MediaItem)
-                            {
-                                @* 6. MÃDIA (MEDIAITEM) *@
-                                <!-- Seletor 1: Filtro de origem -->
-                                <MudSelect T="MediaItemFilterKind" 
-                                           Value="_mediaFilterKind" 
-                                           ValueChanged="OnMediaFilterKindChanged" 
-                                           Label="@Loc["Label_MediaItemFilter"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Class="mb-4">
-                                    <MudSelectItem Value="MediaItemFilterKind.Library">@Loc["Filter_Library"]</MudSelectItem>
-                                    <MudSelectItem Value="MediaItemFilterKind.Folder">@Loc["Filter_Folder"]</MudSelectItem>
-                                    <MudSelectItem Value="MediaItemFilterKind.Collection">@Loc["Filter_Collection"]</MudSelectItem>
-                                </MudSelect>
-
-                                <!-- Seletores intermediÃ¡rios -->
-                                @if (_mediaFilterKind == MediaItemFilterKind.Library)
-                                {
-                                    <MudSelect T="LocalLibraryViewModel" 
-                                               Value="_mediaFilterSelectedLibrary" 
-                                               ValueChanged="OnMediaFilterLibraryChanged" 
-                                               Label="@Loc["Label_FolderLibrary"]" 
+                                case ProgramScheduleSourceKind.Schedule:
+                                    @* 1. SCHEDULE (GRADE) *@
+                                    <MudSelect T="ProgramScheduleViewModel" 
+                                               @bind-Value="_selectedSchedule" 
+                                               Label="@Loc["Label_Schedule"]" 
                                                Margin="Margin.Dense" 
                                                Variant="Variant.Outlined" 
                                                Required="true" 
-                                               RequiredError="@Loc["Required_FolderLibrary"]" 
+                                               RequiredError="@Loc["Required_Schedule"]" 
+                                               Class="mb-4">
+                                        @foreach (ProgramScheduleViewModel schedule in _programSchedules)
+                                        {
+                                            <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    break;
+
+                                case ProgramScheduleSourceKind.Playlist:
+                                    @* 2. PLAYLIST *@
+                                    <MudSelect T="PlaylistViewModel" 
+                                               @bind-Value="_selectedPlaylist" 
+                                               Label="@Loc["Label_Playlist"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_Playlist"]" 
+                                               Class="mb-4">
+                                        @foreach (PlaylistViewModel playlist in _playlists)
+                                        {
+                                            <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    break;
+
+                                case ProgramScheduleSourceKind.Library:
+                                    @* 3. BIBLIOTECA (LIBRARY) *@
+                                    <MudSelect T="LocalLibraryViewModel" 
+                                               @bind-Value="_selectedLibrary" 
+                                               Label="@Loc["Label_Library"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_Library"]" 
                                                Class="mb-4">
                                         @foreach (LocalLibraryViewModel library in _localLibraries)
                                         {
                                             <MudSelectItem Value="@library">@library.Name</MudSelectItem>
                                         }
                                     </MudSelect>
-                                }
-                                else if (_mediaFilterKind == MediaItemFilterKind.Folder)
-                                {
+                                    break;
+
+                                case ProgramScheduleSourceKind.Folder:
+                                    @* 4. PASTA (FOLDER) *@
                                     <MudSelect T="LocalLibraryViewModel" 
-                                               Value="_mediaFilterSelectedLibrary" 
-                                               ValueChanged="OnMediaFilterFolderLibraryChanged" 
+                                               Value="_selectedFolderLibrary" 
+                                               ValueChanged="OnFolderLibraryChanged" 
                                                Label="@Loc["Label_FolderLibrary"]" 
                                                Margin="Margin.Dense" 
                                                Variant="Variant.Outlined" 
@@ -278,22 +181,21 @@
                                     </MudSelect>
 
                                     <MudSelect T="string" 
-                                               Value="_mediaFilterSelectedFolder" 
-                                               ValueChanged="OnMediaFilterFolderChanged" 
+                                               @bind-Value="_selectedFolder" 
                                                Label="@Loc["Label_Folder"]" 
                                                Margin="Margin.Dense" 
                                                Variant="Variant.Outlined" 
                                                Required="true" 
                                                RequiredError="@Loc["Required_Folder"]" 
-                                               Disabled="@(_mediaFilterSelectedLibrary == null || _isLoadingMediaFilterFolders)" 
+                                               Disabled="@(_selectedFolderLibrary == null || _isLoadingFolders)" 
                                                Class="mb-4">
-                                        @if (_isLoadingMediaFilterFolders)
+                                        @if (_isLoadingFolders)
                                         {
                                             <MudSelectItem Value="@((string)null)" Disabled="true">
                                                 @Loc["Loading_Folders"]
                                             </MudSelectItem>
                                         }
-                                        else if (!_mediaFilterFolderList.Any())
+                                        else if (!_folderList.Any())
                                         {
                                             <MudSelectItem Value="@((string)null)" Disabled="true">
                                                 @Loc["Empty_NoFoldersFound"]
@@ -301,18 +203,18 @@
                                         }
                                         else
                                         {
-                                            @foreach (string folder in _mediaFilterFolderList)
+                                            @foreach (string folder in _folderList)
                                             {
                                                 <MudSelectItem Value="@folder">@folder</MudSelectItem>
                                             }
                                         }
                                     </MudSelect>
-                                }
-                                else if (_mediaFilterKind == MediaItemFilterKind.Collection)
-                                {
+                                    break;
+
+                                case ProgramScheduleSourceKind.Collection:
+                                    @* 5. COLEÇÃO (COLLECTION) *@
                                     <MudSelect T="MediaCollectionViewModel" 
-                                               Value="_mediaFilterSelectedCollection" 
-                                               ValueChanged="OnMediaFilterCollectionChanged" 
+                                               @bind-Value="_selectedCollection" 
                                                Label="@Loc["Label_Collection"]" 
                                                Margin="Margin.Dense" 
                                                Variant="Variant.Outlined" 
@@ -324,45 +226,147 @@
                                             <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
                                         }
                                     </MudSelect>
-                                }
+                                    break;
 
-                                <!-- Seletor final: arquivo de mÃ­dia especÃ­fico -->
-                                <MudSelect T="NamedMediaItemViewModel" 
-                                           @bind-Value="_selectedMediaItem" 
-                                           Label="@Loc["Label_MediaItem"]" 
-                                           Margin="Margin.Dense" 
-                                           Variant="Variant.Outlined" 
-                                           Required="true" 
-                                           RequiredError="@Loc["Required_MediaItem"]" 
-                                           Disabled="@(_isLoadingMediaItems)" 
-                                           ToStringFunc="@(item => item?.Name ?? string.Empty)" 
-                                           AnchorOrigin="Origin.BottomCenter" 
-                                           Class="mb-4">
-                                    @if (_isLoadingMediaItems)
+                                case ProgramScheduleSourceKind.MediaItem:
+                                    @* 6. MÍDIA (MEDIAITEM) *@
+                                    <!-- Seletor 1: Filtro de origem -->
+                                    <MudSelect T="MediaItemFilterKind" 
+                                               Value="_mediaFilterKind" 
+                                               ValueChanged="OnMediaFilterKindChanged" 
+                                               Label="@Loc["Label_MediaItemFilter"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Class="mb-4">
+                                        <MudSelectItem Value="MediaItemFilterKind.Library">@Loc["Filter_Library"]</MudSelectItem>
+                                        <MudSelectItem Value="MediaItemFilterKind.Folder">@Loc["Filter_Folder"]</MudSelectItem>
+                                        <MudSelectItem Value="MediaItemFilterKind.Collection">@Loc["Filter_Collection"]</MudSelectItem>
+                                    </MudSelect>
+
+                                    <!-- Seletores intermediários -->
+                                    @switch (_mediaFilterKind)
                                     {
-                                        <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
-                                            @Loc["Loading_MediaItems"]
-                                        </MudSelectItem>
+                                        case MediaItemFilterKind.Library:
+                                            <MudSelect T="LocalLibraryViewModel" 
+                                                       Value="_mediaFilterSelectedLibrary" 
+                                                       ValueChanged="OnMediaFilterLibraryChanged" 
+                                                       Label="@Loc["Label_FolderLibrary"]" 
+                                                       Margin="Margin.Dense" 
+                                                       Variant="Variant.Outlined" 
+                                                       Required="true" 
+                                                       RequiredError="@Loc["Required_FolderLibrary"]" 
+                                                       Class="mb-4">
+                                                @foreach (LocalLibraryViewModel library in _localLibraries)
+                                                {
+                                                    <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            break;
+
+                                        case MediaItemFilterKind.Folder:
+                                            <MudSelect T="LocalLibraryViewModel" 
+                                                       Value="_mediaFilterSelectedLibrary" 
+                                                       ValueChanged="OnMediaFilterFolderLibraryChanged" 
+                                                       Label="@Loc["Label_FolderLibrary"]" 
+                                                       Margin="Margin.Dense" 
+                                                       Variant="Variant.Outlined" 
+                                                       Required="true" 
+                                                       RequiredError="@Loc["Required_FolderLibrary"]" 
+                                                       Class="mb-4">
+                                                @foreach (LocalLibraryViewModel library in _localLibraries)
+                                                {
+                                                    <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+
+                                            <MudSelect T="string" 
+                                                       Value="_mediaFilterSelectedFolder" 
+                                                       ValueChanged="OnMediaFilterFolderChanged" 
+                                                       Label="@Loc["Label_Folder"]" 
+                                                       Margin="Margin.Dense" 
+                                                       Variant="Variant.Outlined" 
+                                                       Required="true" 
+                                                       RequiredError="@Loc["Required_Folder"]" 
+                                                       Disabled="@(_mediaFilterSelectedLibrary == null || _isLoadingMediaFilterFolders)" 
+                                                       Class="mb-4">
+                                                @if (_isLoadingMediaFilterFolders)
+                                                {
+                                                    <MudSelectItem Value="@((string)null)" Disabled="true">
+                                                        @Loc["Loading_Folders"]
+                                                    </MudSelectItem>
+                                                }
+                                                else if (!_mediaFilterFolderList.Any())
+                                                {
+                                                    <MudSelectItem Value="@((string)null)" Disabled="true">
+                                                        @Loc["Empty_NoFoldersFound"]
+                                                    </MudSelectItem>
+                                                }
+                                                else
+                                                {
+                                                    @foreach (string folder in _mediaFilterFolderList)
+                                                    {
+                                                        <MudSelectItem Value="@folder">@folder</MudSelectItem>
+                                                    }
+                                                }
+                                            </MudSelect>
+                                            break;
+
+                                        case MediaItemFilterKind.Collection:
+                                            <MudSelect T="MediaCollectionViewModel" 
+                                                       Value="_mediaFilterSelectedCollection" 
+                                                       ValueChanged="OnMediaFilterCollectionChanged" 
+                                                       Label="@Loc["Label_Collection"]" 
+                                                       Margin="Margin.Dense" 
+                                                       Variant="Variant.Outlined" 
+                                                       Required="true" 
+                                                       RequiredError="@Loc["Required_Collection"]" 
+                                                       Class="mb-4">
+                                                @foreach (MediaCollectionViewModel collection in _mediaCollections)
+                                                {
+                                                    <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
+                                                }
+                                            </MudSelect>
+                                            break;
                                     }
-                                    else if (!_mediaItemList.Any())
-                                    {
-                                        <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
-                                            @Loc["Empty_NoMediaItemsFound"]
-                                        </MudSelectItem>
-                                    }
-                                    else
-                                    {
-                                        @foreach (NamedMediaItemViewModel item in _mediaItemList)
+
+                                    <!-- Seletor final: arquivo de mídia específico -->
+                                    <MudSelect T="NamedMediaItemViewModel" 
+                                               @bind-Value="_selectedMediaItem" 
+                                               Label="@Loc["Label_MediaItem"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_MediaItem"]" 
+                                               Disabled="@(_isLoadingMediaItems)" 
+                                               ToStringFunc="@(item => item?.Name ?? string.Empty)" 
+                                               AnchorOrigin="Origin.BottomCenter" 
+                                               Class="mb-4">
+                                        @if (_isLoadingMediaItems)
                                         {
-                                            <MudSelectItem Value="@item">@item.Name</MudSelectItem>
+                                            <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
+                                                @Loc["Loading_MediaItems"]
+                                            </MudSelectItem>
                                         }
-                                    }
-                                </MudSelect>
+                                        else if (!_mediaItemList.Any())
+                                        {
+                                            <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
+                                                @Loc["Empty_NoMediaItemsFound"]
+                                            </MudSelectItem>
+                                        }
+                                        else
+                                        {
+                                            @foreach (NamedMediaItemViewModel item in _mediaItemList)
+                                            {
+                                                <MudSelectItem Value="@item">@item.Name</MudSelectItem>
+                                            }
+                                        }
+                                    </MudSelect>
+                                    break;
                             }
                         </div>
                     </MudTabPanel>
 
-                    <!-- ABA 2: REPRODUÃ‡ÃƒO -->
+                    <!-- ABA 2: REPRODUÇÃO -->
                     <MudTabPanel Text="@Loc["Tab_Playback"]" Icon="@Icons.Material.Filled.PlaylistPlay">
                         <div class="pt-4">
                             <MudGrid Spacing="2">
@@ -412,10 +416,10 @@
                         </div>
                     </MudTabPanel>
 
-                    <!-- ABA 3: EXIBIÃ‡ÃƒO -->
+                    <!-- ABA 3: EXIBIÇÃO -->
                     <MudTabPanel Text="@Loc["Tab_Exhibition"]" Icon="@Icons.Material.Filled.CalendarMonth">
                         <div class="pt-4">
-                            <!-- 1. SELETOR DE MODO ÃšNICO -->
+                            <!-- 1. SELETOR DE MODO ÚNICO -->
                             <MudSelect T="PlayoutCalendarMode" 
                                        Value="_calendarMode" 
                                        ValueChanged="OnCalendarModeChanged" 
@@ -428,98 +432,100 @@
                                 <MudSelectItem Value="PlayoutCalendarMode.DatasEspecificas">@Loc["Calendar_DateRange"]</MudSelectItem>
                             </MudSelect>
 
-                            @if (_calendarMode == PlayoutCalendarMode.SempreAtivo)
+                            @switch (_calendarMode)
                             {
-                                @* MODO 1: SEMPRE ATIVO *@
-                                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
-                                    @Loc["AlwaysActive_Description"]
-                                </MudAlert>
-                            }
-                            else if (_calendarMode == PlayoutCalendarMode.DiasDaSemana)
-                            {
-                                @* MODO 2: DIAS DA SEMANA *@
-                                <MudCard Outlined="true" Class="pa-4 mb-4">
+                                case PlayoutCalendarMode.SempreAtivo:
+                                    @* MODO 1: SEMPRE ATIVO *@
+                                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                                        @Loc["AlwaysActive_Description"]
+                                    </MudAlert>
+                                    break;
+
+                                case PlayoutCalendarMode.DiasDaSemana:
+                                    @* MODO 2: DIAS DA SEMANA *@
+                                    <MudCard Outlined="true" Class="pa-4 mb-4">
+                                        <div class="d-flex justify-space-between align-center mb-3">
+                                            <div>
+                                                <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DaysOfWeek"]</MudText>
+                                                <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DaysOfWeek"]</MudText>
+                                            </div>
+                                            <div class="d-flex gap-1">
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectAllDays">@Loc["Button_SelectAllDays"]</MudButton>
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekdays">@Loc["Button_SelectWeekdays"]</MudButton>
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekend">@Loc["Button_SelectWeekend"]</MudButton>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Monday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Monday, v))" Label="@Loc["Day_Monday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Tuesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Tuesday, v))" Label="@Loc["Day_Tuesday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Wednesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Wednesday, v))" Label="@Loc["Day_Wednesday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Thursday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Thursday, v))" Label="@Loc["Day_Thursday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Friday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Friday, v))" Label="@Loc["Day_Friday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Saturday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Saturday, v))" Label="@Loc["Day_Saturday"]" Dense="true" Color="Color.Primary" />
+                                            <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Sunday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Sunday, v))" Label="@Loc["Day_Sunday"]" Dense="true" Color="Color.Primary" />
+                                        </div>
+                                    </MudCard>
+                                    break;
+
+                                case PlayoutCalendarMode.DatasEspecificas:
+                                    @* MODO 3: DATAS ESPECÍFICAS *@
                                     <div class="d-flex justify-space-between align-center mb-3">
                                         <div>
-                                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DaysOfWeek"]</MudText>
-                                            <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DaysOfWeek"]</MudText>
+                                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DateRanges"]</MudText>
+                                            <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DateRanges"]</MudText>
                                         </div>
-                                        <div class="d-flex gap-1">
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectAllDays">@Loc["Button_SelectAllDays"]</MudButton>
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekdays">@Loc["Button_SelectWeekdays"]</MudButton>
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="SelectWeekend">@Loc["Button_SelectWeekend"]</MudButton>
-                                        </div>
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddDateRule">
+                                            @Loc["Button_AddDateRange"]
+                                        </MudButton>
                                     </div>
 
-                                    <div class="d-flex flex-wrap gap-3">
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Monday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Monday, v))" Label="@Loc["Day_Monday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Tuesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Tuesday, v))" Label="@Loc["Day_Tuesday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Wednesday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Wednesday, v))" Label="@Loc["Day_Wednesday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Thursday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Thursday, v))" Label="@Loc["Day_Thursday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Friday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Friday, v))" Label="@Loc["Day_Friday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Saturday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Saturday, v))" Label="@Loc["Day_Saturday"]" Dense="true" Color="Color.Primary" />
-                                        <MudCheckBox T="bool" Value="@IsDaySelected(CalendarDayOfWeek.Sunday)" ValueChanged="@(v => ToggleDay(CalendarDayOfWeek.Sunday, v))" Label="@Loc["Day_Sunday"]" Dense="true" Color="Color.Primary" />
-                                    </div>
-                                </MudCard>
-                            }
-                            else if (_calendarMode == PlayoutCalendarMode.DatasEspecificas)
-                            {
-                                @* MODO 3: DATAS ESPECÃFICAS *@
-                                <div class="d-flex justify-space-between align-center mb-3">
-                                    <div>
-                                        <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DateRanges"]</MudText>
-                                        <MudText Typo="Typo.caption" Class="text-muted">@Loc["Help_DateRanges"]</MudText>
-                                    </div>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddDateRule">
-                                        @Loc["Button_AddDateRange"]
-                                    </MudButton>
-                                </div>
+                                    @if (_calendarRules.Count == 0)
+                                    {
+                                        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@Loc["Alert_NoRules"]</MudAlert>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex flex-column gap-3 mb-4">
+                                            @for (int i = 0; i < _calendarRules.Count; i++)
+                                            {
+                                                int index = i;
+                                                PlayoutCalendarRuleDto rule = _calendarRules[index];
+                                                bool isRecurring = IsRuleRecurring(rule);
 
-                                @if (_calendarRules.Count == 0)
-                                {
-                                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@Loc["Alert_NoRules"]</MudAlert>
-                                }
-                                else
-                                {
-                                    <div class="d-flex flex-column gap-3 mb-4">
-                                        @for (int i = 0; i < _calendarRules.Count; i++)
-                                        {
-                                            int index = i;
-                                            PlayoutCalendarRuleDto rule = _calendarRules[index];
-                                            bool isRecurring = IsRuleRecurring(rule);
-
-                                            <MudCard Class="pa-3" Elevation="0" Outlined="true">
-                                                <div class="d-flex justify-space-between align-center mb-2">
-                                                    <MudText Typo="Typo.caption" Class="fw-bold">@string.Format(Loc["Rule_Header"], index + 1)</MudText>
-                                                    <div class="d-flex align-center gap-2">
-                                                        <MudSwitch T="bool" 
-                                                                   Value="isRecurring" 
-                                                                   ValueChanged="@(val => ToggleRuleRecurring(rule, val))" 
-                                                                   Color="Color.Secondary" 
-                                                                   Label="@(isRecurring ? Loc["Label_EveryYear"] : Loc["Label_SpecificYear"])" />
-                                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveDateRuleAt(index))" />
+                                                <MudCard Class="pa-3" Elevation="0" Outlined="true">
+                                                    <div class="d-flex justify-space-between align-center mb-2">
+                                                        <MudText Typo="Typo.caption" Class="fw-bold">@string.Format(Loc["Rule_Header"], index + 1)</MudText>
+                                                        <div class="d-flex align-center gap-2">
+                                                            <MudSwitch T="bool" 
+                                                                       Value="isRecurring" 
+                                                                       ValueChanged="@(val => ToggleRuleRecurring(rule, val))" 
+                                                                       Color="Color.Secondary" 
+                                                                       Label="@(isRecurring ? Loc["Label_EveryYear"] : Loc["Label_SpecificYear"])" />
+                                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => RemoveDateRuleAt(index))" />
+                                                        </div>
                                                     </div>
-                                                </div>
 
-                                                <div class="d-flex flex-wrap gap-4 mt-2">
-                                                    <MudDatePicker Label="@Loc["Label_StartDate"]" 
-                                                                   Date="@GetRuleStartDate(rule, isRecurring)" 
-                                                                   DateChanged="@(d => SetRuleStartDate(rule, isRecurring, d))" 
-                                                                   Clearable="true" 
-                                                                   Margin="Margin.Dense" />
-                                                    <MudDatePicker Label="@Loc["Label_EndDate"]" 
-                                                                   Date="@GetRuleEndDate(rule, isRecurring)" 
-                                                                   DateChanged="@(d => SetRuleEndDate(rule, isRecurring, d))" 
-                                                                   Clearable="true" 
-                                                                   Margin="Margin.Dense" />
-                                                </div>
-                                            </MudCard>
-                                        }
-                                    </div>
-                                }
+                                                    <div class="d-flex flex-wrap gap-4 mt-2">
+                                                        <MudDatePicker Label="@Loc["Label_StartDate"]" 
+                                                                       Date="@GetRuleStartDate(rule, isRecurring)" 
+                                                                       DateChanged="@(d => SetRuleStartDate(rule, isRecurring, d))" 
+                                                                       Clearable="true" 
+                                                                       Margin="Margin.Dense" />
+                                                        <MudDatePicker Label="@Loc["Label_EndDate"]" 
+                                                                       Date="@GetRuleEndDate(rule, isRecurring)" 
+                                                                       DateChanged="@(d => SetRuleEndDate(rule, isRecurring, d))" 
+                                                                       Clearable="true" 
+                                                                       Margin="Margin.Dense" />
+                                                    </div>
+                                                </MudCard>
+                                            }
+                                        </div>
+                                    }
+                                    break;
                             }
 
-                            <!-- 2. JANELA DIÃRIA NO NÃVEL DO PLAYOUT (OCULTA QUANDO ORIGEM Ã‰ SCHEDULE) -->
+                            <!-- 2. JANELA DIÁRIA NO NÍVEL DO PLAYOUT (OCULTA QUANDO ORIGEM É SCHEDULE) -->
                             @if (_sourceKind != ProgramScheduleSourceKind.Schedule)
                             {
                                 <MudCard Outlined="true" Class="pa-4 mb-2">
@@ -604,7 +610,7 @@
     private List<string> _folderList = [];
     private bool _isLoadingFolders;
 
-    // Campos para Origem 6: MÃ­dia (MediaItem)
+    // Campos para Origem 6: Mídia (MediaItem)
     private MediaItemFilterKind _mediaFilterKind = MediaItemFilterKind.Library;
     private LocalLibraryViewModel _mediaFilterSelectedLibrary;
     private string _mediaFilterSelectedFolder;
@@ -1029,7 +1035,7 @@
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erro ao carregar itens de mÃ­dia por filtro");
+            Logger.LogError(ex, "Erro ao carregar itens de mídia por filtro");
             _mediaItemList = [];
         }
         finally
