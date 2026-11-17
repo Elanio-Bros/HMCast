@@ -40,7 +40,7 @@
                     </MudAlert>
                 }
 
-                <!-- CABEÇALHO SUPERIOR FIXO (FORA E ACIMA DAS ABAS) -->
+                <!-- CABEÃ‡ALHO SUPERIOR FIXO (FORA E ACIMA DAS ABAS) -->
                 <MudCard Outlined="true" Class="pa-4 mb-4">
                     <MudGrid Spacing="3" Class="align-center">
                         <MudItem xs="12" sm="8">
@@ -110,9 +110,9 @@
                                 <MudSelectItem Value="ProgramScheduleSourceKind.MediaItem">@Loc["Source_MediaItem"]</MudSelectItem>
                             </MudSelect>
 
-                            <!-- 1. SCHEDULE (GRADE) -->
                             @if (_sourceKind == ProgramScheduleSourceKind.Schedule)
                             {
+                                @* 1. SCHEDULE (GRADE) *@
                                 <MudSelect T="ProgramScheduleViewModel" 
                                            @bind-Value="_selectedSchedule" 
                                            Label="@Loc["Label_Schedule"]" 
@@ -127,9 +127,9 @@
                                     }
                                 </MudSelect>
                             }
-                            <!-- 2. PLAYLIST -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Playlist)
                             {
+                                @* 2. PLAYLIST *@
                                 <MudSelect T="PlaylistViewModel" 
                                            @bind-Value="_selectedPlaylist" 
                                            Label="@Loc["Label_Playlist"]" 
@@ -144,9 +144,9 @@
                                     }
                                 </MudSelect>
                             }
-                            <!-- 3. BIBLIOTECA (LIBRARY) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Library)
                             {
+                                @* 3. BIBLIOTECA (LIBRARY) *@
                                 <MudSelect T="LocalLibraryViewModel" 
                                            @bind-Value="_selectedLibrary" 
                                            Label="@Loc["Label_Library"]" 
@@ -161,9 +161,9 @@
                                     }
                                 </MudSelect>
                             }
-                            <!-- 4. PASTA (FOLDER) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Folder)
                             {
+                                @* 4. PASTA (FOLDER) *@
                                 <MudSelect T="LocalLibraryViewModel" 
                                            Value="_selectedFolderLibrary" 
                                            ValueChanged="OnFolderLibraryChanged" 
@@ -209,9 +209,9 @@
                                     }
                                 </MudSelect>
                             }
-                            <!-- 5. COLEÇÃO (COLLECTION) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Collection)
                             {
+                                @* 5. COLEÃ‡ÃƒO (COLLECTION) *@
                                 <MudSelect T="MediaCollectionViewModel" 
                                            @bind-Value="_selectedCollection" 
                                            Label="@Loc["Label_Collection"]" 
@@ -226,9 +226,9 @@
                                     }
                                 </MudSelect>
                             }
-                            <!-- 6. MÍDIA (MEDIAITEM) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.MediaItem)
                             {
+                                @* 6. MÃDIA (MEDIAITEM) *@
                                 <!-- Seletor 1: Filtro de origem -->
                                 <MudSelect T="MediaItemFilterKind" 
                                            Value="_mediaFilterKind" 
@@ -242,7 +242,7 @@
                                     <MudSelectItem Value="MediaItemFilterKind.Collection">@Loc["Filter_Collection"]</MudSelectItem>
                                 </MudSelect>
 
-                                <!-- Seletores intermediários -->
+                                <!-- Seletores intermediÃ¡rios -->
                                 @if (_mediaFilterKind == MediaItemFilterKind.Library)
                                 {
                                     <MudSelect T="LocalLibraryViewModel" 
@@ -326,7 +326,7 @@
                                     </MudSelect>
                                 }
 
-                                <!-- Seletor final: arquivo de mídia específico -->
+                                <!-- Seletor final: arquivo de mÃ­dia especÃ­fico -->
                                 <MudSelect T="NamedMediaItemViewModel" 
                                            @bind-Value="_selectedMediaItem" 
                                            Label="@Loc["Label_MediaItem"]" 
@@ -362,7 +362,7 @@
                         </div>
                     </MudTabPanel>
 
-                    <!-- ABA 2: REPRODUÇÃO -->
+                    <!-- ABA 2: REPRODUÃ‡ÃƒO -->
                     <MudTabPanel Text="@Loc["Tab_Playback"]" Icon="@Icons.Material.Filled.PlaylistPlay">
                         <div class="pt-4">
                             <MudGrid Spacing="2">
@@ -412,10 +412,10 @@
                         </div>
                     </MudTabPanel>
 
-                    <!-- ABA 3: EXIBIÇÃO -->
+                    <!-- ABA 3: EXIBIÃ‡ÃƒO -->
                     <MudTabPanel Text="@Loc["Tab_Exhibition"]" Icon="@Icons.Material.Filled.CalendarMonth">
                         <div class="pt-4">
-                            <!-- 1. SELETOR DE MODO ÚNICO -->
+                            <!-- 1. SELETOR DE MODO ÃšNICO -->
                             <MudSelect T="PlayoutCalendarMode" 
                                        Value="_calendarMode" 
                                        ValueChanged="OnCalendarModeChanged" 
@@ -428,16 +428,16 @@
                                 <MudSelectItem Value="PlayoutCalendarMode.DatasEspecificas">@Loc["Calendar_DateRange"]</MudSelectItem>
                             </MudSelect>
 
-                            <!-- MODO 1: SEMPRE ATIVO -->
                             @if (_calendarMode == PlayoutCalendarMode.SempreAtivo)
                             {
+                                @* MODO 1: SEMPRE ATIVO *@
                                 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
                                     @Loc["AlwaysActive_Description"]
                                 </MudAlert>
                             }
-                            <!-- MODO 2: DIAS DA SEMANA -->
                             else if (_calendarMode == PlayoutCalendarMode.DiasDaSemana)
                             {
+                                @* MODO 2: DIAS DA SEMANA *@
                                 <MudCard Outlined="true" Class="pa-4 mb-4">
                                     <div class="d-flex justify-space-between align-center mb-3">
                                         <div>
@@ -462,9 +462,9 @@
                                     </div>
                                 </MudCard>
                             }
-                            <!-- MODO 3: DATAS ESPECÍFICAS -->
                             else if (_calendarMode == PlayoutCalendarMode.DatasEspecificas)
                             {
+                                @* MODO 3: DATAS ESPECÃFICAS *@
                                 <div class="d-flex justify-space-between align-center mb-3">
                                     <div>
                                         <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc["Title_DateRanges"]</MudText>
@@ -519,7 +519,7 @@
                                 }
                             }
 
-                            <!-- 2. JANELA DIÁRIA NO NÍVEL DO PLAYOUT (OCULTA QUANDO ORIGEM É SCHEDULE) -->
+                            <!-- 2. JANELA DIÃRIA NO NÃVEL DO PLAYOUT (OCULTA QUANDO ORIGEM Ã‰ SCHEDULE) -->
                             @if (_sourceKind != ProgramScheduleSourceKind.Schedule)
                             {
                                 <MudCard Outlined="true" Class="pa-4 mb-2">
@@ -604,7 +604,7 @@
     private List<string> _folderList = [];
     private bool _isLoadingFolders;
 
-    // Campos para Origem 6: Mídia (MediaItem)
+    // Campos para Origem 6: MÃ­dia (MediaItem)
     private MediaItemFilterKind _mediaFilterKind = MediaItemFilterKind.Library;
     private LocalLibraryViewModel _mediaFilterSelectedLibrary;
     private string _mediaFilterSelectedFolder;
@@ -1029,7 +1029,7 @@
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erro ao carregar itens de mídia por filtro");
+            Logger.LogError(ex, "Erro ao carregar itens de mÃ­dia por filtro");
             _mediaItemList = [];
         }
         finally

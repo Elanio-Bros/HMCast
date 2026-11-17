@@ -295,6 +295,49 @@ public class UniversalPlayoutModalTests
         neutralDict.ContainsKey("Empty_NoChannelsFound").ShouldBeTrue();
     }
 
+    [Test]
+    public void UniversalPlayoutDialog_Razor_ShouldNotContain_HtmlComments_BeforeElseBlocks()
+    {
+        string currentDir = TestContext.CurrentContext.TestDirectory;
+        string? ersatzTvDir = null;
+        for (var i = 0; i < 6; i++)
+        {
+            string candidate = Path.Combine(currentDir, "ErsatzTV");
+            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "ErsatzTV.csproj")))
+            {
+                ersatzTvDir = candidate;
+                break;
+            }
+
+            DirectoryInfo? parent = Directory.GetParent(currentDir);
+            if (parent == null) break;
+            currentDir = parent.FullName;
+        }
+
+        ersatzTvDir.ShouldNotBeNull();
+
+        string razorPath = Path.Combine(ersatzTvDir, "Shared", "UniversalPlayoutDialog.razor");
+        File.Exists(razorPath).ShouldBeTrue();
+
+        string razorContent = File.ReadAllText(razorPath);
+
+        // Regex para capturar comentários HTML antes de else ou else if
+        var regex = new System.Text.RegularExpressions.Regex(@"(?s)<!--.*?-->\s*else");
+        System.Text.RegularExpressions.MatchCollection matches = regex.Matches(razorContent);
+
+        matches.Count.ShouldBe(
+            0,
+            $"Encontrado(s) {matches.Count} comentário(s) HTML imediatamente antes de cláusulas 'else'/'else if' em UniversalPlayoutDialog.razor, o que quebra o parser Razor e vaza código na tela como texto puro.");
+
+        // Também garantir que não existam tags HTML entre } e else
+        var markupBeforeElseRegex = new System.Text.RegularExpressions.Regex(@"(?s)\}\s*<[^>]+>\s*else");
+        System.Text.RegularExpressions.MatchCollection markupMatches = markupBeforeElseRegex.Matches(razorContent);
+
+        markupMatches.Count.ShouldBe(
+            0,
+            $"Encontrada marcação HTML entre '}}' e 'else' em UniversalPlayoutDialog.razor.");
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;
