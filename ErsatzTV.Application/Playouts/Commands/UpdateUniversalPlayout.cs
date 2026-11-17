@@ -22,5 +22,6 @@ public record UpdateUniversalPlayout(
     string Folder = null,
     TimeSpan? DailyStartTime = null,
     TimeSpan? DailyEndTime = null,
-    DateTimeOffset? CompletedAt = null
+    DateTimeOffset? CompletedAt = null,
+    TimeSpan? DailyRebuildTime = null
 ) : IRequest<Either<BaseError, Unit>>;

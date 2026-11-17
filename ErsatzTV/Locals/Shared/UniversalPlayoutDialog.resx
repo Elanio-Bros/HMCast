@@ -258,4 +258,16 @@
     <data name="Empty_NoMediaItemsFound" xml:space="preserve">
         <value>No media items found</value>
     </data>
+    <data name="Label_DailyRebuildTime" xml:space="preserve">
+        <value>Daily Rebuild Time</value>
+    </data>
+    <data name="Label_WindowEndBehavior" xml:space="preserve">
+        <value>End of Window</value>
+    </data>
+    <data name="WindowEnd_CortarNoHorario" xml:space="preserve">
+        <value>Cut at Scheduled Time</value>
+    </data>
+    <data name="WindowEnd_TerminarItemAtual" xml:space="preserve">
+        <value>Finish Current Item</value>
+    </data>
 </root>

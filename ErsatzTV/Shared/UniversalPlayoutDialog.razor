@@ -369,7 +369,7 @@
                     <MudTabPanel Text="@Loc["Tab_Playback"]" Icon="@Icons.Material.Filled.PlaylistPlay">
                         <div class="pt-4">
                             <MudGrid Spacing="2">
-                                @if (_sourceKind != ProgramScheduleSourceKind.Schedule)
+                                @if (PlayoutPlaybackVisibility.IsDeliveryVisible(_sourceKind))
                                 {
                                     <MudItem xs="12" sm="6">
                                         <MudSelect T="PlayoutDeliveryMode" @bind-Value="_deliveryMode" Label="@Loc["Label_DeliveryMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
@@ -377,6 +377,9 @@
                                             <MudSelectItem Value="PlayoutDeliveryMode.PlayOnce">@Loc["Delivery_PlayOnce"]</MudSelectItem>
                                         </MudSelect>
                                     </MudItem>
+                                }
+                                @if (PlayoutPlaybackVisibility.IsPlaybackOrderVisible(_sourceKind))
+                                {
                                     <MudItem xs="12" sm="6">
                                         <MudSelect T="PlayoutPlaybackOrder" @bind-Value="_playbackOrder" Label="@Loc["Label_PlaybackOrder"]" Margin="Margin.Dense" Variant="Variant.Outlined">
                                             <MudSelectItem Value="PlayoutPlaybackOrder.Sequencial">@Loc["PlaybackOrder_Sequencial"]</MudSelectItem>
@@ -385,15 +388,27 @@
                                     </MudItem>
                                 }
                                 <MudItem xs="12" sm="6">
-                                    <MudNumericField T="int" @bind-Value="_daysToBuild" Label="@Loc["Label_DaysToBuild"]" Margin="Margin.Dense" Variant="Variant.Outlined" Min="1" Max="7" />
+                                    <MudNumericField T="int" @bind-Value="_daysToBuild" Label="@Loc["Label_DaysToBuild"]" Margin="Margin.Dense" Variant="Variant.Outlined" Min="1" Max="30" />
+                                </MudItem>
+                                @if (_selectedChannel?.Mode != ChannelMode.Radio)
+                                {
+                                    <MudItem xs="12" sm="6">
+                                        <MudSelect T="int?" @bind-Value="_selectedScreenLayoutId" Label="@Loc["Label_ScreenLayout"]" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
+                                            <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Option_DefaultLayout"]</MudSelectItem>
+                                            @foreach (ScreenLayoutViewModel itemLayout in _screenLayouts)
+                                            {
+                                                <MudSelectItem T="int?" Value="@itemLayout.Id">@itemLayout.Name</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </MudItem>
+                                }
+                                <MudItem xs="12" sm="6">
+                                    <MudTimePicker Label="@Loc["Label_DailyRebuildTime"]" @bind-Time="_dailyRebuildTime" Clearable="true" Margin="Margin.Dense" />
                                 </MudItem>
                                 <MudItem xs="12" sm="6">
-                                    <MudSelect T="int?" @bind-Value="_selectedScreenLayoutId" Label="@Loc["Label_ScreenLayout"]" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true">
-                                        <MudSelectItem T="int?" Value="@((int?)null)">@Loc["Option_DefaultLayout"]</MudSelectItem>
-                                        @foreach (ScreenLayoutViewModel itemLayout in _screenLayouts)
-                                        {
-                                            <MudSelectItem T="int?" Value="@itemLayout.Id">@itemLayout.Name</MudSelectItem>
-                                        }
+                                    <MudSelect T="PlayoutWindowEndBehavior" @bind-Value="_windowEndBehavior" Label="@Loc["Label_WindowEndBehavior"]" Margin="Margin.Dense" Variant="Variant.Outlined">
+                                        <MudSelectItem Value="PlayoutWindowEndBehavior.CortarNoHorario">@Loc["WindowEnd_CortarNoHorario"]</MudSelectItem>
+                                        <MudSelectItem Value="PlayoutWindowEndBehavior.TerminarItemAtual">@Loc["WindowEnd_TerminarItemAtual"]</MudSelectItem>
                                     </MudSelect>
                                 </MudItem>
                             </MudGrid>
@@ -524,6 +539,7 @@
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
     private PlayoutPlaybackOrder _playbackOrder = PlayoutPlaybackOrder.Sequencial;
     private PlayoutWindowEndBehavior _windowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual;
+    private TimeSpan? _dailyRebuildTime;
     private int _daysToBuild = 2;
     private int? _selectedScreenLayoutId;
     private PlayoutCalendarMode _calendarMode = PlayoutCalendarMode.SempreAtivo;
@@ -589,6 +605,7 @@
                         _deliveryMode = vm.DeliveryMode;
                         _playbackOrder = vm.PlaybackOrder;
                         _windowEndBehavior = vm.WindowEndBehavior;
+                        _dailyRebuildTime = vm.DailyRebuildTime;
                         _daysToBuild = vm.DaysToBuild;
                         _selectedScreenLayoutId = vm.ScreenLayoutId;
                         _calendarMode = vm.CalendarMode;
@@ -1065,7 +1082,8 @@
                     _playbackOrder,
                     _windowEndBehavior,
                     FolderLibraryId: folderLibraryId,
-                    Folder: folder
+                    Folder: folder,
+                    DailyRebuildTime: _dailyRebuildTime
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);
@@ -1099,7 +1117,8 @@
                     _playbackOrder,
                     _windowEndBehavior,
                     FolderLibraryId: folderLibraryId,
-                    Folder: folder
+                    Folder: folder,
+                    DailyRebuildTime: _dailyRebuildTime
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);

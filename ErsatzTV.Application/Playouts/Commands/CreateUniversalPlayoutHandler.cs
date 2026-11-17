@@ -62,6 +62,7 @@ public class CreateUniversalPlayoutHandler(
             Folder = request.Folder,
             DailyStartTime = request.DailyStartTime,
             DailyEndTime = request.DailyEndTime,
+            DailyRebuildTime = request.DailyRebuildTime,
             CompletedAt = request.CompletedAt,
             DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2,
             ScreenLayoutId = request.ScreenLayoutId,

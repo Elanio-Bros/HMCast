@@ -258,4 +258,16 @@
     <data name="Empty_NoMediaItemsFound" xml:space="preserve">
         <value>Nenhum arquivo de mídia encontrado</value>
     </data>
+    <data name="Label_DailyRebuildTime" xml:space="preserve">
+        <value>Horário de Rebuild Diário</value>
+    </data>
+    <data name="Label_WindowEndBehavior" xml:space="preserve">
+        <value>Fim da Janela</value>
+    </data>
+    <data name="WindowEnd_CortarNoHorario" xml:space="preserve">
+        <value>Cortar no Horário</value>
+    </data>
+    <data name="WindowEnd_TerminarItemAtual" xml:space="preserve">
+        <value>Terminar Item Atual</value>
+    </data>
 </root>

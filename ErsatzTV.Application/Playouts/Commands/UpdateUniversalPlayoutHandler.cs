@@ -81,6 +81,7 @@ public class UpdateUniversalPlayoutHandler(
                 Folder = request.Folder,
                 DailyStartTime = request.DailyStartTime,
                 DailyEndTime = request.DailyEndTime,
+                DailyRebuildTime = request.DailyRebuildTime,
                 CompletedAt = request.CompletedAt,
                 DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2,
                 ScreenLayoutId = request.ScreenLayoutId,
@@ -121,6 +122,7 @@ public class UpdateUniversalPlayoutHandler(
         playout.Folder = request.Folder;
         playout.DailyStartTime = request.DailyStartTime;
         playout.DailyEndTime = request.DailyEndTime;
+        playout.DailyRebuildTime = request.DailyRebuildTime;
         playout.CompletedAt = request.CompletedAt;
         playout.DaysToBuild = request.DaysToBuild > 0 ? request.DaysToBuild : 2;
         playout.ScreenLayoutId = request.ScreenLayoutId;

@@ -73,7 +73,8 @@ public class GetUniversalPlayoutByIdHandler(IDbContextFactory<TvContext> dbConte
             playout.Folder,
             playout.DailyStartTime,
             playout.DailyEndTime,
-            playout.CompletedAt
+            playout.CompletedAt,
+            playout.DailyRebuildTime
         );
     }
 }

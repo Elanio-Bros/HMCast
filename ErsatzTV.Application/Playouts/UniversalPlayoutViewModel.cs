@@ -23,5 +23,6 @@ public record UniversalPlayoutViewModel(
     string Folder = null,
     TimeSpan? DailyStartTime = null,
     TimeSpan? DailyEndTime = null,
-    DateTimeOffset? CompletedAt = null
+    DateTimeOffset? CompletedAt = null,
+    TimeSpan? DailyRebuildTime = null
 );

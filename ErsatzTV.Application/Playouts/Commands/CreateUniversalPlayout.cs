@@ -36,7 +36,8 @@ public record CreateUniversalPlayout(
     string Folder = null,
     TimeSpan? DailyStartTime = null,
     TimeSpan? DailyEndTime = null,
-    DateTimeOffset? CompletedAt = null
+    DateTimeOffset? CompletedAt = null,
+    TimeSpan? DailyRebuildTime = null
 ) : IRequest<Either<BaseError, CreatePlayoutResponse>>;
 
 public record TogglePlayoutEnabled(int PlayoutId, bool IsEnabled)
