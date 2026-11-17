@@ -41,13 +41,25 @@ public class GetUniversalPlayoutByIdHandler(IDbContextFactory<TvContext> dbConte
             DailyEndTime = r.DailyEndTime
         }).ToList();
 
+        int? sourceId = playout.SourceId ?? playout.ProgramScheduleId;
+        if (!sourceId.HasValue && playout.SourceKind == ProgramScheduleSourceKind.Folder)
+        {
+            sourceId = playout.FolderLibraryId;
+        }
+
+        int? folderLibraryId = playout.FolderLibraryId;
+        if (!folderLibraryId.HasValue && playout.SourceKind == ProgramScheduleSourceKind.Folder)
+        {
+            folderLibraryId = playout.SourceId;
+        }
+
         return new UniversalPlayoutViewModel(
             playout.Id,
             playout.ChannelId,
             playout.Channel?.Name ?? string.Empty,
             playout.Channel?.Number ?? string.Empty,
             playout.SourceKind,
-            playout.SourceId ?? playout.ProgramScheduleId,
+            sourceId,
             playout.ScheduleFile,
             playout.DeliveryMode,
             playout.DaysToBuild,
@@ -57,7 +69,7 @@ public class GetUniversalPlayoutByIdHandler(IDbContextFactory<TvContext> dbConte
             playout.IsEnabled,
             playout.PlaybackOrder,
             playout.WindowEndBehavior,
-            playout.FolderLibraryId,
+            folderLibraryId,
             playout.Folder,
             playout.DailyStartTime,
             playout.DailyEndTime,

@@ -210,4 +210,52 @@
     <data name="Message_PlayoutUpdated" xml:space="preserve">
         <value>Playout updated successfully!</value>
     </data>
+    <data name="Source_Folder" xml:space="preserve">
+        <value>Local Media Folder</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Single Media Item</value>
+    </data>
+    <data name="Label_FolderLibrary" xml:space="preserve">
+        <value>Media Library</value>
+    </data>
+    <data name="Required_FolderLibrary" xml:space="preserve">
+        <value>Library is required</value>
+    </data>
+    <data name="Label_Folder" xml:space="preserve">
+        <value>Folder / Subfolder</value>
+    </data>
+    <data name="Required_Folder" xml:space="preserve">
+        <value>Folder is required</value>
+    </data>
+    <data name="Label_MediaItemFilter" xml:space="preserve">
+        <value>Source Filter</value>
+    </data>
+    <data name="Filter_Library" xml:space="preserve">
+        <value>Library</value>
+    </data>
+    <data name="Filter_Folder" xml:space="preserve">
+        <value>Folder</value>
+    </data>
+    <data name="Filter_Collection" xml:space="preserve">
+        <value>Collection</value>
+    </data>
+    <data name="Label_MediaItem" xml:space="preserve">
+        <value>Media File</value>
+    </data>
+    <data name="Required_MediaItem" xml:space="preserve">
+        <value>Media file is required</value>
+    </data>
+    <data name="Loading_Folders" xml:space="preserve">
+        <value>Loading folders...</value>
+    </data>
+    <data name="Empty_NoFoldersFound" xml:space="preserve">
+        <value>No folders found in this library</value>
+    </data>
+    <data name="Loading_MediaItems" xml:space="preserve">
+        <value>Loading media items...</value>
+    </data>
+    <data name="Empty_NoMediaItemsFound" xml:space="preserve">
+        <value>No media items found</value>
+    </data>
 </root>

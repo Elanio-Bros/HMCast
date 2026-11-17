@@ -42,6 +42,12 @@ public class UpdateUniversalPlayoutHandler(
             ? request.SourceId
             : null;
 
+        int? sourceId = request.SourceKind == ProgramScheduleSourceKind.Folder
+            ? (request.SourceId ?? request.FolderLibraryId)
+            : request.SourceId;
+
+        int? folderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null);
+
         if (request.IsEnabled)
         {
             List<Playout> otherActivePlayouts = await dbContext.Playouts
@@ -66,12 +72,12 @@ public class UpdateUniversalPlayoutHandler(
                 ProgramScheduleId = programScheduleId,
                 ProgramSchedule = schedule,
                 SourceKind = request.SourceKind,
-                SourceId = request.SourceId,
+                SourceId = sourceId,
                 ScheduleFile = request.ScheduleFile,
                 DeliveryMode = request.DeliveryMode,
                 PlaybackOrder = request.PlaybackOrder,
                 WindowEndBehavior = request.WindowEndBehavior,
-                FolderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null),
+                FolderLibraryId = folderLibraryId,
                 Folder = request.Folder,
                 DailyStartTime = request.DailyStartTime,
                 DailyEndTime = request.DailyEndTime,
@@ -106,12 +112,12 @@ public class UpdateUniversalPlayoutHandler(
         playout.ScheduleKind = scheduleKind;
         playout.ProgramScheduleId = programScheduleId;
         playout.SourceKind = request.SourceKind;
-        playout.SourceId = request.SourceId;
+        playout.SourceId = sourceId;
         playout.ScheduleFile = request.ScheduleFile;
         playout.DeliveryMode = request.DeliveryMode;
         playout.PlaybackOrder = request.PlaybackOrder;
         playout.WindowEndBehavior = request.WindowEndBehavior;
-        playout.FolderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null);
+        playout.FolderLibraryId = folderLibraryId;
         playout.Folder = request.Folder;
         playout.DailyStartTime = request.DailyStartTime;
         playout.DailyEndTime = request.DailyEndTime;

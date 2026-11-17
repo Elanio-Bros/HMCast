@@ -41,18 +41,24 @@ public class CreateUniversalPlayoutHandler(
             ? request.SourceId
             : null;
 
+        int? sourceId = request.SourceKind == ProgramScheduleSourceKind.Folder
+            ? (request.SourceId ?? request.FolderLibraryId)
+            : request.SourceId;
+
+        int? folderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null);
+
         var playout = new Playout
         {
             ChannelId = channel.Id,
             ScheduleKind = scheduleKind,
             ProgramScheduleId = programScheduleId,
             SourceKind = request.SourceKind,
-            SourceId = request.SourceId,
+            SourceId = sourceId,
             ScheduleFile = request.ScheduleFile,
             DeliveryMode = request.DeliveryMode,
             PlaybackOrder = request.PlaybackOrder,
             WindowEndBehavior = request.WindowEndBehavior,
-            FolderLibraryId = request.FolderLibraryId ?? (request.SourceKind == ProgramScheduleSourceKind.Folder ? request.SourceId : null),
+            FolderLibraryId = folderLibraryId,
             Folder = request.Folder,
             DailyStartTime = request.DailyStartTime,
             DailyEndTime = request.DailyEndTime,

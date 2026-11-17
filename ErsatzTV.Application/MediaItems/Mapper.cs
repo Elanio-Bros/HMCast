@@ -1,10 +1,37 @@
 ﻿using System.Globalization;
+using System.IO;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Extensions;
 
 namespace ErsatzTV.Application.MediaItems;
 
 internal static class Mapper
 {
+    internal static NamedMediaItemViewModel ProjectToViewModel(MediaItem item)
+    {
+        NamedMediaItemViewModel vm = item switch
+        {
+            Movie m => ProjectToViewModel(m),
+            Episode e => ProjectToViewModel(e),
+            MusicVideo mv => ProjectToViewModel(mv),
+            OtherVideo ov => ProjectToViewModel(ov),
+            Song s => ProjectToViewModel(s),
+            Image i => ProjectToViewModel(i),
+            _ => new NamedMediaItemViewModel(item.Id, string.Empty)
+        };
+
+        if (string.IsNullOrWhiteSpace(vm.Name) || vm.Name == "???")
+        {
+            string rawPath = item.GetPath();
+            string fileName = !string.IsNullOrWhiteSpace(rawPath)
+                ? Path.GetFileName(rawPath)
+                : $"Item #{item.Id}";
+            return new NamedMediaItemViewModel(item.Id, fileName);
+        }
+
+        return vm;
+    }
+
     internal static NamedMediaItemViewModel ProjectToViewModel(Show show) =>
         new(show.Id, show.ShowMetadata.HeadOrNone().Map(sm => $"{sm?.Title} ({sm?.Year})").IfNone("???"));
 

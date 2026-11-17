@@ -2,6 +2,7 @@
 @using ErsatzTV.Application.Channels
 @using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaCollections
+@using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Playouts
 @using ErsatzTV.Application.ProgramSchedules
 @using ErsatzTV.Application.ScreenLayouts.Queries
@@ -96,46 +97,268 @@
                     <!-- ABA 1: ORIGEM -->
                     <MudTabPanel Text="@Loc["Tab_Source"]" Icon="@Icons.Material.Filled.VideoLibrary">
                         <div class="pt-4">
-                            <MudSelect T="ProgramScheduleSourceKind" @bind-Value="_sourceKind" Label="@Loc["Label_SourceKind"]" Margin="Margin.Dense" Variant="Variant.Outlined" Class="mb-4">
+                            <!-- 6 ORIGENS NO MUDSELECT -->
+                            <MudSelect T="ProgramScheduleSourceKind" 
+                                       Value="_sourceKind" 
+                                       ValueChanged="OnSourceKindChanged" 
+                                       Label="@Loc["Label_SourceKind"]" 
+                                       Margin="Margin.Dense" 
+                                       Variant="Variant.Outlined" 
+                                       Class="mb-4">
                                 <MudSelectItem Value="ProgramScheduleSourceKind.Schedule">@Loc["Source_Schedule"]</MudSelectItem>
                                 <MudSelectItem Value="ProgramScheduleSourceKind.Playlist">@Loc["Source_Playlist"]</MudSelectItem>
                                 <MudSelectItem Value="ProgramScheduleSourceKind.Library">@Loc["Source_Library"]</MudSelectItem>
+                                <MudSelectItem Value="ProgramScheduleSourceKind.Folder">@Loc["Source_Folder"]</MudSelectItem>
                                 <MudSelectItem Value="ProgramScheduleSourceKind.Collection">@Loc["Source_Collection"]</MudSelectItem>
+                                <MudSelectItem Value="ProgramScheduleSourceKind.MediaItem">@Loc["Source_MediaItem"]</MudSelectItem>
                             </MudSelect>
 
+                            <!-- 1. SCHEDULE (GRADE) -->
                             @if (_sourceKind == ProgramScheduleSourceKind.Schedule)
                             {
-                                <MudSelect T="ProgramScheduleViewModel" @bind-Value="_selectedSchedule" Label="@Loc["Label_Schedule"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Schedule"]" Class="mb-4">
+                                <MudSelect T="ProgramScheduleViewModel" 
+                                           @bind-Value="_selectedSchedule" 
+                                           Label="@Loc["Label_Schedule"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_Schedule"]" 
+                                           Class="mb-4">
                                     @foreach (ProgramScheduleViewModel schedule in _programSchedules)
                                     {
                                         <MudSelectItem Value="@schedule">@schedule.Name</MudSelectItem>
                                     }
                                 </MudSelect>
                             }
+                            <!-- 2. PLAYLIST -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Playlist)
                             {
-                                <MudSelect T="PlaylistViewModel" @bind-Value="_selectedPlaylist" Label="@Loc["Label_Playlist"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Playlist"]" Class="mb-4">
+                                <MudSelect T="PlaylistViewModel" 
+                                           @bind-Value="_selectedPlaylist" 
+                                           Label="@Loc["Label_Playlist"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_Playlist"]" 
+                                           Class="mb-4">
                                     @foreach (PlaylistViewModel playlist in _playlists)
                                     {
                                         <MudSelectItem Value="@playlist">@playlist.Name</MudSelectItem>
                                     }
                                 </MudSelect>
                             }
+                            <!-- 3. BIBLIOTECA (LIBRARY) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Library)
                             {
-                                <MudSelect T="LocalLibraryViewModel" @bind-Value="_selectedLibrary" Label="@Loc["Label_Library"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Library"]" Class="mb-4">
+                                <MudSelect T="LocalLibraryViewModel" 
+                                           @bind-Value="_selectedLibrary" 
+                                           Label="@Loc["Label_Library"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_Library"]" 
+                                           Class="mb-4">
                                     @foreach (LocalLibraryViewModel library in _localLibraries)
                                     {
                                         <MudSelectItem Value="@library">@library.Name</MudSelectItem>
                                     }
                                 </MudSelect>
                             }
+                            <!-- 4. PASTA (FOLDER) -->
+                            else if (_sourceKind == ProgramScheduleSourceKind.Folder)
+                            {
+                                <MudSelect T="LocalLibraryViewModel" 
+                                           Value="_selectedFolderLibrary" 
+                                           ValueChanged="OnFolderLibraryChanged" 
+                                           Label="@Loc["Label_FolderLibrary"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_FolderLibrary"]" 
+                                           Class="mb-4">
+                                    @foreach (LocalLibraryViewModel library in _localLibraries)
+                                    {
+                                        <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+
+                                <MudSelect T="string" 
+                                           @bind-Value="_selectedFolder" 
+                                           Label="@Loc["Label_Folder"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_Folder"]" 
+                                           Disabled="@(_selectedFolderLibrary == null || _isLoadingFolders)" 
+                                           Class="mb-4">
+                                    @if (_isLoadingFolders)
+                                    {
+                                        <MudSelectItem Value="@((string)null)" Disabled="true">
+                                            @Loc["Loading_Folders"]
+                                        </MudSelectItem>
+                                    }
+                                    else if (!_folderList.Any())
+                                    {
+                                        <MudSelectItem Value="@((string)null)" Disabled="true">
+                                            @Loc["Empty_NoFoldersFound"]
+                                        </MudSelectItem>
+                                    }
+                                    else
+                                    {
+                                        @foreach (string folder in _folderList)
+                                        {
+                                            <MudSelectItem Value="@folder">@folder</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                            }
+                            <!-- 5. COLEÇÃO (COLLECTION) -->
                             else if (_sourceKind == ProgramScheduleSourceKind.Collection)
                             {
-                                <MudSelect T="MediaCollectionViewModel" @bind-Value="_selectedCollection" Label="@Loc["Label_Collection"]" Margin="Margin.Dense" Variant="Variant.Outlined" Required="true" RequiredError="@Loc["Required_Collection"]" Class="mb-4">
+                                <MudSelect T="MediaCollectionViewModel" 
+                                           @bind-Value="_selectedCollection" 
+                                           Label="@Loc["Label_Collection"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_Collection"]" 
+                                           Class="mb-4">
                                     @foreach (MediaCollectionViewModel collection in _mediaCollections)
                                     {
                                         <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
+                            <!-- 6. MÍDIA (MEDIAITEM) -->
+                            else if (_sourceKind == ProgramScheduleSourceKind.MediaItem)
+                            {
+                                <!-- Seletor 1: Filtro de origem -->
+                                <MudSelect T="MediaItemFilterKind" 
+                                           Value="_mediaFilterKind" 
+                                           ValueChanged="OnMediaFilterKindChanged" 
+                                           Label="@Loc["Label_MediaItemFilter"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Class="mb-4">
+                                    <MudSelectItem Value="MediaItemFilterKind.Library">@Loc["Filter_Library"]</MudSelectItem>
+                                    <MudSelectItem Value="MediaItemFilterKind.Folder">@Loc["Filter_Folder"]</MudSelectItem>
+                                    <MudSelectItem Value="MediaItemFilterKind.Collection">@Loc["Filter_Collection"]</MudSelectItem>
+                                </MudSelect>
+
+                                <!-- Seletores intermediários -->
+                                @if (_mediaFilterKind == MediaItemFilterKind.Library)
+                                {
+                                    <MudSelect T="LocalLibraryViewModel" 
+                                               Value="_mediaFilterSelectedLibrary" 
+                                               ValueChanged="OnMediaFilterLibraryChanged" 
+                                               Label="@Loc["Label_FolderLibrary"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_FolderLibrary"]" 
+                                               Class="mb-4">
+                                        @foreach (LocalLibraryViewModel library in _localLibraries)
+                                        {
+                                            <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
+                                else if (_mediaFilterKind == MediaItemFilterKind.Folder)
+                                {
+                                    <MudSelect T="LocalLibraryViewModel" 
+                                               Value="_mediaFilterSelectedLibrary" 
+                                               ValueChanged="OnMediaFilterFolderLibraryChanged" 
+                                               Label="@Loc["Label_FolderLibrary"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_FolderLibrary"]" 
+                                               Class="mb-4">
+                                        @foreach (LocalLibraryViewModel library in _localLibraries)
+                                        {
+                                            <MudSelectItem Value="@library">@library.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+
+                                    <MudSelect T="string" 
+                                               Value="_mediaFilterSelectedFolder" 
+                                               ValueChanged="OnMediaFilterFolderChanged" 
+                                               Label="@Loc["Label_Folder"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_Folder"]" 
+                                               Disabled="@(_mediaFilterSelectedLibrary == null || _isLoadingMediaFilterFolders)" 
+                                               Class="mb-4">
+                                        @if (_isLoadingMediaFilterFolders)
+                                        {
+                                            <MudSelectItem Value="@((string)null)" Disabled="true">
+                                                @Loc["Loading_Folders"]
+                                            </MudSelectItem>
+                                        }
+                                        else if (!_mediaFilterFolderList.Any())
+                                        {
+                                            <MudSelectItem Value="@((string)null)" Disabled="true">
+                                                @Loc["Empty_NoFoldersFound"]
+                                            </MudSelectItem>
+                                        }
+                                        else
+                                        {
+                                            @foreach (string folder in _mediaFilterFolderList)
+                                            {
+                                                <MudSelectItem Value="@folder">@folder</MudSelectItem>
+                                            }
+                                        }
+                                    </MudSelect>
+                                }
+                                else if (_mediaFilterKind == MediaItemFilterKind.Collection)
+                                {
+                                    <MudSelect T="MediaCollectionViewModel" 
+                                               Value="_mediaFilterSelectedCollection" 
+                                               ValueChanged="OnMediaFilterCollectionChanged" 
+                                               Label="@Loc["Label_Collection"]" 
+                                               Margin="Margin.Dense" 
+                                               Variant="Variant.Outlined" 
+                                               Required="true" 
+                                               RequiredError="@Loc["Required_Collection"]" 
+                                               Class="mb-4">
+                                        @foreach (MediaCollectionViewModel collection in _mediaCollections)
+                                        {
+                                            <MudSelectItem Value="@collection">@collection.Name</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
+
+                                <!-- Seletor final: arquivo de mídia específico -->
+                                <MudSelect T="NamedMediaItemViewModel" 
+                                           @bind-Value="_selectedMediaItem" 
+                                           Label="@Loc["Label_MediaItem"]" 
+                                           Margin="Margin.Dense" 
+                                           Variant="Variant.Outlined" 
+                                           Required="true" 
+                                           RequiredError="@Loc["Required_MediaItem"]" 
+                                           Disabled="@(_isLoadingMediaItems)" 
+                                           ToStringFunc="@(item => item?.Name ?? string.Empty)" 
+                                           AnchorOrigin="Origin.BottomCenter" 
+                                           Class="mb-4">
+                                    @if (_isLoadingMediaItems)
+                                    {
+                                        <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
+                                            @Loc["Loading_MediaItems"]
+                                        </MudSelectItem>
+                                    }
+                                    else if (!_mediaItemList.Any())
+                                    {
+                                        <MudSelectItem Value="@((NamedMediaItemViewModel)null)" Disabled="true">
+                                            @Loc["Empty_NoMediaItemsFound"]
+                                        </MudSelectItem>
+                                    }
+                                    else
+                                    {
+                                        @foreach (NamedMediaItemViewModel item in _mediaItemList)
+                                        {
+                                            <MudSelectItem Value="@item">@item.Name</MudSelectItem>
+                                        }
                                     }
                                 </MudSelect>
                             }
@@ -280,6 +503,24 @@
     private PlaylistViewModel _selectedPlaylist;
     private LocalLibraryViewModel _selectedLibrary;
     private MediaCollectionViewModel _selectedCollection;
+
+    // Campos para Origem 4: Pasta (Folder)
+    private LocalLibraryViewModel _selectedFolderLibrary;
+    private string _selectedFolder;
+    private List<string> _folderList = [];
+    private bool _isLoadingFolders;
+
+    // Campos para Origem 6: Mídia (MediaItem)
+    private MediaItemFilterKind _mediaFilterKind = MediaItemFilterKind.Library;
+    private LocalLibraryViewModel _mediaFilterSelectedLibrary;
+    private string _mediaFilterSelectedFolder;
+    private List<string> _mediaFilterFolderList = [];
+    private bool _isLoadingMediaFilterFolders;
+    private MediaCollectionViewModel _mediaFilterSelectedCollection;
+    private NamedMediaItemViewModel _selectedMediaItem;
+    private List<NamedMediaItemViewModel> _mediaItemList = [];
+    private bool _isLoadingMediaItems;
+
     private PlayoutDeliveryMode _deliveryMode = PlayoutDeliveryMode.Loop;
     private PlayoutPlaybackOrder _playbackOrder = PlayoutPlaybackOrder.Sequencial;
     private PlayoutWindowEndBehavior _windowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual;
@@ -338,8 +579,8 @@
             if (IsEdit)
             {
                 Option<UniversalPlayoutViewModel> maybe = await Mediator.Send(new GetUniversalPlayoutById(Id.Value), token);
-                maybe.Match(
-                    vm =>
+                await maybe.Match(
+                    async vm =>
                     {
                         _channelName = vm.ChannelName;
                         _channelNumber = vm.ChannelNumber;
@@ -354,18 +595,86 @@
                         _isEnabled = vm.IsEnabled;
                         _calendarRules = vm.CalendarRules ?? new();
 
-                        if (vm.SourceId.HasValue)
+                        if (vm.SourceKind == ProgramScheduleSourceKind.Schedule && vm.SourceId.HasValue)
                         {
                             _selectedSchedule = _programSchedules.FirstOrDefault(s => s.Id == vm.SourceId.Value);
+                        }
+                        else if (vm.SourceKind == ProgramScheduleSourceKind.Playlist && vm.SourceId.HasValue)
+                        {
                             _selectedPlaylist = _playlists.FirstOrDefault(p => p.Id == vm.SourceId.Value);
+                        }
+                        else if (vm.SourceKind == ProgramScheduleSourceKind.Library && vm.SourceId.HasValue)
+                        {
                             _selectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == vm.SourceId.Value);
+                        }
+                        else if (vm.SourceKind == ProgramScheduleSourceKind.Collection && vm.SourceId.HasValue)
+                        {
                             _selectedCollection = _mediaCollections.FirstOrDefault(c => c.Id == vm.SourceId.Value);
+                        }
+                        else if (vm.SourceKind == ProgramScheduleSourceKind.Folder)
+                        {
+                            int libId = vm.FolderLibraryId ?? vm.SourceId ?? 0;
+                            _selectedFolderLibrary = _localLibraries.FirstOrDefault(l => l.Id == libId);
+                            _selectedFolder = vm.Folder;
+                            if (_selectedFolderLibrary != null)
+                            {
+                                await LoadFolderListAsync(_selectedFolderLibrary.Id, preserveSelection: true);
+                            }
+                        }
+                        else if (vm.SourceKind == ProgramScheduleSourceKind.MediaItem && vm.SourceId.HasValue)
+                        {
+                            int mediaItemId = vm.SourceId.Value;
+                            Option<MediaItemFilterDetailsViewModel> maybeDetails =
+                                await Mediator.Send(new GetMediaItemFilterDetails(mediaItemId), token);
+
+                            maybeDetails.Match(
+                                details =>
+                                {
+                                    _selectedMediaItem = new NamedMediaItemViewModel(details.MediaItemId, details.Name);
+
+                                    if (vm.Folder?.StartsWith("collection:", StringComparison.OrdinalIgnoreCase) == true)
+                                    {
+                                        _mediaFilterKind = MediaItemFilterKind.Collection;
+                                        if (int.TryParse(vm.Folder["collection:".Length..], out int colId))
+                                        {
+                                            _mediaFilterSelectedCollection = _mediaCollections.FirstOrDefault(c => c.Id == colId);
+                                        }
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(vm.Folder))
+                                    {
+                                        _mediaFilterKind = MediaItemFilterKind.Folder;
+                                        int libId = vm.FolderLibraryId ?? details.LibraryId ?? 0;
+                                        _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == libId);
+                                        _mediaFilterSelectedFolder = vm.Folder;
+                                    }
+                                    else if (vm.FolderLibraryId.HasValue)
+                                    {
+                                        _mediaFilterKind = MediaItemFilterKind.Library;
+                                        _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == vm.FolderLibraryId.Value);
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(details.Folder))
+                                    {
+                                        _mediaFilterKind = MediaItemFilterKind.Folder;
+                                        _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == details.LibraryId);
+                                        _mediaFilterSelectedFolder = details.Folder;
+                                    }
+                                    else if (details.LibraryId.HasValue)
+                                    {
+                                        _mediaFilterKind = MediaItemFilterKind.Library;
+                                        _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault(l => l.Id == details.LibraryId.Value);
+                                    }
+                                },
+                                () => { });
+
+                            // Carrega a lista do filtro correspondente
+                            await LoadMediaItemsForCurrentFilterAsync(preserveSelection: true);
                         }
                     },
                     () =>
                     {
                         Snackbar.Add(Loc["Message_PlayoutNotFound"], Severity.Error);
                         MudDialog.Cancel();
+                        return Task.CompletedTask;
                     });
             }
             else
@@ -375,6 +684,9 @@
                 _selectedPlaylist = _playlists.FirstOrDefault();
                 _selectedLibrary = _localLibraries.FirstOrDefault();
                 _selectedCollection = _mediaCollections.FirstOrDefault();
+                _selectedFolderLibrary = _localLibraries.FirstOrDefault();
+                _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault();
+                _mediaFilterSelectedCollection = _mediaCollections.FirstOrDefault();
             }
         }
         catch (OperationCanceledException)
@@ -396,6 +708,231 @@
 
         string modeStr = channel.Mode == ChannelMode.Radio ? Loc["Radio_Channel"] : Loc["TV_Channel"];
         return $"{channel.Number} - {channel.Name} ({modeStr})";
+    }
+
+    private async Task OnSourceKindChanged(ProgramScheduleSourceKind newKind)
+    {
+        _sourceKind = newKind;
+        if (_sourceKind == ProgramScheduleSourceKind.Folder)
+        {
+            if (_selectedFolderLibrary == null)
+            {
+                _selectedFolderLibrary = _localLibraries.FirstOrDefault();
+            }
+            if (_selectedFolderLibrary != null && _folderList.Count == 0)
+            {
+                await LoadFolderListAsync(_selectedFolderLibrary.Id, preserveSelection: false);
+            }
+        }
+        else if (_sourceKind == ProgramScheduleSourceKind.MediaItem)
+        {
+            if (_mediaItemList.Count == 0)
+            {
+                await LoadMediaItemsForCurrentFilterAsync(preserveSelection: false);
+            }
+        }
+    }
+
+    private async Task OnFolderLibraryChanged(LocalLibraryViewModel lib)
+    {
+        _selectedFolderLibrary = lib;
+        _selectedFolder = null;
+        if (lib != null)
+        {
+            await LoadFolderListAsync(lib.Id, preserveSelection: false);
+        }
+        else
+        {
+            _folderList = [];
+        }
+    }
+
+    private async Task LoadFolderListAsync(int libraryId, bool preserveSelection)
+    {
+        _isLoadingFolders = true;
+        try
+        {
+            _folderList = await Mediator.Send(new GetLibraryFolders(libraryId), _cts?.Token ?? CancellationToken.None);
+            if (!preserveSelection || string.IsNullOrWhiteSpace(_selectedFolder) || !_folderList.Contains(_selectedFolder))
+            {
+                _selectedFolder = _folderList.FirstOrDefault();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erro ao carregar pastas da biblioteca {LibraryId}", libraryId);
+            _folderList = [];
+        }
+        finally
+        {
+            _isLoadingFolders = false;
+        }
+    }
+
+    private async Task OnMediaFilterKindChanged(MediaItemFilterKind kind)
+    {
+        _mediaFilterKind = kind;
+        _selectedMediaItem = null;
+        _mediaItemList = [];
+        await LoadMediaItemsForCurrentFilterAsync(preserveSelection: false);
+    }
+
+    private async Task OnMediaFilterLibraryChanged(LocalLibraryViewModel lib)
+    {
+        _mediaFilterSelectedLibrary = lib;
+        _selectedMediaItem = null;
+        await LoadMediaItemsForCurrentFilterAsync(preserveSelection: false);
+    }
+
+    private async Task OnMediaFilterFolderLibraryChanged(LocalLibraryViewModel lib)
+    {
+        _mediaFilterSelectedLibrary = lib;
+        _mediaFilterSelectedFolder = null;
+        _selectedMediaItem = null;
+        if (lib != null)
+        {
+            await LoadMediaFilterFolderListAsync(lib.Id, preserveSelection: false);
+        }
+        else
+        {
+            _mediaFilterFolderList = [];
+            _mediaItemList = [];
+        }
+    }
+
+    private async Task OnMediaFilterFolderChanged(string folder)
+    {
+        _mediaFilterSelectedFolder = folder;
+        _selectedMediaItem = null;
+        await LoadMediaItemsForCurrentFilterAsync(preserveSelection: false);
+    }
+
+    private async Task OnMediaFilterCollectionChanged(MediaCollectionViewModel col)
+    {
+        _mediaFilterSelectedCollection = col;
+        _selectedMediaItem = null;
+        await LoadMediaItemsForCurrentFilterAsync(preserveSelection: false);
+    }
+
+    private async Task LoadMediaFilterFolderListAsync(int libraryId, bool preserveSelection)
+    {
+        _isLoadingMediaFilterFolders = true;
+        try
+        {
+            _mediaFilterFolderList = await Mediator.Send(new GetLibraryFolders(libraryId), _cts?.Token ?? CancellationToken.None);
+            if (!preserveSelection || string.IsNullOrWhiteSpace(_mediaFilterSelectedFolder) || !_mediaFilterFolderList.Contains(_mediaFilterSelectedFolder))
+            {
+                _mediaFilterSelectedFolder = _mediaFilterFolderList.FirstOrDefault();
+            }
+            await LoadMediaItemsForCurrentFilterAsync(preserveSelection);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erro ao carregar pastas de filtro da biblioteca {LibraryId}", libraryId);
+            _mediaFilterFolderList = [];
+        }
+        finally
+        {
+            _isLoadingMediaFilterFolders = false;
+        }
+    }
+
+    private async Task LoadMediaItemsForCurrentFilterAsync(bool preserveSelection)
+    {
+        _isLoadingMediaItems = true;
+        try
+        {
+            var token = _cts?.Token ?? CancellationToken.None;
+            if (_mediaFilterKind == MediaItemFilterKind.Library)
+            {
+                if (_mediaFilterSelectedLibrary == null)
+                {
+                    _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault();
+                }
+
+                if (_mediaFilterSelectedLibrary != null)
+                {
+                    _mediaItemList = await Mediator.Send(
+                        new GetMediaItemsByFilter(MediaItemFilterKind.Library, LibraryId: _mediaFilterSelectedLibrary.Id),
+                        token);
+                }
+                else
+                {
+                    _mediaItemList = [];
+                }
+            }
+            else if (_mediaFilterKind == MediaItemFilterKind.Folder)
+            {
+                if (_mediaFilterSelectedLibrary == null)
+                {
+                    _mediaFilterSelectedLibrary = _localLibraries.FirstOrDefault();
+                }
+
+                if (_mediaFilterSelectedLibrary != null)
+                {
+                    if (!_mediaFilterFolderList.Any())
+                    {
+                        _mediaFilterFolderList = await Mediator.Send(new GetLibraryFolders(_mediaFilterSelectedLibrary.Id), token);
+                        if (string.IsNullOrWhiteSpace(_mediaFilterSelectedFolder))
+                        {
+                            _mediaFilterSelectedFolder = _mediaFilterFolderList.FirstOrDefault();
+                        }
+                    }
+
+                    _mediaItemList = await Mediator.Send(
+                        new GetMediaItemsByFilter(MediaItemFilterKind.Folder, LibraryId: _mediaFilterSelectedLibrary.Id, Folder: _mediaFilterSelectedFolder ?? string.Empty),
+                        token);
+                }
+                else
+                {
+                    _mediaItemList = [];
+                }
+            }
+            else if (_mediaFilterKind == MediaItemFilterKind.Collection)
+            {
+                if (_mediaFilterSelectedCollection == null)
+                {
+                    _mediaFilterSelectedCollection = _mediaCollections.FirstOrDefault();
+                }
+
+                if (_mediaFilterSelectedCollection != null)
+                {
+                    _mediaItemList = await Mediator.Send(
+                        new GetMediaItemsByFilter(MediaItemFilterKind.Collection, CollectionId: _mediaFilterSelectedCollection.Id),
+                        token);
+                }
+                else
+                {
+                    _mediaItemList = [];
+                }
+            }
+
+            if (preserveSelection && _selectedMediaItem != null)
+            {
+                NamedMediaItemViewModel match = _mediaItemList.FirstOrDefault(m => m.MediaItemId == _selectedMediaItem.MediaItemId);
+                if (match != null)
+                {
+                    _selectedMediaItem = match;
+                }
+                else
+                {
+                    _mediaItemList.Insert(0, _selectedMediaItem);
+                }
+            }
+            else if (!preserveSelection)
+            {
+                _selectedMediaItem = _mediaItemList.FirstOrDefault();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erro ao carregar itens de mídia por filtro");
+            _mediaItemList = [];
+        }
+        finally
+        {
+            _isLoadingMediaItems = false;
+        }
     }
 
     private void AddCalendarRule()
@@ -442,14 +979,64 @@
             return;
         }
 
-        int? sourceId = _sourceKind switch
+        int? sourceId = null;
+        int? folderLibraryId = null;
+        string folder = null;
+
+        switch (_sourceKind)
         {
-            ProgramScheduleSourceKind.Schedule => _selectedSchedule?.Id,
-            ProgramScheduleSourceKind.Playlist => _selectedPlaylist?.Id,
-            ProgramScheduleSourceKind.Library => _selectedLibrary?.Id,
-            ProgramScheduleSourceKind.Collection => _selectedCollection?.Id,
-            _ => null
-        };
+            case ProgramScheduleSourceKind.Schedule:
+                sourceId = _selectedSchedule?.Id;
+                break;
+            case ProgramScheduleSourceKind.Playlist:
+                sourceId = _selectedPlaylist?.Id;
+                break;
+            case ProgramScheduleSourceKind.Library:
+                sourceId = _selectedLibrary?.Id;
+                break;
+            case ProgramScheduleSourceKind.Folder:
+                if (_selectedFolderLibrary == null)
+                {
+                    _collisionErrorMessage = Loc["Required_FolderLibrary"];
+                    Snackbar.Add(Loc["Required_FolderLibrary"], Severity.Error);
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(_selectedFolder))
+                {
+                    _collisionErrorMessage = Loc["Required_Folder"];
+                    Snackbar.Add(Loc["Required_Folder"], Severity.Error);
+                    return;
+                }
+                sourceId = _selectedFolderLibrary.Id;
+                folderLibraryId = _selectedFolderLibrary.Id;
+                folder = _selectedFolder;
+                break;
+            case ProgramScheduleSourceKind.Collection:
+                sourceId = _selectedCollection?.Id;
+                break;
+            case ProgramScheduleSourceKind.MediaItem:
+                sourceId = _selectedMediaItem?.MediaItemId;
+                if (!sourceId.HasValue)
+                {
+                    _collisionErrorMessage = Loc["Required_MediaItem"];
+                    Snackbar.Add(Loc["Required_MediaItem"], Severity.Error);
+                    return;
+                }
+                if (_mediaFilterKind == MediaItemFilterKind.Library)
+                {
+                    folderLibraryId = _mediaFilterSelectedLibrary?.Id;
+                }
+                else if (_mediaFilterKind == MediaItemFilterKind.Folder)
+                {
+                    folderLibraryId = _mediaFilterSelectedLibrary?.Id;
+                    folder = _mediaFilterSelectedFolder;
+                }
+                else if (_mediaFilterKind == MediaItemFilterKind.Collection)
+                {
+                    folder = $"collection:{_mediaFilterSelectedCollection?.Id}";
+                }
+                break;
+        }
 
         if (!sourceId.HasValue)
         {
@@ -476,7 +1063,9 @@
                     _calendarRules,
                     _isEnabled,
                     _playbackOrder,
-                    _windowEndBehavior
+                    _windowEndBehavior,
+                    FolderLibraryId: folderLibraryId,
+                    Folder: folder
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);
@@ -508,7 +1097,9 @@
                     _calendarRules,
                     _isEnabled,
                     _playbackOrder,
-                    _windowEndBehavior
+                    _windowEndBehavior,
+                    FolderLibraryId: folderLibraryId,
+                    Folder: folder
                 );
 
                 var result = await Mediator.Send(command, _cts.Token);

@@ -210,4 +210,52 @@
     <data name="Message_PlayoutUpdated" xml:space="preserve">
         <value>Playout atualizado com sucesso!</value>
     </data>
+    <data name="Source_Folder" xml:space="preserve">
+        <value>Pasta Local de Mídia</value>
+    </data>
+    <data name="Source_MediaItem" xml:space="preserve">
+        <value>Arquivo de Mídia Específico</value>
+    </data>
+    <data name="Label_FolderLibrary" xml:space="preserve">
+        <value>Biblioteca de Mídia</value>
+    </data>
+    <data name="Required_FolderLibrary" xml:space="preserve">
+        <value>A biblioteca é obrigatória</value>
+    </data>
+    <data name="Label_Folder" xml:space="preserve">
+        <value>Pasta / Subpasta</value>
+    </data>
+    <data name="Required_Folder" xml:space="preserve">
+        <value>A pasta é obrigatória</value>
+    </data>
+    <data name="Label_MediaItemFilter" xml:space="preserve">
+        <value>Filtro de Origem</value>
+    </data>
+    <data name="Filter_Library" xml:space="preserve">
+        <value>Biblioteca</value>
+    </data>
+    <data name="Filter_Folder" xml:space="preserve">
+        <value>Pasta</value>
+    </data>
+    <data name="Filter_Collection" xml:space="preserve">
+        <value>Coleção</value>
+    </data>
+    <data name="Label_MediaItem" xml:space="preserve">
+        <value>Arquivo de Mídia</value>
+    </data>
+    <data name="Required_MediaItem" xml:space="preserve">
+        <value>O arquivo de mídia é obrigatório</value>
+    </data>
+    <data name="Loading_Folders" xml:space="preserve">
+        <value>Carregando pastas...</value>
+    </data>
+    <data name="Empty_NoFoldersFound" xml:space="preserve">
+        <value>Nenhuma pasta encontrada nesta biblioteca</value>
+    </data>
+    <data name="Loading_MediaItems" xml:space="preserve">
+        <value>Carregando arquivos de mídia...</value>
+    </data>
+    <data name="Empty_NoMediaItemsFound" xml:space="preserve">
+        <value>Nenhum arquivo de mídia encontrado</value>
+    </data>
 </root>
