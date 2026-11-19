@@ -86,13 +86,29 @@
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="@Loc["Header_Start"]">@context.Start.ToLocalTime().ToString("G", _dtf)</MudTd>
-                <MudTd DataLabel="@Loc["Header_Finish"]">@context.Finish.ToLocalTime().ToString("G", _dtf)</MudTd>
+                <MudTd DataLabel="@Loc["Header_Finish"]">
+                    @if (context.IsPeriodEnd && (context.IsGap || context.IsScheduleNotGenerated))
+                    {
+                        <span class="mud-text-secondary font-italic">@Loc["Label_UntilEndOfPeriod"]</span>
+                    }
+                    else
+                    {
+                        @context.Finish.ToLocalTime().ToString("G", _dtf)
+                    }
+                </MudTd>
                 <MudTd DataLabel="@Loc["Header_Duration"]">@context.Duration</MudTd>
                 <MudTd DataLabel="@Loc["Header_MediaItem"]">
-                    @if (context.IsGap)
+                    @if (context.IsScheduleNotGenerated)
                     {
-                        <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Warning" Class="mr-2">
-                            @Loc["Label_GapFallback"]
+                        <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Info" Class="mr-2">
+                            @Loc["Label_Notice"]
+                        </MudChip>
+                        <span class="mud-text-secondary font-italic">@context.Title</span>
+                    }
+                    else if (context.IsGap)
+                    {
+                        <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Warning" Class="mr-2">
+                            @Loc["Label_Unscheduled"]
                         </MudChip>
                         <span class="mud-text-secondary font-italic">@context.Title</span>
                     }
@@ -102,11 +118,9 @@
                     }
                 </MudTd>
                 <MudTd DataLabel="@Loc["Header_Source"]">
-                    @if (context.IsGap)
+                    @if (context.IsScheduleNotGenerated || context.IsGap)
                     {
-                        <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Outlined">
-                            @Loc["Label_GapFallback"]
-                        </MudChip>
+                        <span class="mud-text-secondary font-italic">-</span>
                     }
                     else
                     {
@@ -253,6 +267,11 @@
 
     private string TimelineRowClassFunc(ChannelTimelineItemViewModel item, int index)
     {
+        if (item.IsScheduleNotGenerated)
+        {
+            return "playout-schedule-not-generated";
+        }
+
         if (item.IsGap)
         {
             return "playout-filler-unscheduled";

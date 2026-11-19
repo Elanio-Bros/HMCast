@@ -295,7 +295,7 @@ public class ChannelTimelineIntegrationTests
 
             if (item.IsGap)
             {
-                item.Title.ShouldBe("UNSCHEDULED");
+                item.Title.ShouldBe("Sem fallback: o canal mostrará a tela de erro");
                 item.PlayoutId.ShouldBeNull();
             }
             else

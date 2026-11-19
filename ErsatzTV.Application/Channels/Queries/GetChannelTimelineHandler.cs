@@ -35,6 +35,13 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
 
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
+        Channel channel = await dbContext.Channels
+            .AsNoTracking()
+            .Include(c => c.FallbackSlate)
+            .FirstOrDefaultAsync(c => c.Id == request.ChannelId, cancellationToken);
+
+        string fallbackTitle = await GetFallbackTitle(dbContext, channel, cancellationToken);
+
         // 1. Carregar todos os playouts do canal com regras de calendário
         List<Playout> channelPlayouts = await dbContext.Playouts
             .AsNoTracking()
@@ -50,13 +57,16 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
                 null,
                 string.Empty,
                 string.Empty,
-                "UNSCHEDULED",
+                fallbackTitle,
                 request.From,
                 request.To,
                 FormatDuration(duration),
                 string.Empty,
                 IsGap: true,
-                FillerKind: Option<FillerKind>.None);
+                FillerKind: Option<FillerKind>.None,
+                SchedulingContext: string.Empty,
+                IsScheduleNotGenerated: false,
+                IsPeriodEnd: true);
 
             return new PagedChannelTimelineViewModel(
                 1,
@@ -98,12 +108,37 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
         // 3. Obter títulos amigáveis de origem para cada playout
         Dictionary<int, string> sourceTitles = await GetSourceTitles(dbContext, channelPlayouts, cancellationToken);
 
-        // 4. Executar o resolvedor da timeline unificada (ou união ingênua se mutação for solicitada)
+        // 4. Determinar horizonte da programação já gerada para playouts ativos
+        DateTimeOffset? scheduleGeneratedUntil = null;
+        var activePlayouts = channelPlayouts
+            .Where(p => p.IsEnabled && (!p.CompletedAt.HasValue || p.CompletedAt.Value > request.From))
+            .ToList();
+
+        if (activePlayouts.Count > 0)
+        {
+            var activePlayoutIds = activePlayouts.Select(p => p.Id).ToList();
+            DateTime? maxItemFinishUtc = await dbContext.PlayoutItems
+                .Where(i => activePlayoutIds.Contains(i.PlayoutId))
+                .MaxAsync(i => (DateTime?)i.Finish, cancellationToken);
+
+            if (maxItemFinishUtc.HasValue)
+            {
+                scheduleGeneratedUntil = new DateTimeOffset(maxItemFinishUtc.Value, TimeSpan.Zero).ToOffset(request.From.Offset);
+            }
+        }
+
+        // 5. Executar o resolvedor da timeline unificada (ou união ingênua se mutação for solicitada)
         IReadOnlyList<ChannelTimelineEntry> entries = request.UseNaiveUnion
             ? ChannelTimelineCalculator.BuildNaiveUnion(channelPlayouts, allItems, request.From, request.To)
-            : ChannelTimelineCalculator.Build(channelPlayouts, allItems, request.From, request.To);
+            : ChannelTimelineCalculator.Build(
+                channelPlayouts,
+                allItems,
+                request.From,
+                request.To,
+                scheduleGeneratedUntil: scheduleGeneratedUntil,
+                fallbackTitle: fallbackTitle);
 
-        // 5. Projetar para ViewModels preservando o offset do solicitante
+        // 6. Projetar para ViewModels preservando o offset do solicitante
         TimeSpan targetOffset = request.From.Offset;
 
         var viewModels = entries.Select(e =>
@@ -112,19 +147,40 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
             DateTimeOffset itemFinish = e.Finish.ToOffset(targetOffset);
             TimeSpan duration = itemFinish - itemStart;
 
+            if (e.IsScheduleNotGenerated)
+            {
+                return new ChannelTimelineItemViewModel(
+                    null,
+                    string.Empty,
+                    string.Empty,
+                    e.CustomTitle ?? "Programação gerada até",
+                    itemStart,
+                    itemFinish,
+                    FormatDuration(duration),
+                    string.Empty,
+                    IsGap: false,
+                    FillerKind: Option<FillerKind>.None,
+                    SchedulingContext: string.Empty,
+                    IsScheduleNotGenerated: true,
+                    IsPeriodEnd: e.IsPeriodEnd);
+            }
+
             if (e.IsGap)
             {
                 return new ChannelTimelineItemViewModel(
                     null,
                     string.Empty,
                     string.Empty,
-                    "UNSCHEDULED",
+                    e.CustomTitle ?? fallbackTitle,
                     itemStart,
                     itemFinish,
                     FormatDuration(duration),
                     string.Empty,
                     IsGap: true,
-                    FillerKind: Option<FillerKind>.None);
+                    FillerKind: Option<FillerKind>.None,
+                    SchedulingContext: string.Empty,
+                    IsScheduleNotGenerated: false,
+                    IsPeriodEnd: e.IsPeriodEnd);
             }
 
             Playout p = e.Playout;
@@ -147,7 +203,9 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
                 item?.CustomTitle ?? string.Empty,
                 IsGap: false,
                 FillerKind: item != null ? Optional(item.FillerKind) : Option<FillerKind>.None,
-                SchedulingContext: item?.SchedulingContext ?? string.Empty);
+                SchedulingContext: item?.SchedulingContext ?? string.Empty,
+                IsScheduleNotGenerated: false,
+                IsPeriodEnd: e.IsPeriodEnd);
         }).ToList();
 
         // 6. Paginação limpa e eficiente
@@ -249,5 +307,84 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
             CultureInfo.InvariantCulture,
             duration.TotalHours >= 1 ? @"{0:h\:mm\:ss}" : @"{0:mm\:ss}",
             duration);
+    }
+
+    private static async Task<string> GetFallbackTitle(
+        TvContext dbContext,
+        Channel channel,
+        CancellationToken cancellationToken)
+    {
+        if (channel?.FallbackSlate == null || channel.FallbackSlate.Mode == FallbackSlateMode.Disabled)
+        {
+            return "Sem fallback: o canal mostrará a tela de erro";
+        }
+
+        switch (channel.FallbackSlate.Mode)
+        {
+            case FallbackSlateMode.SingleMedia when channel.FallbackSlate.MediaItemId.HasValue:
+                string mediaTitle = await GetMediaItemTitle(dbContext, channel.FallbackSlate.MediaItemId.Value, cancellationToken);
+                return $"Fallback: {mediaTitle}";
+
+            case FallbackSlateMode.Collection when channel.FallbackSlate.CollectionId.HasValue:
+                string colName = await dbContext.Collections
+                    .Where(c => c.Id == channel.FallbackSlate.CollectionId.Value)
+                    .Select(c => c.Name)
+                    .FirstOrDefaultAsync(cancellationToken);
+                return $"Fallback: {colName ?? "Coleção"}";
+
+            case FallbackSlateMode.Playlist when channel.FallbackSlate.PlaylistId.HasValue:
+                string plName = await dbContext.Playlists
+                    .Where(p => p.Id == channel.FallbackSlate.PlaylistId.Value)
+                    .Select(p => p.Name)
+                    .FirstOrDefaultAsync(cancellationToken);
+                return $"Fallback: {plName ?? "Playlist"}";
+
+            default:
+                return "Sem fallback: o canal mostrará a tela de erro";
+        }
+    }
+
+    private static async Task<string> GetMediaItemTitle(
+        TvContext dbContext,
+        int mediaItemId,
+        CancellationToken cancellationToken)
+    {
+        string movieTitle = await dbContext.MovieMetadata
+            .Where(mm => mm.MovieId == mediaItemId)
+            .Select(mm => mm.Title)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(movieTitle))
+        {
+            return movieTitle;
+        }
+
+        string epTitle = await dbContext.EpisodeMetadata
+            .Where(em => em.EpisodeId == mediaItemId)
+            .Select(em => em.Title)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(epTitle))
+        {
+            return epTitle;
+        }
+
+        string songTitle = await dbContext.SongMetadata
+            .Where(sm => sm.SongId == mediaItemId)
+            .Select(sm => sm.Title)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(songTitle))
+        {
+            return songTitle;
+        }
+
+        string otherTitle = await dbContext.OtherVideoMetadata
+            .Where(ovm => ovm.OtherVideoId == mediaItemId)
+            .Select(ovm => ovm.Title)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(otherTitle))
+        {
+            return otherTitle;
+        }
+
+        return "Mídia";
     }
 }

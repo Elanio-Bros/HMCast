@@ -59,6 +59,24 @@
     <data name="Label_GapFallback" xml:space="preserve">
         <value>Sem Programação / Fallback</value>
     </data>
+    <data name="Label_Unscheduled" xml:space="preserve">
+        <value>SEM PROGRAMAÇÃO</value>
+    </data>
+    <data name="Label_Notice" xml:space="preserve">
+        <value>AVISO</value>
+    </data>
+    <data name="Label_UntilEndOfPeriod" xml:space="preserve">
+        <value>até o fim do período</value>
+    </data>
+    <data name="Label_ScheduleGeneratedUntil" xml:space="preserve">
+        <value>Programação gerada até {0}</value>
+    </data>
+    <data name="Label_NoFallbackErrorMessage" xml:space="preserve">
+        <value>Sem fallback: o canal mostrará a tela de erro</value>
+    </data>
+    <data name="Label_FallbackPrefix" xml:space="preserve">
+        <value>Fallback: {0}</value>
+    </data>
     <data name="Label_RowsPerPage" xml:space="preserve">
         <value>Itens por página:</value>
     </data>

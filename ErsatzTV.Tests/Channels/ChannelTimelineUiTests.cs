@@ -209,10 +209,10 @@ public class ChannelTimelineUiTests
         alphaItem.PlayoutName.ShouldBe("Manhã Especial");
         alphaItem.IsGap.ShouldBeFalse();
 
-        // 2. Segundo item: Lacuna / Unscheduled entre 11:30 e 12:00
+        // 2. Segundo item: Lacuna / Sem fallback entre 11:30 e 12:00
         ChannelTimelineItemViewModel gapItem = result.Items[1];
         gapItem.IsGap.ShouldBeTrue();
-        gapItem.Title.ShouldBe("UNSCHEDULED");
+        gapItem.Title.ShouldBe("Sem fallback: o canal mostrará a tela de erro");
         gapItem.PlayoutId.ShouldBeNull();
         gapItem.Start.ShouldBe(baseDate.AddMinutes(90));
         gapItem.Finish.ShouldBe(baseDate.AddMinutes(120));

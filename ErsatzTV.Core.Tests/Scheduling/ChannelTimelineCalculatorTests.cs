@@ -344,6 +344,276 @@ public class ChannelTimelineCalculatorTests
         chosenNaivePlayoutId.ShouldNotBe(streamingResolvedPlayoutId, "A união ingênua escolhe o playout errado comparado ao resolvedor do streaming");
     }
 
+    [Test]
+    public void Build_DisabledPlayout_ShouldGenerateRealGap_WithFallback()
+    {
+        var from = new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddDays(1);
+
+        var disabledPlayout = CreateAlwaysActivePlayout(id: 1);
+        disabledPlayout.IsEnabled = false;
+
+        var items = new List<PlayoutItem>
+        {
+            new()
+            {
+                Id = 10,
+                PlayoutId = 1,
+                Start = from.UtcDateTime,
+                Finish = to.UtcDateTime,
+                FillerKind = FillerKind.None
+            }
+        };
+
+        IReadOnlyList<ChannelTimelineEntry> timeline = ChannelTimelineCalculator.Build(
+            new[] { disabledPlayout },
+            items,
+            from,
+            to,
+            fallbackTitle: "Fallback: Cinema Nacional");
+
+        timeline.Count.ShouldBe(1);
+        timeline[0].IsGap.ShouldBeTrue();
+        timeline[0].IsScheduleNotGenerated.ShouldBeFalse();
+        timeline[0].PlayoutId.ShouldBeNull();
+        timeline[0].Start.ShouldBe(from);
+        timeline[0].Finish.ShouldBe(to);
+        timeline[0].CustomTitle.ShouldBe("Fallback: Cinema Nacional");
+        timeline[0].IsPeriodEnd.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Build_IntervalBeyondHorizon_ShouldGenerateScheduleNotGeneratedNotice_NotGap()
+    {
+        var from = new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+        var horizon = from.AddHours(6);
+        var to = from.AddHours(24);
+
+        var playout = CreateAlwaysActivePlayout(id: 1);
+        var items = new List<PlayoutItem>
+        {
+            new()
+            {
+                Id = 1,
+                PlayoutId = 1,
+                Start = from.UtcDateTime,
+                Finish = horizon.UtcDateTime,
+                CustomTitle = "Programa Matinal",
+                FillerKind = FillerKind.None
+            }
+        };
+
+        IReadOnlyList<ChannelTimelineEntry> timeline = ChannelTimelineCalculator.Build(
+            new[] { playout },
+            items,
+            from,
+            to,
+            scheduleGeneratedUntil: horizon,
+            fallbackTitle: "Playlist Padrão");
+
+        timeline.Count.ShouldBe(2);
+
+        // Primeiro item: programa real dentro do horizonte
+        timeline[0].IsGap.ShouldBeFalse();
+        timeline[0].IsScheduleNotGenerated.ShouldBeFalse();
+        timeline[0].Start.ShouldBe(from);
+        timeline[0].Finish.ShouldBe(horizon);
+        timeline[0].Item.CustomTitle.ShouldBe("Programa Matinal");
+
+        // Segundo item: aviso de horizonte além da programação gerada (NÃO é lacuna!)
+        timeline[1].IsGap.ShouldBeFalse();
+        timeline[1].IsScheduleNotGenerated.ShouldBeTrue();
+        timeline[1].Start.ShouldBe(horizon);
+        timeline[1].Finish.ShouldBe(to);
+        timeline[1].IsPeriodEnd.ShouldBeTrue();
+        timeline[1].CustomTitle.ShouldStartWith("Programação gerada até");
+    }
+
+    [Test]
+    public void Build_AdjacentGaps_ShouldBeMergedIntoSingleEntry()
+    {
+        var from = new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddHours(24);
+
+        var playout = CreateAlwaysActivePlayout(id: 1);
+
+        // Criamos dois itens de forma que haja dois gaps contíguos na geração intermediária
+        // Item 1: 08:00 - 09:00
+        // Item com duração zero em 10:00 (força inserção de gap 09:00 - 10:00, e depois continua de 10:00)
+        // Item 2: 12:00 - 13:00 (força gap 10:00 - 12:00)
+        // O algoritmo de unificação de lacunas contíguas deve fundir 09:00-10:00 e 10:00-12:00 em uma única lacuna 09:00-12:00
+        var items = new List<PlayoutItem>
+        {
+            new()
+            {
+                Id = 1,
+                PlayoutId = 1,
+                Start = from.AddHours(8).UtcDateTime,
+                Finish = from.AddHours(9).UtcDateTime,
+                CustomTitle = "Show 1",
+                FillerKind = FillerKind.None
+            },
+            new()
+            {
+                Id = 2,
+                PlayoutId = 1,
+                Start = from.AddHours(10).UtcDateTime,
+                Finish = from.AddHours(10).UtcDateTime, // duração zero (efetivo não adicionado)
+                CustomTitle = "Zero",
+                FillerKind = FillerKind.None
+            },
+            new()
+            {
+                Id = 3,
+                PlayoutId = 1,
+                Start = from.AddHours(12).UtcDateTime,
+                Finish = from.AddHours(13).UtcDateTime,
+                CustomTitle = "Show 2",
+                FillerKind = FillerKind.None
+            }
+        };
+
+        IReadOnlyList<ChannelTimelineEntry> timeline = ChannelTimelineCalculator.Build(
+            new[] { playout },
+            items,
+            from,
+            to,
+            fallbackTitle: "Fallback Padrao");
+
+        // Gaps esperados:
+        // 1. 00:00 - 08:00 (antes do Item 1)
+        // 2. 09:00 - 12:00 (unificação de 09:00-10:00 e 10:00-12:00)
+        // 3. 13:00 - 24:00 (após Item 2)
+        var middleGap = timeline.FirstOrDefault(e => e.IsGap && e.Start == from.AddHours(9));
+        middleGap.ShouldNotBeNull();
+        middleGap.Finish.ShouldBe(from.AddHours(12));
+
+        // Não deve existir nenhum gap intermediário começando em 10:00
+        timeline.Any(e => e.IsGap && e.Start == from.AddHours(10)).ShouldBeFalse();
+
+        // Total de entradas: Gap(00-08), Item1(08-09), Gap(09-12), Item2(12-13), Gap(13-24) = 5
+        timeline.Count.ShouldBe(5);
+        timeline[0].IsGap.ShouldBeTrue();
+        timeline[1].IsGap.ShouldBeFalse();
+        timeline[2].IsGap.ShouldBeTrue();
+        timeline[3].IsGap.ShouldBeFalse();
+        timeline[4].IsGap.ShouldBeTrue();
+    }
+
+    [Test]
+    public void Build_WithoutFallback_ShouldShowErrorMessage()
+    {
+        var from = new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddDays(1);
+
+        // Sem fallback (null)
+        IReadOnlyList<ChannelTimelineEntry> timelineNull = ChannelTimelineCalculator.Build(
+            new List<Playout>(),
+            new List<PlayoutItem>(),
+            from,
+            to,
+            fallbackTitle: null);
+
+        timelineNull.Count.ShouldBe(1);
+        timelineNull[0].IsGap.ShouldBeTrue();
+        timelineNull[0].CustomTitle.ShouldBe("Sem fallback: o canal mostrará a tela de erro");
+        timelineNull[0].IsPeriodEnd.ShouldBeTrue();
+
+        // Sem fallback (string vazia ou espaços)
+        IReadOnlyList<ChannelTimelineEntry> timelineEmpty = ChannelTimelineCalculator.Build(
+            new List<Playout>(),
+            new List<PlayoutItem>(),
+            from,
+            to,
+            fallbackTitle: "   ");
+
+        timelineEmpty.Count.ShouldBe(1);
+        timelineEmpty[0].IsGap.ShouldBeTrue();
+        timelineEmpty[0].CustomTitle.ShouldBe("Sem fallback: o canal mostrará a tela de erro");
+
+        // Sem fallback passado explicitamente como texto de erro
+        IReadOnlyList<ChannelTimelineEntry> timelineExplicit = ChannelTimelineCalculator.Build(
+            new List<Playout>(),
+            new List<PlayoutItem>(),
+            from,
+            to,
+            fallbackTitle: "Sem fallback: o canal mostrará a tela de erro");
+
+        timelineExplicit.Count.ShouldBe(1);
+        timelineExplicit[0].IsGap.ShouldBeTrue();
+        timelineExplicit[0].CustomTitle.ShouldBe("Sem fallback: o canal mostrará a tela de erro");
+
+        // Com fallback configurado
+        IReadOnlyList<ChannelTimelineEntry> timelineWithFallback = ChannelTimelineCalculator.Build(
+            new List<Playout>(),
+            new List<PlayoutItem>(),
+            from,
+            to,
+            fallbackTitle: "Coleção Animações");
+
+        timelineWithFallback.Count.ShouldBe(1);
+        timelineWithFallback[0].IsGap.ShouldBeTrue();
+        timelineWithFallback[0].CustomTitle.ShouldBe("Fallback: Coleção Animações");
+    }
+
+    [Test]
+    public void Mutation_Test_DistinguishHorizon_Removal_Fails()
+    {
+        var from = new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+        var horizon = from.AddHours(6);
+        var to = from.AddHours(24);
+
+        var playout = CreateAlwaysActivePlayout(id: 1);
+        var items = new List<PlayoutItem>
+        {
+            new()
+            {
+                Id = 1,
+                PlayoutId = 1,
+                Start = from.UtcDateTime,
+                Finish = horizon.UtcDateTime,
+                CustomTitle = "Bloco Noturno",
+                FillerKind = FillerKind.None
+            }
+        };
+
+        // 1. Com distinção ativa (comportamento correto):
+        IReadOnlyList<ChannelTimelineEntry> normalTimeline = ChannelTimelineCalculator.Build(
+            new[] { playout },
+            items,
+            from,
+            to,
+            scheduleGeneratedUntil: horizon,
+            fallbackTitle: "Fallback Teste",
+            distinguishHorizon: true);
+
+        normalTimeline.Count.ShouldBe(2);
+        normalTimeline[1].IsScheduleNotGenerated.ShouldBeTrue();
+        normalTimeline[1].IsGap.ShouldBeFalse();
+        normalTimeline[1].CustomTitle.ShouldStartWith("Programação gerada até");
+
+        // 2. Com mutação (distinguishHorizon = false, simulando código que não distingue horizonte de lacuna):
+        IReadOnlyList<ChannelTimelineEntry> mutatedTimeline = ChannelTimelineCalculator.Build(
+            new[] { playout },
+            items,
+            from,
+            to,
+            scheduleGeneratedUntil: horizon,
+            fallbackTitle: "Fallback Teste",
+            distinguishHorizon: false);
+
+        // Prova de mutação (D14): o mutante trata o além-horizonte como lacuna comum (IsGap = true)
+        // e não gera o aviso de programação gerada (IsScheduleNotGenerated = false).
+        mutatedTimeline.Any(e => e.IsScheduleNotGenerated).ShouldBeFalse("Mutante não deve distinguir aviso de horizonte");
+        mutatedTimeline.Last().IsGap.ShouldBeTrue("Mutante classifica erroneamente o horizonte como lacuna não agendada");
+        mutatedTimeline.Last().CustomTitle.ShouldBe("Fallback: Fallback Teste");
+
+        // O teste de conformidade rejeita a mutação:
+        normalTimeline.Any(e => e.IsScheduleNotGenerated).ShouldNotBe(
+            mutatedTimeline.Any(e => e.IsScheduleNotGenerated),
+            "A distinção entre lacuna real e limite de horizonte deve produzir comportamento divergente");
+    }
+
     private static Playout CreateAlwaysActivePlayout(int id) =>
         new()
         {

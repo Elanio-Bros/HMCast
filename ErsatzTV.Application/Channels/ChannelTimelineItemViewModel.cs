@@ -15,7 +15,9 @@ public record ChannelTimelineItemViewModel(
     string CustomTitle,
     bool IsGap = false,
     Option<FillerKind> FillerKind = default,
-    string SchedulingContext = "")
+    string SchedulingContext = "",
+    bool IsScheduleNotGenerated = false,
+    bool IsPeriodEnd = false)
 {
     public TimeSpan DurationTimeSpan => Finish - Start;
 }
