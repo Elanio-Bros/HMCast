@@ -265,8 +265,9 @@ ResolveFallbackSlateDirect:
                 PlayoutItemViewModel viewModel = Mapper.ProjectToViewModel(playoutItemWithPath.PlayoutItem);
                 if (!string.IsNullOrWhiteSpace(viewModel.Title))
                 {
-                    _logger.LogDebug(
-                        "Found playout item {Title} with path {Path}",
+                    _logger.LogInformation(
+                        "Channel {ChannelNumber} resolved playout item {Title} with path {Path}",
+                        channel.Number,
                         viewModel.Title,
                         playoutItemWithPath.Path);
                 }

@@ -1,10 +1,14 @@
 @using System.Globalization
 @using ErsatzTV.Application.Channels
 @using ErsatzTV.Application.ProgramSchedules
+@using ErsatzTV.Core.Notifications
 @using ErsatzTV.Locals.Shared
+@using MediatR.Courier
+@implements IDisposable
 @inject IMediator Mediator
 @inject IDialogService Dialog
-@inject IStringLocalizer<ChannelTimelineDialog> Loc
+@inject ICourier Courier
+@inject IStringLocalizer<ErsatzTV.Locals.Shared.ChannelTimelineDialog> Loc
 
 <MudDialog>
     <TitleContent>
@@ -160,6 +164,28 @@
         var now = DateTimeOffset.Now;
         _from = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Offset);
         _to = _from.Add(_periodDuration);
+        Courier.Subscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
+    }
+
+    public void Dispose()
+    {
+        Courier.UnSubscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
+    }
+
+    private async Task HandlePlayoutUpdated(PlayoutUpdatedNotification notification, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!notification.IsLocked)
+            {
+                await InvokeAsync(() => _table?.ReloadServerData());
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch
+        {
+            // ignore
+        }
     }
 
     private void SetPeriod(TimeSpan duration)

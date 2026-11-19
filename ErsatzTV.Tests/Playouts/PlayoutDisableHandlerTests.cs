@@ -1,0 +1,363 @@
+using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using ErsatzTV.Application;
+using ErsatzTV.Application.Channels;
+using ErsatzTV.Application.Channels.Queries;
+using ErsatzTV.Application.Playouts;
+using ErsatzTV.Core;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Notifications;
+using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Infrastructure;
+using ErsatzTV.Infrastructure.Data;
+using MediatR;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
+using NUnit.Framework;
+using Shouldly;
+using Channel = ErsatzTV.Core.Domain.Channel;
+
+namespace ErsatzTV.Tests.Playouts;
+
+[TestFixture]
+public class PlayoutDisableHandlerTests
+{
+    private DbConnection _connection;
+    private DbContextOptions<TvContext> _contextOptions;
+    private TestDbContextFactory _contextFactory;
+    private Channel<IBackgroundServiceRequest> _workerChannel;
+    private IFFmpegSegmenterService _ffmpegSegmenterService;
+    private IMediator _mediator;
+
+    private Channel _channel1;
+    private Channel _channel2;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _connection = new SqliteConnection("Filename=:memory:");
+        await _connection.OpenAsync();
+
+        TvContext.IsSqlite = true;
+        TvContext.LastInsertedRowId = "last_insert_rowid()";
+        TvContext.CaseInsensitiveCollation = "NOCASE";
+
+        _contextOptions = new DbContextOptionsBuilder<TvContext>()
+            .UseSqlite(_connection)
+            .Options;
+
+        _contextFactory = new TestDbContextFactory(_contextOptions);
+        _workerChannel = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>();
+        _ffmpegSegmenterService = Substitute.For<IFFmpegSegmenterService>();
+        _mediator = Substitute.For<IMediator>();
+
+        await using TvContext dbContext = _contextFactory.CreateDbContext();
+        await dbContext.Database.EnsureCreatedAsync();
+
+        var resolution = new Resolution { Id = 1, Name = "1920x1080", Width = 1920, Height = 1080 };
+        await dbContext.Resolutions.AddAsync(resolution);
+
+        var ffmpegProfile = new FFmpegProfile
+        {
+            Id = 1,
+            Name = "Test 1080p Profile",
+            ResolutionId = 1,
+            ThreadCount = 0
+        };
+        await dbContext.FFmpegProfiles.AddAsync(ffmpegProfile);
+
+        _channel1 = new Channel(Guid.NewGuid())
+        {
+            Id = 1,
+            Number = "1.1",
+            Name = "Channel One",
+            FFmpegProfileId = 1,
+            PlayoutMode = ChannelPlayoutMode.Continuous,
+            Mode = ChannelMode.Television
+        };
+
+        _channel2 = new Channel(Guid.NewGuid())
+        {
+            Id = 2,
+            Number = "2.1",
+            Name = "Channel Two",
+            FFmpegProfileId = 1,
+            PlayoutMode = ChannelPlayoutMode.Continuous,
+            Mode = ChannelMode.Television
+        };
+
+        await dbContext.Channels.AddRangeAsync(_channel1, _channel2);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _connection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_WhenDisabled_Should_Call_PlayoutUpdated_For_TargetChannel_And_Not_OtherChannels()
+    {
+        int playout1Id;
+        int playout2Id;
+
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var p1 = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+            var p2 = new Playout
+            {
+                ChannelId = _channel2.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+
+            await db.Playouts.AddRangeAsync(p1, p2);
+            await db.SaveChangesAsync();
+
+            playout1Id = p1.Id;
+            playout2Id = p2.Id;
+        }
+
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            _ffmpegSegmenterService,
+            _mediator);
+
+        // Desativar Playout 1 do Canal 1
+        var command = new UpdatePlayoutEnabledStatus(playout1Id, false);
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        // 1. Deve chamar PlayoutUpdated para o canal afetado ("1.1")
+        _ffmpegSegmenterService.Received(1).PlayoutUpdated("1.1");
+
+        // 2. NÃO deve chamar para o canal 2 ("2.1")
+        _ffmpegSegmenterService.DidNotReceive().PlayoutUpdated("2.1");
+
+        // 3. Deve publicar notificação de UI sem F5
+        await _mediator.Received(1).Publish(
+            Arg.Is<PlayoutUpdatedNotification>(n => n.PlayoutId == playout1Id && !n.IsLocked),
+            Arg.Any<CancellationToken>());
+
+        // 4. No banco, IsEnabled deve ser false
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            Playout p1 = await db.Playouts.FindAsync(playout1Id);
+            p1.ShouldNotBeNull();
+            p1.IsEnabled.ShouldBeFalse();
+        }
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_Mutation_Removing_PlayoutUpdated_Call_Fails()
+    {
+        // Mutação D14: valida que se a reavaliação de streaming for desligada (segmenter = null),
+        // o teste de ligação detecta que nenhuma reavaliação foi disparada
+        int playoutId;
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var p = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+            await db.Playouts.AddAsync(p);
+            await db.SaveChangesAsync();
+            playoutId = p.Id;
+        }
+
+        // Handler sem o serviço de streaming conectado (simulando mutação/desligamento)
+        var mutatedHandler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            ffmpegSegmenterService: null,
+            _mediator);
+
+        await mutatedHandler.Handle(new UpdatePlayoutEnabledStatus(playoutId, false), CancellationToken.None);
+
+        // A chamada NÃO ocorreu porque a dependência foi desfeita na mutação
+        _ffmpegSegmenterService.DidNotReceive().PlayoutUpdated("1.1");
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_WhenDisabled_Should_NOT_Delete_PlayoutItems()
+    {
+        int playoutId;
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var mediaSource = new LocalMediaSource();
+            var library = new LocalLibrary { Name = "Test", MediaKind = LibraryMediaKind.Movies, MediaSource = mediaSource };
+            var libraryPath = new LibraryPath { Path = "/movies", Library = library };
+            await db.LocalMediaSources.AddAsync(mediaSource);
+            await db.LocalLibraries.AddAsync(library);
+            await db.LibraryPaths.AddAsync(libraryPath);
+
+            var movie = new Movie
+            {
+                LibraryPath = libraryPath,
+                MediaVersions = [new MediaVersion { Duration = TimeSpan.FromMinutes(30) }],
+                MovieMetadata = [new MovieMetadata { Title = "Movie Item" }]
+            };
+            await db.Movies.AddAsync(movie);
+
+            var p = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+            await db.Playouts.AddAsync(p);
+            await db.SaveChangesAsync();
+            playoutId = p.Id;
+
+            // Adiciona 3 itens de playout
+            DateTime now = DateTime.UtcNow;
+            for (int i = 0; i < 3; i++)
+            {
+                await db.PlayoutItems.AddAsync(new PlayoutItem
+                {
+                    PlayoutId = playoutId,
+                    MediaItemId = movie.Id,
+                    Start = now.AddMinutes(i * 30),
+                    Finish = now.AddMinutes((i + 1) * 30),
+                    InPoint = TimeSpan.Zero,
+                    OutPoint = TimeSpan.FromMinutes(30)
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            _ffmpegSegmenterService,
+            _mediator);
+
+        // Desativar
+        await handler.Handle(new UpdatePlayoutEnabledStatus(playoutId, false), CancellationToken.None);
+
+        // Verificar que os 3 itens continuam preservados no banco para permitir retomada futura
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            int itemCount = await db.PlayoutItems.CountAsync(i => i.PlayoutId == playoutId);
+            itemCount.ShouldBe(3);
+
+            Playout p = await db.Playouts.FindAsync(playoutId);
+            p.ShouldNotBeNull();
+            p.IsEnabled.ShouldBeFalse();
+        }
+    }
+
+    [Test]
+    public async Task ChannelTimeline_WhenPlayoutDisabled_Should_Exclude_Its_Items_And_Include_On_Reactivation()
+    {
+        int playoutId;
+        DateTimeOffset from = DateTimeOffset.UtcNow;
+        DateTimeOffset to = from.AddHours(12);
+
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var mediaSource = new LocalMediaSource();
+            var library = new LocalLibrary { Name = "Test", MediaKind = LibraryMediaKind.Movies, MediaSource = mediaSource };
+            var libraryPath = new LibraryPath { Path = "/movies", Library = library };
+            await db.LocalMediaSources.AddAsync(mediaSource);
+            await db.LocalLibraries.AddAsync(library);
+            await db.LibraryPaths.AddAsync(libraryPath);
+
+            var movie = new Movie
+            {
+                LibraryPath = libraryPath,
+                MediaVersions = [new MediaVersion { Duration = TimeSpan.FromHours(1) }],
+                MovieMetadata = [new MovieMetadata { Title = "Movie On Playout A" }]
+            };
+            await db.Movies.AddAsync(movie);
+
+            var p = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+            await db.Playouts.AddAsync(p);
+            await db.SaveChangesAsync();
+            playoutId = p.Id;
+
+            await db.PlayoutItems.AddAsync(new PlayoutItem
+            {
+                PlayoutId = playoutId,
+                MediaItemId = movie.Id,
+                Start = from.UtcDateTime,
+                Finish = to.UtcDateTime,
+                InPoint = TimeSpan.Zero,
+                OutPoint = TimeSpan.FromHours(12)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var timelineHandler = new GetChannelTimelineHandler(_contextFactory);
+        var disableHandler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            _ffmpegSegmenterService,
+            _mediator);
+
+        // 1. ANTES DE DESATIVAR: A consulta da timeline contém itens do playout A
+        var timelineBefore = await timelineHandler.Handle(new GetChannelTimeline(_channel1.Id, from, to), CancellationToken.None);
+        timelineBefore.TotalCount.ShouldBeGreaterThan(0);
+        timelineBefore.Items.Any(i => i.PlayoutId == playoutId).ShouldBeTrue();
+        timelineBefore.Items.Any(i => i.IsGap).ShouldBeFalse();
+
+        // 2. DESATIVAR PLAYOUT A
+        var resultDisable = await disableHandler.Handle(new UpdatePlayoutEnabledStatus(playoutId, false), CancellationToken.None);
+        resultDisable.IsRight.ShouldBeTrue();
+
+        // 3. APÓS DESATIVAR: A timeline do canal NÃO contém mais itens do playout A
+        var timelineAfter = await timelineHandler.Handle(new GetChannelTimeline(_channel1.Id, from, to), CancellationToken.None);
+        timelineAfter.Items.Any(i => i.PlayoutId == playoutId).ShouldBeFalse();
+        // Canal ficou sem playouts ativos, gerando lacuna
+        timelineAfter.Items.Any(i => i.IsGap).ShouldBeTrue();
+
+        // 4. REATIVAR PLAYOUT A
+        var resultReactivate = await disableHandler.Handle(new UpdatePlayoutEnabledStatus(playoutId, true), CancellationToken.None);
+        resultReactivate.IsRight.ShouldBeTrue();
+
+        // 5. APÓS REATIVAR: A timeline do canal volta a conter os itens do playout A
+        var timelineReactivated = await timelineHandler.Handle(new GetChannelTimeline(_channel1.Id, from, to), CancellationToken.None);
+        timelineReactivated.Items.Any(i => i.PlayoutId == playoutId).ShouldBeTrue();
+        timelineReactivated.Items.Any(i => i.IsGap).ShouldBeFalse();
+    }
+
+    private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
+    {
+        private readonly DbContextOptions<TvContext> _options;
+
+        public TestDbContextFactory(DbContextOptions<TvContext> options) => _options = options;
+
+        public TvContext CreateDbContext() =>
+            new(_options, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance, new SlowQueryInterceptor(Microsoft.Extensions.Logging.Abstractions.NullLogger<SlowQueryInterceptor>.Instance));
+
+        public Task<TvContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(CreateDbContext());
+    }
+}

@@ -58,6 +58,9 @@ public class HlsSessionWorker : IHlsSessionWorker
     private DateTimeOffset _transcodedUntil;
     private string _workingDirectory;
     private Option<double> _slugSeconds;
+    private CancellationTokenSource _currentProcessCts;
+    private readonly object _processSync = new();
+    private CancellationTokenSource _wakeUpCts = new();
 
     public HlsSessionWorker(
         IServiceScopeFactory serviceScopeFactory,
@@ -171,7 +174,32 @@ public class HlsSessionWorker : IHlsSessionWorker
         return None;
     }
 
-    public void PlayoutUpdated() => _state = HlsSessionState.PlayoutUpdated;
+    public void PlayoutUpdated()
+    {
+        _logger.LogInformation("PlayoutUpdated called for channel {ChannelNumber}; forcing immediate re-evaluation", _channelNumber);
+        _state = HlsSessionState.PlayoutUpdated;
+        _transcodedUntil = DateTimeOffset.Now;
+        lock (_processSync)
+        {
+            try
+            {
+                _currentProcessCts?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // ignore
+            }
+        }
+
+        try
+        {
+            Interlocked.Exchange(ref _wakeUpCts, new CancellationTokenSource()).Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // ignore
+        }
+    }
 
     public HlsSessionModel GetModel() =>
         new(_channelNumber, _state.ToString(), _transcodedUntil, _lastAccess, _channelStart);
@@ -259,7 +287,7 @@ public class HlsSessionWorker : IHlsSessionWorker
 
                 var transcodedBuffer = TimeSpan.FromSeconds(
                     Math.Max(0, _transcodedUntil.Subtract(DateTimeOffset.Now).TotalSeconds));
-                if (transcodedBuffer <= TimeSpan.FromMinutes(1))
+                if (_state is HlsSessionState.PlayoutUpdated || transcodedBuffer <= TimeSpan.FromMinutes(1))
                 {
                     // only use realtime encoding when we're at least 30 seconds ahead
                     bool realtime = transcodedBuffer >= TimeSpan.FromSeconds(30);
@@ -273,7 +301,15 @@ public class HlsSessionWorker : IHlsSessionWorker
                 else
                 {
                     await TrimAndDelete(cancellationToken);
-                    await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+                    using var linkedDelayCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _wakeUpCts.Token);
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(5), linkedDelayCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        // Despertado imediatamente por PlayoutUpdated
+                    }
                 }
             }
         }
@@ -385,6 +421,14 @@ public class HlsSessionWorker : IHlsSessionWorker
                     _timer = null;
                 }
 
+                lock (_processSync)
+                {
+                    _currentProcessCts = null;
+                }
+
+                _wakeUpCts?.Dispose();
+                _wakeUpCts = null;
+
                 _serviceScope.Dispose();
                 _serviceScope = null;
             }
@@ -489,7 +533,7 @@ public class HlsSessionWorker : IHlsSessionWorker
 
             _logger.LogDebug("HLS session state: {State}", _state);
 
-            DateTimeOffset now = wasSeekAndWorkAhead ? DateTimeOffset.Now : _transcodedUntil;
+            DateTimeOffset now = (wasSeekAndWorkAhead || _state is HlsSessionState.PlayoutUpdated) ? DateTimeOffset.Now : _transcodedUntil;
             bool startAtZero = _state is HlsSessionState.ZeroAndWorkAhead or HlsSessionState.ZeroAndRealtime
                 or HlsSessionState.SlugAndWorkAhead or HlsSessionState.SlugAndRealtime;
 
@@ -557,9 +601,19 @@ public class HlsSessionWorker : IHlsSessionWorker
 
                 _logger.LogDebug("ffmpeg hls arguments {FFmpegArguments}", process.Arguments);
 
+                CancellationTokenSource linkedCts = null;
                 try
                 {
-                    using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    lock (_processSync)
+                    {
+                        if (_cancellationTokenSource.IsCancellationRequested)
+                        {
+                            return false;
+                        }
+
+                        _currentProcessCts = linkedCts;
+                    }
 
                     Command processWithPipe = process;
                     foreach (GraphicsEngineContext graphicsEngineContext in processModel.GraphicsEngineContext)
@@ -738,6 +792,15 @@ public class HlsSessionWorker : IHlsSessionWorker
                         return false;
                     }
                 }
+                catch (OperationCanceledException) when (!_cancellationTokenSource.IsCancellationRequested)
+                {
+                    _logger.LogInformation(
+                        "Playout updated during transcode for channel {Channel}; terminated item and switching immediately",
+                        _channelNumber);
+                    _state = HlsSessionState.PlayoutUpdated;
+                    _transcodedUntil = DateTimeOffset.Now;
+                    return true;
+                }
                 catch (OperationCanceledException)
                 {
                     _logger.LogInformation("Terminating HLS session for channel {Channel}", _channelNumber);
@@ -745,6 +808,16 @@ public class HlsSessionWorker : IHlsSessionWorker
                 }
                 finally
                 {
+                    lock (_processSync)
+                    {
+                        if (ReferenceEquals(_currentProcessCts, linkedCts))
+                        {
+                            _currentProcessCts = null;
+                        }
+                    }
+
+                    linkedCts?.Dispose();
+
                     foreach (Pipe pipe in maybePipe)
                     {
                         await pipe.Writer.CompleteAsync();
