@@ -21,4 +21,64 @@
     <data name="LabelRowsPerPage" xml:space="preserve">
         <value>Rows per page:</value>
     </data>
+    <data name="Btn_Close" xml:space="preserve">
+        <value>Close</value>
+    </data>
+    <data name="Btn_Save" xml:space="preserve">
+        <value>Save</value>
+    </data>
+    <data name="Btn_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Btn_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Btn_Filter" xml:space="preserve">
+        <value>Filter</value>
+    </data>
+    <data name="Btn_Refresh" xml:space="preserve">
+        <value>Refresh</value>
+    </data>
+    <data name="Btn_Back" xml:space="preserve">
+        <value>Back</value>
+    </data>
+    <data name="Btn_Next" xml:space="preserve">
+        <value>Next</value>
+    </data>
+    <data name="Btn_Previous" xml:space="preserve">
+        <value>Previous</value>
+    </data>
+    <data name="Btn_Now" xml:space="preserve">
+        <value>Now</value>
+    </data>
+    <data name="Button_Close" xml:space="preserve">
+        <value>Close</value>
+    </data>
+    <data name="Button_Save" xml:space="preserve">
+        <value>Save</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+    <data name="Button_Delete" xml:space="preserve">
+        <value>Delete</value>
+    </data>
+    <data name="Button_Filter" xml:space="preserve">
+        <value>Filter</value>
+    </data>
+    <data name="Button_Refresh" xml:space="preserve">
+        <value>Refresh</value>
+    </data>
+    <data name="Button_Back" xml:space="preserve">
+        <value>Back</value>
+    </data>
+    <data name="Button_Next" xml:space="preserve">
+        <value>Next</value>
+    </data>
+    <data name="Button_Previous" xml:space="preserve">
+        <value>Previous</value>
+    </data>
+    <data name="Button_Now" xml:space="preserve">
+        <value>Now</value>
+    </data>
 </root>

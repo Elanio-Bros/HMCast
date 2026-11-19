@@ -240,4 +240,7 @@
     <data name="Order_DeterministicByDay" xml:space="preserve">
         <value>Deterministic by Day</value>
     </data>
+    <data name="Column_Items" xml:space="preserve">
+        <value>items</value>
+    </data>
 </root>

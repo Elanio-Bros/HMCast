@@ -92,6 +92,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.Localization;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -316,6 +317,33 @@ public class Startup
             }));
 
         services.AddLocalization();
+        if (CurrentEnvironment.IsDevelopment())
+        {
+            ServiceDescriptor descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IStringLocalizerFactory));
+            if (descriptor != null)
+            {
+                services.Remove(descriptor);
+                services.AddSingleton<IStringLocalizerFactory>(sp =>
+                {
+                    IStringLocalizerFactory inner;
+                    if (descriptor.ImplementationFactory != null)
+                    {
+                        inner = (IStringLocalizerFactory)descriptor.ImplementationFactory(sp);
+                    }
+                    else if (descriptor.ImplementationInstance != null)
+                    {
+                        inner = (IStringLocalizerFactory)descriptor.ImplementationInstance;
+                    }
+                    else
+                    {
+                        inner = (IStringLocalizerFactory)ActivatorUtilities.CreateInstance(sp, descriptor.ImplementationType!);
+                    }
+
+                    ILoggerFactory loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+                    return new ErsatzTV.Services.DevelopmentLoggingStringLocalizerFactory(inner, loggerFactory);
+                });
+            }
+        }
 
         services.AddControllers(options =>
             {

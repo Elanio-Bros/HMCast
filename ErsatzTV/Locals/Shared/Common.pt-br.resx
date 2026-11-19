@@ -14,4 +14,64 @@
     <data name="LabelRowsPerPage" xml:space="preserve">
         <value>Itens por página:</value>
     </data>
+    <data name="Btn_Close" xml:space="preserve">
+        <value>Fechar</value>
+    </data>
+    <data name="Btn_Save" xml:space="preserve">
+        <value>Salvar</value>
+    </data>
+    <data name="Btn_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Btn_Delete" xml:space="preserve">
+        <value>Excluir</value>
+    </data>
+    <data name="Btn_Filter" xml:space="preserve">
+        <value>Filtrar</value>
+    </data>
+    <data name="Btn_Refresh" xml:space="preserve">
+        <value>Atualizar</value>
+    </data>
+    <data name="Btn_Back" xml:space="preserve">
+        <value>Voltar</value>
+    </data>
+    <data name="Btn_Next" xml:space="preserve">
+        <value>Próximo</value>
+    </data>
+    <data name="Btn_Previous" xml:space="preserve">
+        <value>Anterior</value>
+    </data>
+    <data name="Btn_Now" xml:space="preserve">
+        <value>Agora</value>
+    </data>
+    <data name="Button_Close" xml:space="preserve">
+        <value>Fechar</value>
+    </data>
+    <data name="Button_Save" xml:space="preserve">
+        <value>Salvar</value>
+    </data>
+    <data name="Button_Cancel" xml:space="preserve">
+        <value>Cancelar</value>
+    </data>
+    <data name="Button_Delete" xml:space="preserve">
+        <value>Excluir</value>
+    </data>
+    <data name="Button_Filter" xml:space="preserve">
+        <value>Filtrar</value>
+    </data>
+    <data name="Button_Refresh" xml:space="preserve">
+        <value>Atualizar</value>
+    </data>
+    <data name="Button_Back" xml:space="preserve">
+        <value>Voltar</value>
+    </data>
+    <data name="Button_Next" xml:space="preserve">
+        <value>Próximo</value>
+    </data>
+    <data name="Button_Previous" xml:space="preserve">
+        <value>Anterior</value>
+    </data>
+    <data name="Button_Now" xml:space="preserve">
+        <value>Agora</value>
+    </data>
 </root>
