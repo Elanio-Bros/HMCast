@@ -36,7 +36,7 @@ namespace ErsatzTV.Core.Next.Config
         public Playout Playout { get; set; }
 
         /// <summary>
-        /// Schema version URI, e.g. "https://hmcast.tv/channel/version/0.1.0". Missing means
+        /// Schema version URI, e.g. "https://ersatztv.org/channel/version/0.1.2". Missing means
         /// 0.0.0.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -33,7 +33,7 @@ public class PlayoutItemConverter(
     IDbContextFactory<TvContext> dbContextFactory,
     ILogger<PlayoutItemConverter> logger) : IPlayoutItemConverter
 {
-    public static readonly string PlayoutVersion = "https://hmcast.tv/playout/version/0.0.7";
+    public static readonly string PlayoutVersion = "https://ersatztv.org/playout/version/0.0.7";
 
     public async Task<Option<Core.Next.PlayoutItem>> ToNext(
         string channelNumber,
@@ -171,9 +171,10 @@ public class PlayoutItemConverter(
             // next plays silence for sources without audio
             bool hasAudio = headVersion.Streams.Any(s => s.MediaStreamKind is MediaStreamKind.Audio);
             bool hasVideo = headVersion.Streams.Any(s => s.MediaStreamKind is MediaStreamKind.Video && !s.AttachedPic);
+            bool isRadio = maybeChannel.Exists(c => c.Mode == ChannelMode.Radio);
 
             // items with no known streams keep their source as video
-            if (hasAudio && !hasVideo)
+            if ((hasAudio && !hasVideo) || isRadio)
             {
                 foreach (Channel channel in maybeChannel)
                 {
@@ -188,9 +189,9 @@ public class PlayoutItemConverter(
                         },
                         Video = new Core.Next.TrackSelection
                         {
-                            Source = playoutItem.MediaItem is Song
-                                ? SongBackgroundSource(channel, playoutItem, durationForPlayout)
-                                : BlackVideoSource(channel, durationForPlayout)
+                            Source = (channel.Mode == ChannelMode.Radio || playoutItem.MediaItem is not Song)
+                                ? BlackVideoSource(channel, durationForPlayout)
+                                : SongBackgroundSource(channel, playoutItem, durationForPlayout)
                         }
                     };
                 }
@@ -211,6 +212,15 @@ public class PlayoutItemConverter(
                     subtitles,
                     shouldLogMessages,
                     cancellationToken);
+            }
+
+            if (nextPlayoutItem.Tracks?.Audio != null && nextPlayoutItem.Tracks.Audio.StreamIndex is null)
+            {
+                MediaStream firstAudio = headVersion.Streams.FirstOrDefault(s => s.MediaStreamKind is MediaStreamKind.Audio);
+                if (firstAudio != null)
+                {
+                    nextPlayoutItem.Tracks.Audio.StreamIndex = firstAudio.Index;
+                }
             }
         }
 
@@ -250,12 +260,18 @@ public class PlayoutItemConverter(
         };
     }
 
-    private static Core.Next.Source BlackVideoSource(Channel channel, TimeSpan duration) =>
-        new()
+    private static Core.Next.Source BlackVideoSource(Channel channel, TimeSpan duration)
+    {
+        int width = channel.FFmpegProfile?.Resolution?.Width is > 0 ? channel.FFmpegProfile.Resolution.Width : 1920;
+        int height = channel.FFmpegProfile?.Resolution?.Height is > 0 ? channel.FFmpegProfile.Resolution.Height : 1080;
+        int fps = int.TryParse(channel.FFmpegProfile?.FrameRate, out int parsedFps) && parsedFps > 0
+            ? parsedFps
+            : (height >= 720 ? 30 : 24);
+
+        return new Core.Next.Source
         {
             SourceType = Core.Next.SourceType.Lavfi,
-            Params =
-                $"color=c=black:s={channel.FFmpegProfile.Resolution.Width}x{channel.FFmpegProfile.Resolution.Height}",
+            Params = $"color=c=black:s={width}x{height}:r={fps}",
             ProbeHint = new Core.Next.ProbeHint
             {
                 DurationMs = (long)duration.TotalMilliseconds,
@@ -265,13 +281,14 @@ public class PlayoutItemConverter(
                     {
                         StreamIndex = 0,
                         Codec = "rawvideo",
-                        Width = channel.FFmpegProfile.Resolution.Width,
-                        Height = channel.FFmpegProfile.Resolution.Height,
+                        Width = width,
+                        Height = height,
                         PixFmt = new PixelFormatYuv420P().FFmpegName
                     }
                 ]
             }
         };
+    }
 
     // next defaults a missing format_name to mpegts, which hides still images and avi from it
     private static string FormatNameHint(MediaItem mediaItem, MediaVersion headVersion)

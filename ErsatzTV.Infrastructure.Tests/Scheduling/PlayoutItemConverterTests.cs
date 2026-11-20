@@ -298,9 +298,71 @@ public class PlayoutItemConverterTests
         result.Tracks!.Audio!.Source!.Path.ShouldBe(VideoPath);
         Next.Source video = result.Tracks.Video!.Source!;
         video.SourceType.ShouldBe(Next.SourceType.Lavfi);
-        video.Params.ShouldBe("color=c=black:s=1920x1080");
+        video.Params.ShouldBe("color=c=black:s=1920x1080:r=30");
         video.ProbeHint!.FormatName.ShouldBeNull();
         video.ProbeHint.Video.ShouldHaveSingleItem().Codec.ShouldBe("rawvideo");
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Radio_channel_with_song_uses_black_video_instead_of_song_background(bool hasCoverArt)
+    {
+        _channel.Id = 7;
+        _channel.Mode = ChannelMode.Radio;
+        Next.PlayoutItem result = await Convert(new Song(), [], hasVideo: hasCoverArt, attachedPic: hasCoverArt);
+
+        result.Source.ShouldBeNull();
+        result.Tracks.ShouldNotBeNull();
+        result.Tracks.Video.ShouldNotBeNull();
+        result.Tracks.Video.Source.ShouldNotBeNull();
+        result.Tracks.Video.Source.SourceType.ShouldBe(Next.SourceType.Lavfi);
+        result.Tracks.Video.Source.Params.ShouldBe("color=c=black:s=1920x1080:r=30");
+        result.Tracks.Video.Source.ProbeHint.ShouldNotBeNull();
+        result.Tracks.Video.Source.ProbeHint.Video.ShouldHaveSingleItem().Codec.ShouldBe("rawvideo");
+
+        result.Tracks.Audio.ShouldNotBeNull();
+        result.Tracks.Audio.Source.ShouldNotBeNull();
+        result.Tracks.Audio.Source.Path.ShouldBe(VideoPath);
+        result.Tracks.Audio.StreamIndex.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Radio_channel_with_custom_profile_uses_black_video_with_specified_fps()
+    {
+        _channel.Mode = ChannelMode.Radio;
+        _channel.FFmpegProfile.Resolution = new Resolution { Width = 640, Height = 360 };
+        _channel.FFmpegProfile.FrameRate = "24";
+
+        Next.PlayoutItem result = await Convert(new Movie(), [], hasVideo: false);
+
+        result.Source.ShouldBeNull();
+        result.Tracks.ShouldNotBeNull();
+        result.Tracks.Video.ShouldNotBeNull();
+        result.Tracks.Video.Source.ShouldNotBeNull();
+        result.Tracks.Video.Source.SourceType.ShouldBe(Next.SourceType.Lavfi);
+        result.Tracks.Video.Source.Params.ShouldBe("color=c=black:s=640x360:r=24");
+        result.Tracks.Audio.ShouldNotBeNull();
+        result.Tracks.Audio.StreamIndex.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Radio_channel_synthetic_black_video_D14_mutation_proof()
+    {
+        // D14 Mutation Proof:
+        // No modo Rádio, o Next rejeita itens sem vídeo ("video input is required").
+        // Portanto, a conversão DEVE garantir que tracks.video existe com source lavfi color=c=black.
+        _channel.Mode = ChannelMode.Radio;
+
+        Next.PlayoutItem result = await Convert(new Song(), []);
+
+        result.Tracks.ShouldNotBeNull();
+        result.Tracks.Video.ShouldNotBeNull();
+        result.Tracks.Video.Source.ShouldNotBeNull();
+        result.Tracks.Video.Source.SourceType.ShouldBe(Next.SourceType.Lavfi);
+        result.Tracks.Video.Source.Params!.ShouldContain("color=c=black");
+        result.Tracks.Video.Source.Params!.ShouldContain(":r=");
+        result.Tracks.Audio.ShouldNotBeNull();
+        result.Tracks.Audio.StreamIndex.ShouldNotBeNull();
     }
 
     [Test]
