@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Rendering;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Infrastructure.Data;
 using MediatR;
@@ -52,7 +53,8 @@ public record SaveScreenLayout(
 
 public class SaveScreenLayoutHandler(
     IDbContextFactory<TvContext> dbContextFactory,
-    ICustomPageRenderer customPageRenderer = null)
+    ICustomPageRenderer customPageRenderer = null,
+    IScreenLayoutPngRenderer screenLayoutPngRenderer = null)
     : IRequestHandler<SaveScreenLayout, Either<BaseError, int>>
 {
     public async Task<Either<BaseError, int>> Handle(
@@ -190,6 +192,30 @@ public class SaveScreenLayoutHandler(
                         elH);
 
                     customPageRenderer.EnqueueRender(renderRequest);
+                }
+            }
+        }
+
+        if (screenLayoutPngRenderer != null && layout.Elements != null)
+        {
+            int layoutW = request.AspectRatio == "4:3" ? 1440 : 1920;
+            int layoutH = 1080;
+
+            foreach (var el in layout.Elements)
+            {
+                if (el.ElementType == ScreenLayoutElementType.Text && !string.IsNullOrWhiteSpace(el.TextContent))
+                {
+                    try
+                    {
+                        int elW = el.Width > 1.0 ? (int)Math.Round(el.Width) : (int)Math.Round((el.Width > 0 ? el.Width : 0.2) * layoutW);
+                        int elH = el.Height > 1.0 ? (int)Math.Round(el.Height) : (int)Math.Round((el.Height > 0 ? el.Height : 0.05) * layoutH);
+
+                        await screenLayoutPngRenderer.RenderTextElement(el, elW, elH);
+                    }
+                    catch (Exception)
+                    {
+                        // Defensivo: falha na renderização de texto não impede o salvamento do layout no banco
+                    }
                 }
             }
         }

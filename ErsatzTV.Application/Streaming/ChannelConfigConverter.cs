@@ -6,6 +6,7 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Next;
 using ErsatzTV.Core.Next.Config;
 using ErsatzTV.FFmpeg;
 using Subtitle = ErsatzTV.Core.Next.Config.Subtitle;
@@ -227,5 +228,45 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
         }
 
         return $"{(long)Math.Round(rate * 1000)}/1000";
+    }
+
+    public GraphicsLayer ToGraphicsLayer(ScreenLayoutElement element, string pngPath = null) =>
+        ToGraphicsLayerStatic(element, pngPath);
+
+    public static GraphicsLayer ToGraphicsLayerStatic(ScreenLayoutElement element, string pngPath = null)
+    {
+        string uri = pngPath;
+        if (string.IsNullOrWhiteSpace(uri))
+        {
+            if (element.ElementType == ScreenLayoutElementType.Text)
+            {
+                uri = Path.Combine(
+                    FileSystemLayout.NextChannelConfigOverlaysFolder,
+                    element.ScreenLayoutId.ToString(CultureInfo.InvariantCulture),
+                    $"{element.Id.ToString(CultureInfo.InvariantCulture)}.png");
+            }
+            else
+            {
+                uri = element.ContentPath;
+            }
+        }
+
+        double hMargin = (element.X <= 1.0 ? element.X : element.X / 1920.0) * 100.0;
+        double vMargin = (element.Y <= 1.0 ? element.Y : element.Y / 1080.0) * 100.0;
+        double opacity = Math.Clamp(element.Opacity * 100.0, 0.0, 100.0);
+
+        return new GraphicsLayer
+        {
+            Kind = GraphicsLayerKind.Media,
+            Location = GraphicsLocation.TopLeft,
+            HorizontalMarginPercent = Math.Round(hMargin, 2),
+            VerticalMarginPercent = Math.Round(vMargin, 2),
+            OpacityPercent = Math.Round(opacity, 2),
+            Source = new PlayoutItemSource
+            {
+                SourceType = SourceType.Local,
+                Uri = uri
+            }
+        };
     }
 }
