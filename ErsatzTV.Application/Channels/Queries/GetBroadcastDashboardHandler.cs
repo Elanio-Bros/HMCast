@@ -19,7 +19,7 @@ public class GetBroadcastDashboardHandler(IDbContextFactory<TvContext> dbContext
         int totalChannels = await dbContext.Channels.CountAsync(cancellationToken);
         int activeChannels = await dbContext.Channels.CountAsync(c => c.IsEnabled, cancellationToken);
         int activePlayouts = await dbContext.Playouts.CountAsync(p => p.IsEnabled, cancellationToken);
-        int preCacheChannels = await dbContext.Channels.CountAsync(c => c.IsEnabled && c.PreCache > 0, cancellationToken);
+        int preCacheChannels = await dbContext.Channels.CountAsync(c => c.IsEnabled && c.IdleBehavior == ChannelIdleBehavior.PreCache, cancellationToken);
 
         List<TimeSpan> libraryDurations = await dbContext.MediaVersions
             .AsNoTracking()
@@ -110,7 +110,7 @@ public class GetBroadcastDashboardHandler(IDbContextFactory<TvContext> dbContext
                 channel.Name,
                 logo,
                 channel.Mode,
-                channel.PreCache,
+                channel.IdleBehavior,
                 channel.IsEnabled,
                 isOnAir,
                 currentItemTitle,

@@ -90,8 +90,7 @@ public class DashboardStatusCalculationTests
                 Name = "On Air TV",
                 FFmpegProfileId = 1,
                 Mode = ChannelMode.Television,
-                IsEnabled = true,
-                PreCache = 0
+                IsEnabled = true
             };
             await dbContext.Channels.AddAsync(channel);
 
@@ -169,7 +168,7 @@ public class DashboardStatusCalculationTests
                 FFmpegProfileId = 1,
                 Mode = ChannelMode.Television,
                 IsEnabled = true,
-                PreCache = 2
+                IdleBehavior = ChannelIdleBehavior.PreCache
             };
             await dbContext.Channels.AddAsync(channel);
             await dbContext.SaveChangesAsync();
@@ -182,7 +181,7 @@ public class DashboardStatusCalculationTests
         BroadcastDashboardChannelItem channelResult = result.Channels[0];
         channelResult.ChannelId.ShouldBe(2);
         channelResult.IsEnabled.ShouldBeTrue();
-        channelResult.PreCache.ShouldBe(2);
+        channelResult.IdleBehavior.ShouldBe(ChannelIdleBehavior.PreCache);
         channelResult.IsOnAir.ShouldBeFalse();
         channelResult.CurrentItemTitle.ShouldBeEmpty();
         channelResult.NextItemTitle.ShouldBeEmpty();
@@ -201,7 +200,7 @@ public class DashboardStatusCalculationTests
                 FFmpegProfileId = 1,
                 Mode = ChannelMode.Television,
                 IsEnabled = false,
-                PreCache = 0
+                IdleBehavior = ChannelIdleBehavior.StopOnDisconnect
             };
             await dbContext.Channels.AddAsync(channel);
             await dbContext.SaveChangesAsync();
@@ -214,7 +213,7 @@ public class DashboardStatusCalculationTests
         BroadcastDashboardChannelItem channelResult = result.Channels[0];
         channelResult.ChannelId.ShouldBe(3);
         channelResult.IsEnabled.ShouldBeFalse();
-        channelResult.PreCache.ShouldBe(0);
+        channelResult.IdleBehavior.ShouldBe(ChannelIdleBehavior.StopOnDisconnect);
         channelResult.IsOnAir.ShouldBeFalse();
     }
 
@@ -223,7 +222,7 @@ public class DashboardStatusCalculationTests
     {
         await using (TvContext dbContext = _contextFactory.CreateDbContext())
         {
-            // 3 Channels: 2 enabled (1 with PreCache > 0, 1 with PreCache == 0), 1 disabled
+            // 3 Channels: 2 enabled (1 with IdleBehavior == PreCache, 1 with StopOnDisconnect), 1 disabled
             var ch1 = new DomainChannel(Guid.NewGuid())
             {
                 Id = 1,
@@ -231,7 +230,7 @@ public class DashboardStatusCalculationTests
                 Name = "Ch 1",
                 FFmpegProfileId = 1,
                 IsEnabled = true,
-                PreCache = 0
+                IdleBehavior = ChannelIdleBehavior.StopOnDisconnect
             };
             var ch2 = new DomainChannel(Guid.NewGuid())
             {
@@ -240,7 +239,7 @@ public class DashboardStatusCalculationTests
                 Name = "Ch 2",
                 FFmpegProfileId = 1,
                 IsEnabled = true,
-                PreCache = 1
+                IdleBehavior = ChannelIdleBehavior.PreCache
             };
             var ch3 = new DomainChannel(Guid.NewGuid())
             {
@@ -249,7 +248,7 @@ public class DashboardStatusCalculationTests
                 Name = "Ch 3",
                 FFmpegProfileId = 1,
                 IsEnabled = false,
-                PreCache = 0
+                IdleBehavior = ChannelIdleBehavior.StopOnDisconnect
             };
             await dbContext.Channels.AddRangeAsync(ch1, ch2, ch3);
 

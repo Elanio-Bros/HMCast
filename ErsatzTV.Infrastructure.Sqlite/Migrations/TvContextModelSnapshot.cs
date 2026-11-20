@@ -305,9 +305,6 @@ namespace ErsatzTV.Infrastructure.Sqlite.Migrations
                     b.Property<int>("PlayoutSource")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("PreCache")
-                        .HasColumnType("INTEGER");
-
                     b.Property<string>("PreferredAudioLanguageCode")
                         .HasColumnType("TEXT");
 

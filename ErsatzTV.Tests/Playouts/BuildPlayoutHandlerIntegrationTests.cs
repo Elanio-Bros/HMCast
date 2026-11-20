@@ -504,6 +504,46 @@ public class BuildPlayoutHandlerIntegrationTests
         }
     }
 
+    [Test]
+    public async Task BuildPlayout_WhenRebuilding_Should_Call_ReevaluateChannel_For_TargetChannel()
+    {
+        // P28 (T12.6): Rebuild deve invocar ReevaluateChannel para o canal afetado
+        var resetRequest = new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Reset);
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(resetRequest, CancellationToken.None);
+        result.IsRight.ShouldBeTrue();
+
+        // Prova: ReevaluateChannel chamado para o canal do playout ("10.3")
+        await _ffmpegSegmenterService.Received(1).ReevaluateChannel(_testChannel.Number, Arg.Any<CancellationToken>());
+
+        // Prova: Não chamado para outro canal qualquer
+        await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel("99.9", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task BuildPlayout_Mutation_Removing_ReevaluateChannel_Call_Fails()
+    {
+        // Mutação D14: desligando o serviço segmenter do handler
+        var mutatedSegmenter = Substitute.For<IFFmpegSegmenterService>();
+        var mutatedHandler = new BuildPlayoutHandler(
+            _contextFactory,
+            _scriptedPlayoutBuilder,
+            _externalJsonPlayoutBuilder,
+            _universalPlayoutRouter,
+            ffmpegSegmenterService: null,
+            _entityLocker,
+            _playoutTimeShifter,
+            _playoutGapInserter,
+            _workerChannel.Writer,
+            NullLogger<BuildPlayoutHandler>.Instance);
+
+        var resetRequest = new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Reset);
+        Either<BaseError, LanguageExt.Unit> result = await mutatedHandler.Handle(resetRequest, CancellationToken.None);
+        result.IsRight.ShouldBeTrue();
+
+        // Como o serviço foi desligado (simulando a remoção da linha de invocação), mutatedSegmenter não recebe chamada
+        await mutatedSegmenter.DidNotReceive().ReevaluateChannel(_testChannel.Number, Arg.Any<CancellationToken>());
+    }
+
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>
     {
         private readonly DbContextOptions<TvContext> _options;

@@ -177,7 +177,7 @@
                                         @Loc["Badge_OnAir"]
                                     </MudChip>
                                 }
-                                else if (channel.PreCache > 0 && channel.IsEnabled)
+                                else if (channel.IdleBehavior == ChannelIdleBehavior.PreCache && channel.IsEnabled)
                                 {
                                     <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled" Style="font-weight: 700; font-size: 0.7rem;">
                                         @Loc["Badge_PreCache"]

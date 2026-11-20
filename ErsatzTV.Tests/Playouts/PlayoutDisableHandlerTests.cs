@@ -104,7 +104,7 @@ public class PlayoutDisableHandlerTests
     }
 
     [Test]
-    public async Task UpdatePlayoutEnabledStatus_WhenDisabled_Should_Call_PlayoutUpdated_For_TargetChannel_And_Not_OtherChannels()
+    public async Task UpdatePlayoutEnabledStatus_WhenDisabled_Should_Call_ReevaluateChannel_For_TargetChannel_And_Not_OtherChannels()
     {
         int playout1Id;
         int playout2Id;
@@ -145,11 +145,11 @@ public class PlayoutDisableHandlerTests
 
         result.IsRight.ShouldBeTrue();
 
-        // 1. Deve chamar PlayoutUpdated para o canal afetado ("1.1")
-        _ffmpegSegmenterService.Received(1).PlayoutUpdated("1.1");
+        // 1. Deve chamar ReevaluateChannel para o canal afetado ("1.1") (T12.6 P26)
+        await _ffmpegSegmenterService.Received(1).ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
 
         // 2. NÃO deve chamar para o canal 2 ("2.1")
-        _ffmpegSegmenterService.DidNotReceive().PlayoutUpdated("2.1");
+        await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel("2.1", Arg.Any<CancellationToken>());
 
         // 3. Deve publicar notificação de UI sem F5
         await _mediator.Received(1).Publish(
@@ -166,7 +166,41 @@ public class PlayoutDisableHandlerTests
     }
 
     [Test]
-    public async Task UpdatePlayoutEnabledStatus_Mutation_Removing_PlayoutUpdated_Call_Fails()
+    public async Task UpdatePlayoutEnabledStatus_WhenEnabled_Should_Call_ReevaluateChannel_For_TargetChannel()
+    {
+        int playoutId;
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var p = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = false,
+                CalendarMode = PlayoutCalendarMode.SempreAtivo,
+                DeliveryMode = PlayoutDeliveryMode.Loop
+            };
+            await db.Playouts.AddAsync(p);
+            await db.SaveChangesAsync();
+            playoutId = p.Id;
+        }
+
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            _ffmpegSegmenterService,
+            _mediator);
+
+        // Reativar Playout
+        var command = new UpdatePlayoutEnabledStatus(playoutId, true);
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        // Deve chamar ReevaluateChannel para o canal afetado ("1.1")
+        await _ffmpegSegmenterService.Received(1).ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_Mutation_Removing_ReevaluateChannel_Call_Fails()
     {
         // Mutação D14: valida que se a reavaliação de streaming for desligada (segmenter = null),
         // o teste de ligação detecta que nenhuma reavaliação foi disparada
@@ -195,7 +229,7 @@ public class PlayoutDisableHandlerTests
         await mutatedHandler.Handle(new UpdatePlayoutEnabledStatus(playoutId, false), CancellationToken.None);
 
         // A chamada NÃO ocorreu porque a dependência foi desfeita na mutação
-        _ffmpegSegmenterService.DidNotReceive().PlayoutUpdated("1.1");
+        await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
     }
 
     [Test]

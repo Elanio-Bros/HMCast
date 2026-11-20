@@ -64,7 +64,6 @@ public class ChannelEditViewModel
     public bool IsEnabled { get; set; }
     public bool ShowInEpg { get; set; }
     public ChannelMode Mode { get; set; }
-    public int PreCache { get; set; } = 2;
     public FallbackSlateMode FallbackSlateMode { get; set; } = FallbackSlateMode.Disabled;
     public int? FallbackMediaItemId { get; set; }
     public int? FallbackCollectionId { get; set; }
@@ -105,7 +104,6 @@ public class ChannelEditViewModel
             IsEnabled,
             ShowInEpg,
             Mode,
-            PreCache,
             FallbackSlateMode,
             FallbackMediaItemId,
             FallbackCollectionId,
@@ -145,7 +143,6 @@ public class ChannelEditViewModel
             IsEnabled,
             ShowInEpg,
             Mode,
-            PreCache,
             FallbackSlateMode,
             FallbackMediaItemId,
             FallbackCollectionId,

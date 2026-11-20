@@ -10,7 +10,7 @@ public record BroadcastDashboardChannelItem(
     string Name,
     ArtworkContentTypeModel Logo,
     ChannelMode Mode,
-    int PreCache,
+    ChannelIdleBehavior IdleBehavior,
     bool IsEnabled,
     bool IsOnAir,
     string CurrentItemTitle,

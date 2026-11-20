@@ -33,7 +33,6 @@ public record CreateChannel(
     bool IsEnabled,
     bool ShowInEpg,
     ChannelMode Mode,
-    int PreCache = 2,
     FallbackSlateMode FallbackSlateMode = FallbackSlateMode.Disabled,
     int? FallbackMediaItemId = null,
     int? FallbackCollectionId = null,

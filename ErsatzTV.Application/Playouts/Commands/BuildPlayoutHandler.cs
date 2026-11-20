@@ -258,12 +258,12 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     if (request.Mode is PlayoutBuildMode.Reset || (request.Mode != PlayoutBuildMode.Continue && hasChanges))
                     {
                         _channelPreCacheService?.Invalidate(referenceData.Channel.Number);
-                        _ffmpegSegmenterService.PlayoutUpdated(referenceData.Channel.Number);
+                        _ffmpegSegmenterService?.PlayoutUpdated(referenceData.Channel.Number);
 
                         foreach (string mirrorChannelNumber in maybeMirrors)
                         {
                             _channelPreCacheService?.Invalidate(mirrorChannelNumber);
-                            _ffmpegSegmenterService.PlayoutUpdated(mirrorChannelNumber);
+                            _ffmpegSegmenterService?.PlayoutUpdated(mirrorChannelNumber);
                         }
                     }
 
@@ -288,6 +288,15 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     foreach (string mirror in maybeMirrors)
                     {
                         await _workerChannel.WriteAsync(new SyncNextPlayout(mirror), cancellationToken);
+                    }
+
+                    if (_ffmpegSegmenterService != null)
+                    {
+                        await _ffmpegSegmenterService.ReevaluateChannel(channelNumber, cancellationToken);
+                        foreach (string mirror in maybeMirrors)
+                        {
+                            await _ffmpegSegmenterService.ReevaluateChannel(mirror, cancellationToken);
+                        }
                     }
 
                     await _workerChannel.WriteAsync(new ExtractEmbeddedSubtitles(playout.Id), cancellationToken);

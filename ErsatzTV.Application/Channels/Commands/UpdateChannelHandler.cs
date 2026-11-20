@@ -76,7 +76,6 @@ public class UpdateChannelHandler(
         c.IsEnabled = update.IsEnabled;
         c.ShowInEpg = update.IsEnabled && update.ShowInEpg;
         c.Mode = update.Mode;
-        c.PreCache = update.PreCache;
         c.FallbackSlate ??= new ChannelFallbackSlate { ChannelId = c.Id };
         c.FallbackSlate.Mode = update.FallbackSlateMode;
         c.FallbackSlate.MediaItemId = update.FallbackSlateMode == FallbackSlateMode.SingleMedia ? update.FallbackMediaItemId : null;

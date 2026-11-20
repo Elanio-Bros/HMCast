@@ -739,21 +739,52 @@ public class PlayoutDisableStreamingIntegrationTests
             var updateResult = await updateHandler.Handle(new UpdatePlayoutEnabledStatus(playoutAId, false), cts.Token);
             updateResult.IsRight.ShouldBeTrue();
 
-            // 5. Em até 5 segundos, comprova que o log registra o encerramento e a troca para Playout B
-            bool switchedToB = false;
+            // 5. Comprova que o worker ativo foi encerrado imediatamente via ReevaluateChannel (T12.6 P26)
+            bool terminated = false;
             while (switchSw.Elapsed <= TimeSpan.FromSeconds(5))
             {
-                if (loggerEvents.Any(e => e.Contains("terminated item and switching immediately") || e.Contains("Playout updated during transcode")) &&
-                    loggerEvents.Any(e => e.Contains("Movie Two (Playout B)")))
+                if (loggerEvents.Any(e => e.Contains("Terminating HLS session for channel 77.1") || e.Contains("API termination request")))
                 {
-                    switchedToB = true;
+                    terminated = true;
                     break;
                 }
                 await Task.Delay(100, cts.Token);
             }
+            terminated.ShouldBeTrue("O streaming ativo não foi encerrado pelo ReevaluateChannel ao desativar o playout.");
+            TestContext.Out.WriteLine($"[TEST] Encerramento imediato do worker por ReevaluateChannel confirmado em {switchSw.Elapsed.TotalMilliseconds:F0}ms (< 5 segundos)!");
 
-            switchedToB.ShouldBeTrue($"O streaming não trocou para o Playout B dentro de 5 segundos. Logs: {string.Join(" | ", loggerEvents)}");
-            TestContext.Out.WriteLine($"[TEST] Troca para Playout B confirmada em {switchSw.Elapsed.TotalMilliseconds:F0}ms (< 5 segundos)!");
+            try { await workerTask; } catch { }
+            segmenterService.RemoveWorker("77.1", worker);
+
+            // Simula nova requisição do player conectando ao canal após a interrupção
+            var workerB = new HlsSessionWorker(
+                scopeFactory,
+                _screenLayoutEngine != null ? Substitute.For<IGraphicsEngine>() : null,
+                OutputFormatKind.Mp4,
+                playlistFilter,
+                Substitute.For<IHlsInitSegmentCache>(),
+                configElementRepo,
+                fileSystem,
+                localFileSystem,
+                workerLogger,
+                Option<FrameRate>.None);
+            segmenterService.TryAddWorker("77.1", workerB);
+            Task workerTaskB = Task.Run(() => workerB.Run("77.1", Option<TimeSpan>.None, cts.Token), cts.Token);
+
+            // Comprova que o novo worker resolve Movie Two (Playout B)
+            bool resolvedB = false;
+            var resolveBSw = Stopwatch.StartNew();
+            while (resolveBSw.Elapsed <= TimeSpan.FromSeconds(5))
+            {
+                if (loggerEvents.Any(e => e.Contains("Movie Two (Playout B)")))
+                {
+                    resolvedB = true;
+                    break;
+                }
+                await Task.Delay(100, cts.Token);
+            }
+            resolvedB.ShouldBeTrue("O streaming pós-interrupção não resolveu o Playout B dentro de 5 segundos.");
+            TestContext.Out.WriteLine($"[TEST] Resolução de Playout B confirmada em {resolveBSw.Elapsed.TotalMilliseconds:F0}ms!");
 
             // Aguarda novo segmento gerado do Playout B e inspeciona com ffprobe
             await Task.Delay(2500, cts.Token);
@@ -775,9 +806,41 @@ public class PlayoutDisableStreamingIntegrationTests
             var reactivateResult = await updateHandler.Handle(new UpdatePlayoutEnabledStatus(playoutAId, true), cts.Token);
             reactivateResult.IsRight.ShouldBeTrue();
 
-            // Em até 5 segundos, comprova que o log registra a volta para Playout A
-            bool switchedBackToA = false;
+            // Comprova que o worker de B foi encerrado imediatamente via ReevaluateChannel
+            bool terminatedB = false;
             while (reactivateSw.Elapsed <= TimeSpan.FromSeconds(5))
+            {
+                if (loggerEvents.Count(e => e.Contains("API termination request for HLS session for channel 77.1")) >= 2 ||
+                    loggerEvents.Count(e => e.Contains("HLS worker has been canceled for channel 77.1")) >= 1)
+                {
+                    terminatedB = true;
+                    break;
+                }
+                await Task.Delay(100, cts.Token);
+            }
+            terminatedB.ShouldBeTrue("O streaming ativo de B não foi encerrado ao reativar o Playout A.");
+
+            try { await workerTaskB; } catch { }
+            segmenterService.RemoveWorker("77.1", workerB);
+
+            // Reconexão: novo worker sintoniza Playout A de volta
+            var workerA2 = new HlsSessionWorker(
+                scopeFactory,
+                _screenLayoutEngine != null ? Substitute.For<IGraphicsEngine>() : null,
+                OutputFormatKind.Mp4,
+                playlistFilter,
+                Substitute.For<IHlsInitSegmentCache>(),
+                configElementRepo,
+                fileSystem,
+                localFileSystem,
+                workerLogger,
+                Option<FrameRate>.None);
+            segmenterService.TryAddWorker("77.1", workerA2);
+            Task workerTaskA2 = Task.Run(() => workerA2.Run("77.1", Option<TimeSpan>.None, cts.Token), cts.Token);
+
+            bool switchedBackToA = false;
+            var resASw = Stopwatch.StartNew();
+            while (resASw.Elapsed <= TimeSpan.FromSeconds(5))
             {
                 int countA = loggerEvents.Count(e => e.Contains("Movie One (Playout A)"));
                 if (countA >= 2) // Segunda resolução para Movie One (Playout A)
@@ -789,7 +852,7 @@ public class PlayoutDisableStreamingIntegrationTests
             }
 
             switchedBackToA.ShouldBeTrue("O streaming não trocou de volta para o Playout A ao reativar.");
-            TestContext.Out.WriteLine($"[TEST] Troca de volta para Playout A confirmada em {reactivateSw.Elapsed.TotalMilliseconds:F0}ms (< 5 segundos)!");
+            TestContext.Out.WriteLine($"[TEST] Troca de volta para Playout A confirmada em {resASw.Elapsed.TotalMilliseconds:F0}ms (< 5 segundos)!");
 
             // Encerra sessão higienicamente
             await cts.CancelAsync();

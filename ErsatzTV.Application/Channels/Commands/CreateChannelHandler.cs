@@ -98,8 +98,7 @@ public class CreateChannelHandler(
                 IdleBehavior = request.IdleBehavior,
                 IsEnabled = request.IsEnabled,
                 ShowInEpg = request.IsEnabled && request.ShowInEpg,
-                Mode = request.Mode,
-                PreCache = request.PreCache
+                Mode = request.Mode
             };
 
             channel.FallbackSlate = new ChannelFallbackSlate

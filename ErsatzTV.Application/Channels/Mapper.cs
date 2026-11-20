@@ -38,7 +38,6 @@ internal static class Mapper
             channel.IsEnabled,
             channel.ShowInEpg,
             channel.Mode,
-            channel.PreCache,
             channel.FallbackSlate?.Mode ?? FallbackSlateMode.Disabled,
             channel.FallbackSlate?.MediaItemId,
             channel.FallbackSlate?.CollectionId,

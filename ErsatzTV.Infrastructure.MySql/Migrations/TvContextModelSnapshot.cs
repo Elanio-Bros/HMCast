@@ -318,9 +318,6 @@ namespace ErsatzTV.Infrastructure.MySql.Migrations
                     b.Property<int>("PlayoutSource")
                         .HasColumnType("int");
 
-                    b.Property<int>("PreCache")
-                        .HasColumnType("int");
-
                     b.Property<string>("PreferredAudioLanguageCode")
                         .HasColumnType("longtext");
 

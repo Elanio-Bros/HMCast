@@ -84,13 +84,13 @@ public class UpdatePlayoutEnabledStatusHandler :
         playout.IsEnabled = request.IsEnabled;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 1. Notificar imediatamente o streaming para reavaliar o canal afetado (T11.18)
+        // 1. Notificar imediatamente o streaming para reavaliar o canal afetado (T11.18 / T12.6)
         if (!string.IsNullOrWhiteSpace(channelNumber))
         {
             _channelPreCacheService?.Invalidate(channelNumber);
             if (_ffmpegSegmenterService != null)
             {
-                _ffmpegSegmenterService.PlayoutUpdated(channelNumber);
+                await _ffmpegSegmenterService.ReevaluateChannel(channelNumber, cancellationToken);
             }
 
             // Reavaliar canais espelho caso existam
@@ -105,7 +105,7 @@ public class UpdatePlayoutEnabledStatusHandler :
                 _channelPreCacheService?.Invalidate(mirrorNumber);
                 if (_ffmpegSegmenterService != null)
                 {
-                    _ffmpegSegmenterService.PlayoutUpdated(mirrorNumber);
+                    await _ffmpegSegmenterService.ReevaluateChannel(mirrorNumber, cancellationToken);
                 }
             }
         }
