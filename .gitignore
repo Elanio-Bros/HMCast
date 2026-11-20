@@ -45,3 +45,7 @@ scripts/download-test-content.sh
 docker-compose.override.yml
 
 ErsatzTV/wwwroot/v2/
+
+# Next engine binary
+ersatztv-channel
+ersatztv-channel.exe

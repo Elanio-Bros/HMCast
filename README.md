@@ -28,6 +28,32 @@ ErsatzTV lets you transform your media library into a personalized, live TV expe
 
 Documentation is available at [hmcast.tv](https://hmcast.tv/docs/).
 
+## Development Setup
+
+### Next Streaming Engine Binary (`ersatztv-channel`)
+
+The channel streaming engine requires the `ersatztv-channel` binary. A download script is provided to fetch the pinned release version specified in `.github/next-tag`:
+
+- **Windows**:
+  ```powershell
+  .\scripts\download-next.ps1
+  ```
+  Or specify a custom destination directory:
+  ```powershell
+  .\scripts\download-next.ps1 -Destination "path/to/destination"
+  ```
+
+- **Linux / macOS**:
+  ```bash
+  ./scripts/download-next.sh
+  ```
+  Or specify a custom destination directory:
+  ```bash
+  ./scripts/download-next.sh "path/to/destination"
+  ```
+
+By default, the script places the binary in `ErsatzTV/bin/Debug/net10.0`, matching the development execution environment (`AppContext.BaseDirectory`).
+
 ## License
 
 This project is inspired by [pseudotv-plex](https://github.com/DEFENDORe/pseudotv) and
