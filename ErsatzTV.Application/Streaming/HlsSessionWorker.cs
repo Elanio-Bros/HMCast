@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Abstractions;
@@ -487,7 +487,6 @@ public class HlsSessionWorker : IHlsSessionWorker
         try
         {
             bool wasSeekAndWorkAhead = _state is HlsSessionState.SeekAndWorkAhead;
-            bool isPreCacheHit = _isPreCacheChannel && (_channelPreCacheService?.GetPreCachedSession(_channelNumber).IsSome ?? false);
 
             if (!realtime)
             {
@@ -534,6 +533,7 @@ public class HlsSessionWorker : IHlsSessionWorker
             _logger.LogDebug("HLS session state: {State}", _state);
 
             DateTimeOffset now = (wasSeekAndWorkAhead || _state is HlsSessionState.PlayoutUpdated) ? DateTimeOffset.Now : _transcodedUntil;
+            bool isPreCacheHit = _isPreCacheChannel && (_channelPreCacheService?.GetPreCachedSession(_channelNumber, now).IsSome ?? false);
             bool startAtZero = _state is HlsSessionState.ZeroAndWorkAhead or HlsSessionState.ZeroAndRealtime
                 or HlsSessionState.SlugAndWorkAhead or HlsSessionState.SlugAndRealtime;
 

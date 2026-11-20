@@ -171,6 +171,8 @@ public class PreCacheStreamingTeste
             .Returns(Right<BaseError, PlayoutItemProcessModel>(processModel));
 
         PreCachedChannelSession preCachedSession = CreatePreCachedSession(channelNumber);
+        preCacheService.GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>())
+            .Returns(Option<PreCachedChannelSession>.Some(preCachedSession));
         preCacheService.GetPreCachedSession(channelNumber)
             .Returns(Option<PreCachedChannelSession>.Some(preCachedSession));
 
@@ -224,6 +226,8 @@ public class PreCacheStreamingTeste
         mediator.Send(Arg.Any<GetWrappedProcessByChannelNumber>(), Arg.Any<CancellationToken>())
             .Returns(Right<BaseError, PlayoutItemProcessModel>(processModel));
 
+        preCacheService.GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>())
+            .Returns(Option<PreCachedChannelSession>.None);
         preCacheService.GetPreCachedSession(channelNumber)
             .Returns(Option<PreCachedChannelSession>.None);
 
@@ -345,6 +349,8 @@ public class PreCacheStreamingTeste
             .Returns(Right<BaseError, PlayoutItemProcessModel>(processModel));
 
         PreCachedChannelSession preCachedSession = CreatePreCachedSession(channelNumber);
+        preCacheService.GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>())
+            .Returns(Option<PreCachedChannelSession>.Some(preCachedSession));
         preCacheService.GetPreCachedSession(channelNumber)
             .Returns(Option<PreCachedChannelSession>.Some(preCachedSession));
 
@@ -394,7 +400,7 @@ public class PreCacheStreamingTeste
             TestContext.Out.WriteLine($"[LOG] {entry}");
         }
 
-        preCacheService.Received(1).GetPreCachedSession(channelNumber);
+        preCacheService.ReceivedWithAnyArgs(1).GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>());
         logger.Entries.ShouldContain(e => e.Contains("precache_hit:") && e.Contains(channelNumber));
         logger.Entries.ShouldNotContain(e => e.Contains("precache_miss:"));
     }
@@ -438,6 +444,8 @@ public class PreCacheStreamingTeste
         mediator.Send(Arg.Any<FFmpegProcessRequest>(), Arg.Any<CancellationToken>())
             .Returns(Right<BaseError, PlayoutItemProcessModel>(processModel));
 
+        preCacheService.GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>())
+            .Returns(Option<PreCachedChannelSession>.None);
         preCacheService.GetPreCachedSession(channelNumber)
             .Returns(Option<PreCachedChannelSession>.None);
 
@@ -487,7 +495,7 @@ public class PreCacheStreamingTeste
             TestContext.Out.WriteLine($"[LOG] {entry}");
         }
 
-        preCacheService.Received(1).GetPreCachedSession(channelNumber);
+        preCacheService.ReceivedWithAnyArgs(1).GetPreCachedSession(channelNumber, Arg.Any<DateTimeOffset>());
         logger.Entries.ShouldContain(e => e.Contains("precache_miss:") && e.Contains(channelNumber));
         logger.Entries.ShouldNotContain(e => e.Contains("precache_hit:"));
     }

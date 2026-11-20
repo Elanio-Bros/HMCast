@@ -89,15 +89,16 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
             goto ResolveFallbackSlateDirect;
         }
 
-        // HMCast 3.0: Sintonia Instantânea Zero-Delay (< 200ms) direto da memória (RAM)
+        // HMCast 3.0 (T11.21): Sintonia Instantânea Zero-Delay (< 200ms) direto da memória (RAM) com validação temporal
         Option<PreCachedChannelSession> preCached = channel.IdleBehavior == ChannelIdleBehavior.PreCache
-            ? _channelPreCacheService.GetPreCachedSession(channel.Number)
+            ? _channelPreCacheService.GetPreCachedSession(channel.Number, now)
             : Option<PreCachedChannelSession>.None;
 
         if (preCached.IsSome)
         {
             var session = (PreCachedChannelSession)preCached;
-            if (!string.IsNullOrWhiteSpace(session.MediaFilePath))
+            DateTimeOffset nowUtc = now.ToUniversalTime();
+            if (nowUtc >= session.ItemStart.ToUniversalTime() && nowUtc < session.Until.ToUniversalTime() && !string.IsNullOrWhiteSpace(session.MediaFilePath))
             {
                 _logger.LogInformation(
                     "Channel {ChannelNumber} pre-cache HIT: streaming directly from RAM with seek {Seek}",
@@ -106,8 +107,13 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
                 maybePlayoutItem = Right<BaseError, PlayoutItemWithPath>(new PlayoutItemWithPath(session.CurrentItem, session.MediaFilePath));
                 goto SkipDbPlayoutItemQuery;
             }
+            else
+            {
+                _channelPreCacheService.Invalidate(channel.Number);
+            }
         }
-        else if (channel.IdleBehavior == ChannelIdleBehavior.PreCache)
+
+        if (channel.IdleBehavior == ChannelIdleBehavior.PreCache)
         {
             _logger.LogInformation(
                 "Channel {ChannelNumber} pre-cache MISS: falling back to database query",
@@ -219,6 +225,33 @@ public class GetPlayoutItemProcessByChannelNumberHandler : FFmpegProcessHandler<
                 .ForPlayoutAndTime(activePlayoutId, now)
                 .Map(o => o.ToEither<BaseError>(new UnableToLocatePlayoutItem()))
                 .BindT(item => _dynamicPlayoutItemService.ValidatePlayoutItemPath(dbContext, item, cancellationToken));
+
+            // HMCast 3.0 (T11.21): No caso de miss, se achou item cobrindo o instante no banco, renova o cache para agora
+            if (channel.IdleBehavior == ChannelIdleBehavior.PreCache && maybePlayoutItem.IsRight)
+            {
+                foreach (PlayoutItemWithPath itemWithPath in maybePlayoutItem.RightToSeq())
+                {
+                    DateTimeOffset itemStartUtc = new DateTimeOffset(DateTime.SpecifyKind(itemWithPath.PlayoutItem.Start, DateTimeKind.Utc));
+                    DateTimeOffset itemFinishUtc = new DateTimeOffset(DateTime.SpecifyKind(itemWithPath.PlayoutItem.Finish, DateTimeKind.Utc));
+                    TimeSpan currentSeek = (now.ToUniversalTime() - itemStartUtc) + itemWithPath.PlayoutItem.InPoint;
+                    if (currentSeek < TimeSpan.Zero) currentSeek = TimeSpan.Zero;
+
+                    var renewedSession = new PreCachedChannelSession(
+                        channel.Number,
+                        channel.Id,
+                        itemWithPath.PlayoutItem.PlayoutId,
+                        itemWithPath.PlayoutItem,
+                        null,
+                        itemWithPath.Path,
+                        currentSeek,
+                        now.ToUniversalTime(),
+                        itemStartUtc,
+                        itemFinishUtc,
+                        itemFinishUtc);
+
+                    _channelPreCacheService.CacheSession(renewedSession);
+                }
+            }
         }
 
 SkipDbPlayoutItemQuery:

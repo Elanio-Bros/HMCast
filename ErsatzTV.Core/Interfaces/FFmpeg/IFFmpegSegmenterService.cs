@@ -1,4 +1,13 @@
-﻿namespace ErsatzTV.Core.Interfaces.FFmpeg;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Errors;
+using ErsatzTV.Core.Interfaces.Streaming;
+using LanguageExt;
+
+namespace ErsatzTV.Core.Interfaces.FFmpeg;
 
 public interface IFFmpegSegmenterService
 {
@@ -16,6 +25,7 @@ public interface IFFmpegSegmenterService
     void RemoveWorker(string channelNumber, IHlsSessionWorker worker);
     bool IsActive(string channelNumber);
     Task<bool> StopChannel(string channelNumber, CancellationToken cancellationToken);
+    Task ReevaluateChannel(string channelNumber, CancellationToken cancellationToken);
     void TouchChannel(string channelNumber, string fileName);
     void PlayoutUpdated(string channelNumber);
 }

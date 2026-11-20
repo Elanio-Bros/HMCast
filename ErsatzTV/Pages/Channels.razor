@@ -327,7 +327,7 @@
     private async Task StopChannel(ChannelViewModel channel)
     {
         using var cts = new CancellationTokenSource();
-        await SegmenterService.StopChannel(channel.Number, cts.Token);
+        await SegmenterService.ReevaluateChannel(channel.Number, cts.Token);
     }
 
     private bool CanPreviewChannel(ChannelViewModel channel)

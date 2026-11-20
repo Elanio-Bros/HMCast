@@ -910,6 +910,7 @@ public class Startup
         services.AddSingleton<IHlsPlaylistFilter, HlsPlaylistFilter>();
         services.AddSingleton<RecyclableMemoryStreamManager>();
         services.AddSingleton<SystemStartup>();
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILanguageCodeCache, LanguageCodeCache>();
         services.AddSingleton<IHealthCheckService, HealthCheckService>();
         services.AddSingleton<IChannelPreCacheService, ChannelPreCacheService>();

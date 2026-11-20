@@ -20,43 +20,62 @@ public class ChannelPreCacheService : IChannelPreCacheService
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly ILogger<ChannelPreCacheService> _logger;
     private readonly IPlayoutCalendarEvaluator _playoutCalendarEvaluator;
+    private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, PreCachedChannelSession> _sessions = new();
 
     public ChannelPreCacheService(
         IServiceScopeFactory serviceScopeFactory,
         ILogger<ChannelPreCacheService> logger)
+        : this(serviceScopeFactory, logger, null, null)
     {
-        _serviceScopeFactory = serviceScopeFactory;
-        _logger = logger;
     }
 
-    // Construtor interno para testes unitários que fornecem evaluator mockado diretamente
+    public ChannelPreCacheService(
+        IServiceScopeFactory serviceScopeFactory,
+        ILogger<ChannelPreCacheService> logger,
+        TimeProvider timeProvider)
+        : this(serviceScopeFactory, logger, null, timeProvider)
+    {
+    }
+
+    // Construtor interno para testes unitários que fornecem evaluator mockado diretamente e/ou timeProvider
     internal ChannelPreCacheService(
         IServiceScopeFactory serviceScopeFactory,
         ILogger<ChannelPreCacheService> logger,
-        IPlayoutCalendarEvaluator playoutCalendarEvaluator)
-        : this(serviceScopeFactory, logger)
+        IPlayoutCalendarEvaluator playoutCalendarEvaluator,
+        TimeProvider timeProvider = null)
     {
+        _serviceScopeFactory = serviceScopeFactory;
+        _logger = logger;
         _playoutCalendarEvaluator = playoutCalendarEvaluator;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public Option<PreCachedChannelSession> GetPreCachedSession(string channelNumber)
+    public Option<PreCachedChannelSession> GetPreCachedSession(string channelNumber) =>
+        GetPreCachedSession(channelNumber, _timeProvider.GetUtcNow());
+
+    public Option<PreCachedChannelSession> GetPreCachedSession(string channelNumber, DateTimeOffset now)
     {
+        DateTimeOffset nowUtc = now.ToUniversalTime();
+
         if (_sessions.TryGetValue(channelNumber, out PreCachedChannelSession session))
         {
-            if (DateTimeOffset.UtcNow < session.ItemFinish)
+            if (nowUtc >= session.ItemStart.ToUniversalTime() && nowUtc < session.Until.ToUniversalTime())
             {
                 return session;
             }
 
-            // Sessão expirada, remove do cache
+            // Sessão expirada ou não cobre o instante atual: remove do cache
             _sessions.TryRemove(channelNumber, out _);
         }
 
         return Option<PreCachedChannelSession>.None;
     }
 
-    public async Task WarmupChannel(string channelNumber, CancellationToken cancellationToken)
+    public Task WarmupChannel(string channelNumber, CancellationToken cancellationToken) =>
+        WarmupChannel(channelNumber, _timeProvider.GetUtcNow(), cancellationToken);
+
+    public async Task WarmupChannel(string channelNumber, DateTimeOffset now, CancellationToken cancellationToken)
     {
         try
         {
@@ -75,52 +94,93 @@ public class ChannelPreCacheService : IChannelPreCacheService
                 return;
             }
 
-            DateTimeOffset now = DateTimeOffset.UtcNow;
+            DateTimeOffset nowUtc = now.ToUniversalTime();
             IPlayoutCalendarEvaluator calendarEvaluator = _playoutCalendarEvaluator ?? scope.ServiceProvider.GetService<IPlayoutCalendarEvaluator>();
             Playout activePlayout = calendarEvaluator != null && channel.Playouts != null
-                ? calendarEvaluator.SelectActivePlayout(channel.Playouts, now).Match(p => p, () => null)
+                ? calendarEvaluator.SelectActivePlayout(channel.Playouts, nowUtc).Match(p => p, () => null)
                 : (channel.Playouts != null
-                    ? ChannelScheduleResolver.ResolveActivePlayout(channel.Playouts, now).Match(p => p, () => null)
+                    ? ChannelScheduleResolver.ResolveActivePlayout(channel.Playouts, nowUtc).Match(p => p, () => null)
                     : null);
             if (activePlayout is null || activePlayout.Items is null || activePlayout.Items.Count == 0)
             {
+                Invalidate(channelNumber);
                 return;
             }
 
-            PlayoutItem currentItem = activePlayout.Items.FirstOrDefault(i => i.Start <= now && i.Finish > now);
+            // HMCast 3.0 (T11.21): normaliza comparações de data para UTC, evitando que horários salvos em UTC
+            // sejam interpretados como locais (-03:00) ao serem comparados com DateTimeOffset.
+            DateTime nowUtcDateTime = nowUtc.UtcDateTime;
+
+            PlayoutItem currentItem = activePlayout.Items.FirstOrDefault(i =>
+            {
+                DateTime itemStartUtc = DateTime.SpecifyKind(i.Start, DateTimeKind.Utc);
+                DateTime itemFinishUtc = DateTime.SpecifyKind(i.Finish, DateTimeKind.Utc);
+                return itemStartUtc <= nowUtcDateTime && itemFinishUtc > nowUtcDateTime;
+            });
+
             if (currentItem is null)
             {
+                // Lacuna (gap) ou sem item cobrindo o instante: invalida sessão antiga (cai no fallback)
+                Invalidate(channelNumber);
                 return;
             }
 
-            PlayoutItem nextItem = activePlayout.Items.FirstOrDefault(i => i.Start >= currentItem.Finish);
-            TimeSpan seek = now - currentItem.Start;
+            DateTimeOffset currentItemStartOffset = new DateTimeOffset(DateTime.SpecifyKind(currentItem.Start, DateTimeKind.Utc));
+            DateTimeOffset currentItemFinishOffset = new DateTimeOffset(DateTime.SpecifyKind(currentItem.Finish, DateTimeKind.Utc));
+            DateTimeOffset until = currentItemFinishOffset;
 
-            string mediaPath = currentItem.MediaItem switch
+            // HMCast 3.0 (T11.8 / D15): Fim da janela: CortarNoHorario
+            if (activePlayout.WindowEndBehavior == PlayoutWindowEndBehavior.CortarNoHorario && calendarEvaluator != null)
             {
-                Episode episode => episode.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
-                Movie movie => movie.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
-                MusicVideo mv => mv.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
-                OtherVideo ov => ov.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
-                Song song => song.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
-                _ => string.Empty
-            };
+                var windows = calendarEvaluator.GetEffectiveWindows(
+                    activePlayout,
+                    channel.Playouts ?? new List<Playout> { activePlayout },
+                    nowUtc.AddDays(-1),
+                    nowUtc.AddDays(2));
+                var maybeWin = windows.Find(w => w.Contains(nowUtc) || (w.Start <= nowUtc && w.End > nowUtc));
+                foreach (var win in maybeWin)
+                {
+                    if (until > win.End)
+                    {
+                        until = win.End;
+                    }
+                }
+            }
+
+            PlayoutItem nextItem = activePlayout.Items.FirstOrDefault(i =>
+            {
+                DateTime itemStartUtc = DateTime.SpecifyKind(i.Start, DateTimeKind.Utc);
+                return itemStartUtc >= currentItemFinishOffset.UtcDateTime;
+            });
+
+            // Entrando no meio de um item, o deslocamento (seek) é agora - início do item (somando o ponto de entrada)
+            TimeSpan seek = (nowUtc - currentItemStartOffset) + currentItem.InPoint;
+            if (seek < TimeSpan.Zero)
+            {
+                seek = TimeSpan.Zero;
+            }
+
+            string mediaPath = ExtractMediaPath(currentItem);
 
             var session = new PreCachedChannelSession(
                 channel.Number,
                 channel.Id,
+                activePlayout.Id,
                 currentItem,
                 nextItem,
                 mediaPath,
                 seek,
-                now,
-                currentItem.Finish);
+                nowUtc,
+                currentItemStartOffset,
+                currentItemFinishOffset,
+                until);
 
             _sessions[channelNumber] = session;
             _logger.LogDebug(
-                "PreCache warmed up in RAM for channel {ChannelNumber} at seek {Seek} (0% GPU in idle)",
+                "PreCache warmed up in RAM for channel {ChannelNumber} at seek {Seek} (valid until {Until})",
                 channelNumber,
-                seek);
+                seek,
+                until);
         }
         catch (Exception ex)
         {
@@ -161,19 +221,29 @@ public class ChannelPreCacheService : IChannelPreCacheService
 
     public void UpdateAllSeeks()
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset nowUtc = _timeProvider.GetUtcNow();
         foreach (KeyValuePair<string, PreCachedChannelSession> kvp in _sessions)
         {
-            if (now < kvp.Value.ItemFinish)
+            if (nowUtc >= kvp.Value.ItemStart.ToUniversalTime() && nowUtc < kvp.Value.Until.ToUniversalTime())
             {
-                TimeSpan newSeek = now > kvp.Value.CurrentItem.Start
-                    ? now - kvp.Value.CurrentItem.Start
-                    : TimeSpan.Zero;
+                TimeSpan newSeek = (nowUtc - kvp.Value.ItemStart.ToUniversalTime()) + kvp.Value.CurrentItem.InPoint;
+                if (newSeek < TimeSpan.Zero)
+                {
+                    newSeek = TimeSpan.Zero;
+                }
                 _sessions[kvp.Key] = kvp.Value with { CurrentSeek = newSeek };
+
+                // Se faltam menos de 5 segundos para o fim do item, renova o pré-cache preparando o item seguinte
+                if (kvp.Value.Until.ToUniversalTime() - nowUtc <= TimeSpan.FromSeconds(5))
+                {
+                    _ = Task.Run(() => WarmupChannel(kvp.Key, kvp.Value.Until.AddSeconds(1), CancellationToken.None));
+                }
             }
             else
             {
+                // Sessão expirada: remove e renova para o instante atual
                 _sessions.TryRemove(kvp.Key, out _);
+                _ = Task.Run(() => WarmupChannel(kvp.Key, nowUtc, CancellationToken.None));
             }
         }
     }
@@ -181,5 +251,32 @@ public class ChannelPreCacheService : IChannelPreCacheService
     public void Invalidate(string channelNumber)
     {
         _sessions.TryRemove(channelNumber, out _);
+    }
+
+    public void CacheSession(PreCachedChannelSession session)
+    {
+        if (session != null && !string.IsNullOrWhiteSpace(session.ChannelNumber))
+        {
+            _sessions[session.ChannelNumber] = session;
+        }
+    }
+
+    private static string ExtractMediaPath(PlayoutItem item)
+    {
+        if (item?.MediaItem == null)
+        {
+            return string.Empty;
+        }
+
+        return item.MediaItem switch
+        {
+            Episode episode => episode.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            Movie movie => movie.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            MusicVideo mv => mv.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            OtherVideo ov => ov.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            Song song => song.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            Image image => image.MediaVersions?.FirstOrDefault()?.MediaFiles?.FirstOrDefault()?.Path ?? string.Empty,
+            _ => string.Empty
+        };
     }
 }

@@ -29,6 +29,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     private readonly ILogger<BuildPlayoutHandler> _logger;
     private readonly IScriptedPlayoutBuilder _scriptedPlayoutBuilder;
     private readonly IUniversalPlayoutRouter _universalPlayoutRouter;
+    private readonly ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService _channelPreCacheService;
 
     public BuildPlayoutHandler(
         IDbContextFactory<TvContext> dbContextFactory,
@@ -40,7 +41,8 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         IPlayoutTimeShifter playoutTimeShifter,
         IPlayoutGapInserter playoutGapInserter,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
-        ILogger<BuildPlayoutHandler> logger)
+        ILogger<BuildPlayoutHandler> logger,
+        ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService channelPreCacheService = null)
     {
         _dbContextFactory = dbContextFactory;
         _scriptedPlayoutBuilder = scriptedPlayoutBuilder;
@@ -52,6 +54,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         _playoutGapInserter = playoutGapInserter;
         _workerChannel = workerChannel;
         _logger = logger;
+        _channelPreCacheService = channelPreCacheService;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(BuildPlayout request, CancellationToken cancellationToken)
@@ -246,20 +249,27 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     changeCount += await dbContext.SaveChangesAsync(cancellationToken);
                     bool hasChanges = changeCount > 0 || referenceData.Channel.PlayoutMode is ChannelPlayoutMode.OnDemand;
 
-                    if (request.Mode != PlayoutBuildMode.Continue && hasChanges)
-                    {
-                        _ffmpegSegmenterService.PlayoutUpdated(referenceData.Channel.Number);
-                    }
-
-                    await _workerChannel.WriteAsync(
-                        new CheckForOverlappingPlayoutItems(request.PlayoutId),
-                        cancellationToken);
-
                     List<string> maybeMirrors = await dbContext.Channels
                         .AsNoTracking()
                         .Filter(c => c.MirrorSourceChannelId == referenceData.Channel.Id)
                         .Map(c => c.Number)
                         .ToListAsync(cancellationToken);
+
+                    if (request.Mode is PlayoutBuildMode.Reset || (request.Mode != PlayoutBuildMode.Continue && hasChanges))
+                    {
+                        _channelPreCacheService?.Invalidate(referenceData.Channel.Number);
+                        _ffmpegSegmenterService.PlayoutUpdated(referenceData.Channel.Number);
+
+                        foreach (string mirrorChannelNumber in maybeMirrors)
+                        {
+                            _channelPreCacheService?.Invalidate(mirrorChannelNumber);
+                            _ffmpegSegmenterService.PlayoutUpdated(mirrorChannelNumber);
+                        }
+                    }
+
+                    await _workerChannel.WriteAsync(
+                        new CheckForOverlappingPlayoutItems(request.PlayoutId),
+                        cancellationToken);
 
                     string fileName = Path.Combine(FileSystemLayout.ChannelGuideCacheFolder, $"{channelNumber}.xml");
                     if (hasChanges || !File.Exists(fileName) ||
@@ -291,7 +301,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     newBuildStatus.Success = false;
                     newBuildStatus.Message = error.Value;
 
-                    return error;
+                    return Task.FromResult<Either<BaseError, PlayoutBuildResult>>(error);
                 });
         }
         catch (Exception ex) when (ex is TaskCanceledException or OperationCanceledException)

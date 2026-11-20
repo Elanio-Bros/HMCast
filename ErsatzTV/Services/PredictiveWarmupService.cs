@@ -25,6 +25,16 @@ public class PredictiveWarmupService(
 
         logger.LogInformation("Predictive Warmup Service started");
 
+        try
+        {
+            // Aquecimento imediato de canais PreCache Zero-Delay na inicialização
+            await channelPreCacheService.WarmupAllPreCacheChannels(stoppingToken);
+        }
+        catch (Exception ex) when (ex is not (TaskCanceledException or OperationCanceledException))
+        {
+            logger.LogWarning(ex, "Error during initial pre-cache warmup");
+        }
+
         // Aguarda o sistema inicializar antes de começar a varrer
         await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
 

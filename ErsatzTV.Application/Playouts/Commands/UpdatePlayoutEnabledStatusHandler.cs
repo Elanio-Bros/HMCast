@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
@@ -24,17 +24,20 @@ public class UpdatePlayoutEnabledStatusHandler :
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
     private readonly IMediator _mediator;
+    private readonly ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService _channelPreCacheService;
 
     public UpdatePlayoutEnabledStatusHandler(
         IDbContextFactory<TvContext> dbContextFactory,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
         IFFmpegSegmenterService ffmpegSegmenterService = null,
-        IMediator mediator = null)
+        IMediator mediator = null,
+        ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService channelPreCacheService = null)
     {
         _dbContextFactory = dbContextFactory;
         _workerChannel = workerChannel;
         _ffmpegSegmenterService = ffmpegSegmenterService;
         _mediator = mediator;
+        _channelPreCacheService = channelPreCacheService;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(
@@ -82,9 +85,13 @@ public class UpdatePlayoutEnabledStatusHandler :
         await dbContext.SaveChangesAsync(cancellationToken);
 
         // 1. Notificar imediatamente o streaming para reavaliar o canal afetado (T11.18)
-        if (!string.IsNullOrWhiteSpace(channelNumber) && _ffmpegSegmenterService != null)
+        if (!string.IsNullOrWhiteSpace(channelNumber))
         {
-            _ffmpegSegmenterService.PlayoutUpdated(channelNumber);
+            _channelPreCacheService?.Invalidate(channelNumber);
+            if (_ffmpegSegmenterService != null)
+            {
+                _ffmpegSegmenterService.PlayoutUpdated(channelNumber);
+            }
 
             // Reavaliar canais espelho caso existam
             List<string> mirrorNumbers = await dbContext.Channels
@@ -95,7 +102,11 @@ public class UpdatePlayoutEnabledStatusHandler :
 
             foreach (string mirrorNumber in mirrorNumbers)
             {
-                _ffmpegSegmenterService.PlayoutUpdated(mirrorNumber);
+                _channelPreCacheService?.Invalidate(mirrorNumber);
+                if (_ffmpegSegmenterService != null)
+                {
+                    _ffmpegSegmenterService.PlayoutUpdated(mirrorNumber);
+                }
             }
         }
 
