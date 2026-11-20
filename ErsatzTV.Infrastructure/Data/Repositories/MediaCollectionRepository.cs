@@ -1071,6 +1071,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         dbContext.Movies
             .TagWithCallSite()
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.MovieMetadata)
             .ThenInclude(mm => mm.Subtitles)
             .Include(m => m.MovieMetadata)
@@ -1079,6 +1081,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => movieIds.Contains(m.Id))
             .ToListAsync();
 
@@ -1099,6 +1103,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         IEnumerable<int> musicVideoIds) =>
         dbContext.MusicVideos
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.Artist)
             .ThenInclude(a => a.ArtistMetadata)
             .Include(m => m.MusicVideoMetadata)
@@ -1107,6 +1113,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => musicVideoIds.Contains(m.Id))
             .ToListAsync();
 
@@ -1136,6 +1144,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         dbContext.MusicVideos
             .TagWithCallSite()
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.Artist)
             .ThenInclude(a => a.ArtistMetadata)
             .Include(m => m.MusicVideoMetadata)
@@ -1148,6 +1158,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => musicVideoIds.Contains(m.Id))
             .ToListAsync();
 
@@ -1166,6 +1178,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         dbContext.OtherVideos
             .TagWithCallSite()
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.OtherVideoMetadata)
             .ThenInclude(ovm => ovm.Subtitles)
             .Include(m => m.OtherVideoMetadata)
@@ -1174,6 +1188,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => otherVideoIds.Contains(m.Id))
             .ToListAsync();
 
@@ -1191,12 +1207,16 @@ public class MediaCollectionRepository : IMediaCollectionRepository
     private static Task<List<Song>> GetSongItems(TvContext dbContext, IEnumerable<int> songIds) =>
         dbContext.Songs
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.SongMetadata)
             .ThenInclude(s => s.Subtitles)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Filter(m => songIds.Contains(m.Id))
             .ToListAsync();
 
@@ -1214,6 +1234,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
     private static Task<List<Image>> GetImageItems(TvContext dbContext, IEnumerable<int> imageIds) =>
         dbContext.Images
             .AsNoTracking()
+            .Include(m => m.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(m => m.ImageMetadata)
             .ThenInclude(im => im.Subtitles)
             .Include(m => m.MediaVersions)
@@ -1345,6 +1367,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
         dbContext.Episodes
             .TagWithCallSite()
             .AsNoTracking()
+            .Include(e => e.LibraryPath)
+            .ThenInclude(lp => lp.Library)
             .Include(e => e.EpisodeMetadata)
             .ThenInclude(em => em.Subtitles)
             .Include(e => e.EpisodeMetadata)
@@ -1353,6 +1377,8 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(mv => mv.Chapters)
             .Include(m => m.MediaVersions)
             .ThenInclude(mv => mv.MediaFiles)
+            .Include(m => m.MediaVersions)
+            .ThenInclude(mv => mv.Streams)
             .Include(e => e.Season)
             .ThenInclude(s => s.Show)
             .ThenInclude(s => s.ShowMetadata)

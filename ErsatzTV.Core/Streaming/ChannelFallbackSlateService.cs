@@ -35,11 +35,11 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
         _logger = logger;
     }
 
-    public async Task<Option<MediaItem>> GetFallbackMediaItem(Channel channel, CancellationToken cancellationToken)
+    public async Task<List<MediaItem>> GetFallbackMediaItems(Channel channel, CancellationToken cancellationToken)
     {
         if (channel == null)
         {
-            return Option<MediaItem>.None;
+            return new List<MediaItem>();
         }
 
         ChannelFallbackSlate slate = channel.FallbackSlate;
@@ -54,7 +54,7 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
 
         if (slate == null || slate.Mode == FallbackSlateMode.Disabled)
         {
-            return Option<MediaItem>.None;
+            return new List<MediaItem>();
         }
 
         switch (slate.Mode)
@@ -65,7 +65,7 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
                     List<MediaItem> single = await LoadSingleMediaItem(slate.MediaItemId.Value);
                     if (single.Count > 0)
                     {
-                        return Option<MediaItem>.Some(single[0]);
+                        return single;
                     }
                 }
                 break;
@@ -76,7 +76,7 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
                     List<MediaItem> items = await _mediaCollectionRepository.GetItems(slate.CollectionId.Value);
                     if (items.Count > 0)
                     {
-                        return Option<MediaItem>.Some(items[0]);
+                        return items;
                     }
                 }
                 break;
@@ -87,13 +87,24 @@ public class ChannelFallbackSlateService : IChannelFallbackSlateService
                     List<MediaItem> items = await _mediaCollectionRepository.GetPlaylistItems(slate.PlaylistId.Value, cancellationToken);
                     if (items.Count > 0)
                     {
-                        return Option<MediaItem>.Some(items[0]);
+                        return items;
                     }
                 }
                 break;
         }
 
         _logger.LogWarning("Fallback slate for channel {ChannelNumber} could not resolve any media item", channel.Number);
+        return new List<MediaItem>();
+    }
+
+    public async Task<Option<MediaItem>> GetFallbackMediaItem(Channel channel, CancellationToken cancellationToken)
+    {
+        List<MediaItem> items = await GetFallbackMediaItems(channel, cancellationToken);
+        if (items.Count > 0)
+        {
+            return Option<MediaItem>.Some(items[0]);
+        }
+
         return Option<MediaItem>.None;
     }
 

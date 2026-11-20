@@ -96,7 +96,7 @@ public class PlayoutItemConverter(
 
         var nextPlayoutItem = new Core.Next.PlayoutItem
         {
-            Id = playoutItem is DynamicPlayoutItem
+            Id = (playoutItem is DynamicPlayoutItem || playoutItem.Id <= 0)
                 ? Guid.NewGuid().ToString()
                 : playoutItem.Id.ToString(CultureInfo.InvariantCulture),
             Start = playoutItem.StartOffset,
@@ -118,6 +118,7 @@ public class PlayoutItemConverter(
         if (playoutItem is not DynamicPlayoutItem)
         {
             MediaVersion headVersion = playoutItem.MediaItem.GetHeadVersion();
+            headVersion.Streams ??= [];
             var sourceVideoHints = headVersion.Streams
                 .Where(s => s.MediaStreamKind is MediaStreamKind.Video)
                 .Select(s => new Core.Next.VideoHint

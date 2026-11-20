@@ -10,6 +10,8 @@ public interface IChannelFallbackSlateService
 {
     Task<Option<MediaItem>> GetFallbackMediaItem(Channel channel, CancellationToken cancellationToken);
 
+    Task<List<MediaItem>> GetFallbackMediaItems(Channel channel, CancellationToken cancellationToken);
+
     Task<Option<PlayoutItem>> CreateFallbackPlayoutItem(
         Channel channel,
         DateTimeOffset start,

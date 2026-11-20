@@ -268,4 +268,36 @@ public class ChannelFallbackSlateServiceTests
 
         fallbackItem.IsNone.ShouldBeTrue();
     }
+
+    [Test]
+    public async Task GetFallbackMediaItems_Should_Return_All_Collection_Items()
+    {
+        var slate = new ChannelFallbackSlate
+        {
+            Mode = FallbackSlateMode.Collection,
+            CollectionId = 42
+        };
+
+        var channel = new Channel(Guid.NewGuid()) { FallbackSlate = slate };
+        var movie1 = new Movie { Id = 420 };
+        var movie2 = new Movie { Id = 421 };
+        _mediaCollectionRepository.GetItems(42).Returns(new List<MediaItem> { movie1, movie2 });
+
+        List<MediaItem> items = await _service.GetFallbackMediaItems(channel, CancellationToken.None);
+        items.Count.ShouldBe(2);
+        items[0].Id.ShouldBe(420);
+        items[1].Id.ShouldBe(421);
+    }
+
+    [Test]
+    public async Task GetFallbackMediaItems_Should_Return_Empty_When_Disabled()
+    {
+        var channel = new Channel(Guid.NewGuid())
+        {
+            FallbackSlate = new ChannelFallbackSlate { Mode = FallbackSlateMode.Disabled }
+        };
+
+        List<MediaItem> items = await _service.GetFallbackMediaItems(channel, CancellationToken.None);
+        items.ShouldBeEmpty();
+    }
 }
