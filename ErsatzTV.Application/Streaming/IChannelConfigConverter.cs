@@ -2,7 +2,7 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Next;
-using ErsatzTV.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Application.Streaming;
 

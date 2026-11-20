@@ -1,6 +1,6 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Streaming;
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 using SkiaSharp;
 
 namespace ErsatzTV.Infrastructure.Streaming.Graphics;

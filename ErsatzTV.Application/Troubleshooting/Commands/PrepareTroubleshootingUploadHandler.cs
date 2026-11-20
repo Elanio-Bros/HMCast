@@ -2,6 +2,7 @@ using System.IO.Abstractions;
 using System.IO.Compression;
 using ErsatzTV.Core;
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Locking;
 using ErsatzTV.Core.Interfaces.Troubleshooting;

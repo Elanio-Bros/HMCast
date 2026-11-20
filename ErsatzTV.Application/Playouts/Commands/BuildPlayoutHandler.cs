@@ -14,6 +14,7 @@ using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Channel = ErsatzTV.Core.Domain.Channel;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Playouts;
 

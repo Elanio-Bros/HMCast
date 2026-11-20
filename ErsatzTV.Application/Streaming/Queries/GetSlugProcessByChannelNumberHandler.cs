@@ -4,6 +4,7 @@ using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Streaming;
 

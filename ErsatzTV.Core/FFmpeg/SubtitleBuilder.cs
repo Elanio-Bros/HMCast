@@ -1,6 +1,7 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

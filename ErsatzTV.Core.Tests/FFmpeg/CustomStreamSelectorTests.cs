@@ -1,13 +1,15 @@
 using Destructurama;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using MediaStream = ErsatzTV.Core.Domain.MediaStream;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using Serilog;
 using Shouldly;
 using Testably.Abstractions.Testing;
 using TimeZoneConverter;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.Tests.FFmpeg;
 

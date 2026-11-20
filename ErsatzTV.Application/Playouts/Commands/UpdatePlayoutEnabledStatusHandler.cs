@@ -13,6 +13,7 @@ using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Playouts;
 

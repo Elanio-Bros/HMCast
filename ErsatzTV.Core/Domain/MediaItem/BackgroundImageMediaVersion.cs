@@ -1,5 +1,5 @@
-﻿using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.FFmpeg.Format;
+using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine.Format;
 
 namespace ErsatzTV.Core.Domain;
 

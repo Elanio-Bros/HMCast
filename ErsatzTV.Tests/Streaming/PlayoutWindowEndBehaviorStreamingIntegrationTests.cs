@@ -10,15 +10,14 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Errors;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Core.Streaming;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Scheduling;
@@ -31,6 +30,7 @@ using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
 using DomainMediaStream = ErsatzTV.Core.Domain.MediaStream;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Tests.Streaming;
 

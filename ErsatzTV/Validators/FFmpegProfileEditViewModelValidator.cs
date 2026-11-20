@@ -1,5 +1,5 @@
-﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.FFmpeg.Format;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg.Engine.Format;
 using ErsatzTV.ViewModels;
 using FluentValidation;
 using FluentValidation.Results;

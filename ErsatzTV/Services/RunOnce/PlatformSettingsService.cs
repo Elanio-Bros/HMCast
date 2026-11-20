@@ -1,9 +1,9 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core.Interfaces.Metadata;
-using ErsatzTV.FFmpeg.Capabilities;
-using ErsatzTV.FFmpeg.Capabilities.Nvidia;
-using ErsatzTV.FFmpeg.Runtime;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities.Nvidia;
+using ErsatzTV.Core.FFmpeg.Engine.Runtime;
 using MediatR;
 using Microsoft.Extensions.Caching.Memory;
 

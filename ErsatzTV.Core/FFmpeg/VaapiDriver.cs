@@ -1,5 +1,6 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

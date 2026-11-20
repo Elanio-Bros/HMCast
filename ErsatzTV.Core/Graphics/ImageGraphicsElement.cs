@@ -1,4 +1,4 @@
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 using YamlDotNet.Serialization;
 
 namespace ErsatzTV.Core.Graphics;

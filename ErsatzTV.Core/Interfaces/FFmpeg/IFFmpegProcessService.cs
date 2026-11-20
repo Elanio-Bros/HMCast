@@ -1,9 +1,9 @@
+using ErsatzTV.Core.FFmpeg;
 using CliWrap;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
-using ErsatzTV.Core.FFmpeg;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 
 namespace ErsatzTV.Core.Interfaces.FFmpeg;
 

@@ -1,7 +1,7 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;

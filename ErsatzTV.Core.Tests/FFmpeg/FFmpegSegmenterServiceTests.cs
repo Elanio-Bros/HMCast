@@ -1,4 +1,5 @@
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;

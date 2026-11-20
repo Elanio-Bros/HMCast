@@ -1,4 +1,5 @@
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Core.Domain;
 
@@ -55,7 +56,7 @@ public record FFmpegProfile
             PadMode = FilterMode.Software,
             VideoFormat = FFmpegProfileVideoFormat.H264,
             VideoProfile = "high",
-            VideoPreset = ErsatzTV.FFmpeg.Preset.VideoPreset.Unset,
+            VideoPreset = ErsatzTV.Core.FFmpeg.Engine.Preset.VideoPreset.Unset,
             AllowBFrames = false,
             AudioFormat = FFmpegProfileAudioFormat.Aac,
             VideoBitrate = 2000,

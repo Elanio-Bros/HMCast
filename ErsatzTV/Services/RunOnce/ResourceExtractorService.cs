@@ -122,11 +122,7 @@ public class ResourceExtractorService : BackgroundService
             FileSystemLayout.DefaultMpegTsScriptFolder,
             stoppingToken);
 
-        await ExtractMpegTsScriptResource(
-            assembly,
-            "mpegts.yml",
-            FileSystemLayout.DefaultMpegTsScriptFolder,
-            stoppingToken);
+
     }
 
     private static async Task ExtractResource(Assembly assembly, string name, CancellationToken cancellationToken)

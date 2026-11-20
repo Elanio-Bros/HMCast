@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Infrastructure.Scripting;
@@ -8,7 +8,9 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
+using MediaStream = ErsatzTV.Core.Domain.MediaStream;
 using Testably.Abstractions.Testing;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.Tests.FFmpeg;
 

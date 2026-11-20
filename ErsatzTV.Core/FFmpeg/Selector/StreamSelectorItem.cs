@@ -1,6 +1,6 @@
 using YamlDotNet.Serialization;
 
-namespace ErsatzTV.Core.FFmpeg.Selector;
+namespace ErsatzTV.Core.FFmpeg.Engine.Selector;
 
 public class StreamSelectorItem
 {

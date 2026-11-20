@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -10,6 +10,7 @@ using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scripting;
 using ErsatzTV.Core.Scripting;
 using Microsoft.Extensions.Logging;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

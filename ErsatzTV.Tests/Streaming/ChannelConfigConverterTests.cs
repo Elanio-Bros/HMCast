@@ -2,15 +2,15 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Next.Config;
-using ErsatzTV.FFmpeg;
 using LanguageExt;
 using NUnit.Framework;
 using Testably.Abstractions;
 using Shouldly;
 using ResolutionViewModel = ErsatzTV.Application.Resolutions.ResolutionViewModel;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Tests.Streaming;
 

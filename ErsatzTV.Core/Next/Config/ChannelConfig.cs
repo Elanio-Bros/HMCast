@@ -19,6 +19,7 @@ namespace ErsatzTV.Core.Next.Config
     using System.Text.Json;
     using System.Text.Json.Serialization;
     using System.Globalization;
+using ErsatzTV.Core.FFmpeg;
 
     public partial class ChannelConfig
     {

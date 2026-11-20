@@ -2,8 +2,8 @@ using System.Diagnostics;
 using CliWrap;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 using Microsoft.Extensions.Logging;
 using MediaStream = ErsatzTV.Core.Domain.MediaStream;
 

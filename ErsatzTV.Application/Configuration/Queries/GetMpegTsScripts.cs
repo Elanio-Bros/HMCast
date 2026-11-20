@@ -1,3 +1,4 @@
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Configuration;

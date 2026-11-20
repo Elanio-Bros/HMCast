@@ -1,5 +1,5 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Application.Streaming;
 

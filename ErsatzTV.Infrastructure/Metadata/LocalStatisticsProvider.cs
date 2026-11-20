@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Abstractions;
@@ -12,8 +12,8 @@ using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Security;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;

@@ -4,9 +4,9 @@ using ErsatzTV.Application;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.FFmpeg.Format;
+using ErsatzTV.Core.FFmpeg.Engine.Format;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Tests.FFmpeg;
 

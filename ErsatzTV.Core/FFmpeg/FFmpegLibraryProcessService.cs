@@ -10,16 +10,17 @@ using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Security;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.Environment;
-using ErsatzTV.FFmpeg.Format;
-using ErsatzTV.FFmpeg.OutputFormat;
-using ErsatzTV.FFmpeg.Pipeline;
-using ErsatzTV.FFmpeg.Preset;
-using ErsatzTV.FFmpeg.State;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.Environment;
+using ErsatzTV.Core.FFmpeg.Engine.Format;
+using ErsatzTV.Core.FFmpeg.Engine.OutputFormat;
+using ErsatzTV.Core.FFmpeg.Engine.Pipeline;
+using ErsatzTV.Core.FFmpeg.Engine.Preset;
+using ErsatzTV.Core.FFmpeg.Engine.State;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using MediaStream = ErsatzTV.Core.Domain.MediaStream;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 
@@ -309,7 +310,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         if (mediaSkips != null && mediaSkips.Any())
         {
-            var filter = new ErsatzTV.FFmpeg.Filter.MediaSkipFilter(mediaSkips);
+            var filter = new ErsatzTV.Core.FFmpeg.Engine.Filter.MediaSkipFilter(mediaSkips);
             videoInputFile.FilterSteps.Add(filter);
             foreach (var audioInput in audioInputFile)
             {
@@ -331,7 +332,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             _logger.LogDebug(
                 "Channel {Channel} is Television with audio-only content — adding black background video filter",
                 channel.Number);
-            var radioFilter = new ErsatzTV.FFmpeg.Filter.RadioModeVideoFilter();
+            var radioFilter = new ErsatzTV.Core.FFmpeg.Engine.Filter.RadioModeVideoFilter();
             videoInputFile.FilterSteps.Add(radioFilter);
         }
 
@@ -358,7 +359,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
                 foreach (string filterStep in layoutFilters.FilterComplexSteps)
                 {
-                    videoInputFile.FilterSteps.Add(new ErsatzTV.FFmpeg.Filter.ScreenLayoutRawFilter(filterStep));
+                    videoInputFile.FilterSteps.Add(new ErsatzTV.Core.FFmpeg.Engine.Filter.ScreenLayoutRawFilter(filterStep));
                 }
             }
         }
@@ -399,7 +400,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
                 return None;
             }
 
-            var ffmpegSubtitleStream = new ErsatzTV.FFmpeg.MediaStream(
+            var ffmpegSubtitleStream = new ErsatzTV.Core.FFmpeg.Engine.MediaStream(
                 subtitle.IsImage ? subtitle.StreamIndex : 0,
                 subtitle.Codec,
                 StreamKind.Video);
@@ -453,7 +454,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
             return new SubtitleInputFile(
                 path,
-                new List<ErsatzTV.FFmpeg.MediaStream> { ffmpegSubtitleStream },
+                new List<ErsatzTV.Core.FFmpeg.Engine.MediaStream> { ffmpegSubtitleStream },
                 method);
         }).Flatten();
 
@@ -666,7 +667,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             _logger.LogDebug(
                 "Channel {Channel} is in Radio Mode or pure audio profile — adding -vn output option for pure audio stream",
                 channel.Number);
-            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+            pipeline.PipelineSteps.Add(new ErsatzTV.Core.FFmpeg.Engine.OutputOption.NoVideoOutputOption());
         }
 
         pipelineAction?.Invoke(pipeline);
@@ -866,13 +867,13 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
             GetTonemapAlgorithm(playbackSettings),
             channel.Number == FileSystemLayout.TranscodeTroubleshootingChannel);
 
-        var ffmpegSubtitleStream = new ErsatzTV.FFmpeg.MediaStream(0, "ass", StreamKind.Video);
+        var ffmpegSubtitleStream = new ErsatzTV.Core.FFmpeg.Engine.MediaStream(0, "ass", StreamKind.Video);
 
         var audioInputFile = new NullAudioInputFile(audioState);
 
         var subtitleInputFile = new SubtitleInputFile(
             subtitleFile,
-            new List<ErsatzTV.FFmpeg.MediaStream> { ffmpegSubtitleStream },
+            new List<ErsatzTV.Core.FFmpeg.Engine.MediaStream> { ffmpegSubtitleStream },
             SubtitleMethod.Burn);
 
         _logger.LogDebug("FFmpeg desired error state {FrameState}", desiredState);
@@ -1066,7 +1067,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         if (channel.Mode == ChannelMode.Radio)
         {
-            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+            pipeline.PipelineSteps.Add(new ErsatzTV.Core.FFmpeg.Engine.OutputOption.NoVideoOutputOption());
         }
 
         return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);
@@ -1150,7 +1151,7 @@ public class FFmpegLibraryProcessService : IFFmpegProcessService
 
         if (channel.Mode == ChannelMode.Radio)
         {
-            pipeline.PipelineSteps.Add(new ErsatzTV.FFmpeg.OutputOption.NoVideoOutputOption());
+            pipeline.PipelineSteps.Add(new ErsatzTV.Core.FFmpeg.Engine.OutputOption.NoVideoOutputOption());
         }
 
         return GetCommand(ffmpegPath, None, None, concatInputFile, None, pipeline);

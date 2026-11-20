@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using CliWrap;
 using ErsatzTV.Core;
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Graphics;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Streaming;

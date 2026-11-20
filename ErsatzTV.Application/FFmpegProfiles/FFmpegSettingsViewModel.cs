@@ -1,4 +1,4 @@
-using ErsatzTV.FFmpeg.OutputFormat;
+using ErsatzTV.Core.FFmpeg.Engine.OutputFormat;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 

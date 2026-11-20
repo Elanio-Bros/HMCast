@@ -1,5 +1,5 @@
-﻿using System.Runtime.InteropServices;
-using ErsatzTV.FFmpeg.Runtime;
+using System.Runtime.InteropServices;
+using ErsatzTV.Core.FFmpeg.Engine.Runtime;
 
 namespace ErsatzTV.Infrastructure.Runtime;
 

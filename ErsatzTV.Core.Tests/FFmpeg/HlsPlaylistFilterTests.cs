@@ -1,10 +1,11 @@
-﻿using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.FFmpeg.OutputFormat;
+using ErsatzTV.Core.FFmpeg.Engine.OutputFormat;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.Tests.FFmpeg;
 

@@ -5,7 +5,7 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
@@ -18,6 +18,7 @@ using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
 using DomainChannel = ErsatzTV.Core.Domain.Channel;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Tests.Channels;
 

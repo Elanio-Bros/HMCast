@@ -1,5 +1,6 @@
 using ErsatzTV.Core.Api.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 

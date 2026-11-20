@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.FFmpeg.Filter;
+using ErsatzTV.Core.FFmpeg.Engine.Filter;
 using NUnit.Framework;
 using Shouldly;
 

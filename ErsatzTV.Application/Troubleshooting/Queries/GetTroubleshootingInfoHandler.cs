@@ -5,15 +5,16 @@ using System.Runtime.InteropServices;
 using System.Text;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Health;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.FFmpeg.Capabilities;
-using ErsatzTV.FFmpeg.Capabilities.Qsv;
-using ErsatzTV.FFmpeg.Runtime;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities.Qsv;
+using ErsatzTV.Core.FFmpeg.Engine.Runtime;
 using ErsatzTV.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Troubleshooting.Queries;
 

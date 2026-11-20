@@ -1,3 +1,4 @@
+using ErsatzTV.Core.FFmpeg;
 using System.IO.Pipelines;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;

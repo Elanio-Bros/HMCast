@@ -1,0 +1,9 @@
+#nullable enable
+namespace ErsatzTV.Core.FFmpeg.Engine.Decoder;
+
+public class DecoderVideoToolbox : DecoderBase
+{
+    protected override FrameDataLocation OutputFrameDataLocation => FrameDataLocation.Software;
+    public override string Name => "implicit_videotoolbox";
+    public override string[] InputOptions(InputFile inputFile) => Array.Empty<string>();
+}

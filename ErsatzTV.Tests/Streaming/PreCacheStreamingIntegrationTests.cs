@@ -13,12 +13,13 @@ using ErsatzTV.Controllers;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Streaming;
-using ErsatzTV.FFmpeg.OutputFormat;
+using ErsatzTV.Core.FFmpeg.Engine.OutputFormat;
 using LanguageExt;
 using static LanguageExt.Prelude;
 using MediatR;
@@ -390,7 +391,7 @@ public class PreCacheStreamingTeste
             fileSystem,
             localFileSystem,
             logger,
-            Option<ErsatzTV.FFmpeg.FrameRate>.None);
+            Option<ErsatzTV.Core.FFmpeg.Engine.FrameRate>.None);
         _activeWorker = worker;
 
         await worker.Run(channelNumber, Option<TimeSpan>.None, _cts!.Token);
@@ -485,7 +486,7 @@ public class PreCacheStreamingTeste
             fileSystem,
             localFileSystem,
             logger,
-            Option<ErsatzTV.FFmpeg.FrameRate>.None);
+            Option<ErsatzTV.Core.FFmpeg.Engine.FrameRate>.None);
         _activeWorker = worker;
 
         await worker.Run(channelNumber, Option<TimeSpan>.None, _cts!.Token);
@@ -571,7 +572,7 @@ public class PreCacheStreamingTeste
             fileSystem,
             localFileSystem,
             logger,
-            Option<ErsatzTV.FFmpeg.FrameRate>.None);
+            Option<ErsatzTV.Core.FFmpeg.Engine.FrameRate>.None);
         _activeWorker = worker;
 
         await worker.Run(channelNumber, Option<TimeSpan>.None, _cts!.Token);

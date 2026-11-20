@@ -1,6 +1,6 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.FFmpeg.OutputFormat;
+using ErsatzTV.Core.FFmpeg.Engine.OutputFormat;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 

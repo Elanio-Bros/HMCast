@@ -1,4 +1,4 @@
-﻿// zlib License
+// zlib License
 //
 // Copyright (c) 2022 Dan Ferguson, Victor Hugo Soliz Kuncar, Jason Dove
 //
@@ -21,9 +21,10 @@
 using System.Globalization;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.FFmpeg;
-using ErsatzTV.FFmpeg.Format;
+using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.FFmpeg.Engine.Format;
 using MediaStream = ErsatzTV.Core.Domain.MediaStream;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

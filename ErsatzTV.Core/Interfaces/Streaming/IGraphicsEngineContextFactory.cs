@@ -1,6 +1,6 @@
-using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
-using ErsatzTV.FFmpeg;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Core.Interfaces.Streaming;
 

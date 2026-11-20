@@ -2,13 +2,14 @@ using System.Globalization;
 using System.IO.Abstractions;
 using System.IO.Enumeration;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg.Selector;
+using ErsatzTV.Core.FFmpeg.Engine.Selector;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NCalc;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

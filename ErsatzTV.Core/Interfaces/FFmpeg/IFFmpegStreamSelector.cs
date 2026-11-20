@@ -1,14 +1,16 @@
-﻿using System.Collections.Immutable;
-using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
+using System.Collections.Immutable;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Core.Interfaces.FFmpeg;
 
+
 public interface IFFmpegStreamSelector
 {
-    Task<MediaStream> SelectVideoStream(MediaVersion version);
+    Task<Domain.MediaStream> SelectVideoStream(MediaVersion version);
 
-    Task<Option<MediaStream>> SelectAudioStream(
+    Task<Option<Domain.MediaStream>> SelectAudioStream(
         MediaItemAudioVersion version,
         StreamingMode streamingMode,
         Channel channel,

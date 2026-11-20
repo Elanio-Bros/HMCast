@@ -26,6 +26,7 @@ using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
 using Channel = ErsatzTV.Core.Domain.Channel;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Tests.Playouts;
 

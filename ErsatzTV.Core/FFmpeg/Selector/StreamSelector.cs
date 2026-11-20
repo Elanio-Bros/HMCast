@@ -1,4 +1,4 @@
-namespace ErsatzTV.Core.FFmpeg.Selector;
+namespace ErsatzTV.Core.FFmpeg.Engine.Selector;
 
 public sealed class StreamSelector
 {

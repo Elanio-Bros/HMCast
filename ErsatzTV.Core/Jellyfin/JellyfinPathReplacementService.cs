@@ -1,9 +1,9 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.FFmpeg.Runtime;
+using ErsatzTV.Core.FFmpeg.Engine.Runtime;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Core.Jellyfin;

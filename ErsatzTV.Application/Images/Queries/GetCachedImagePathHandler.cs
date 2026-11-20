@@ -1,10 +1,11 @@
-﻿using CliWrap;
+using CliWrap;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Images;
 using ErsatzTV.Core.Interfaces.Repositories;
 using Winista.Mime;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Images;
 

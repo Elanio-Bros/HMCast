@@ -1,9 +1,8 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
 using ErsatzTV.Core.Interfaces.Streaming;
-using ErsatzTV.FFmpeg;
 using ErsatzTV.Infrastructure.Streaming.Graphics;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;

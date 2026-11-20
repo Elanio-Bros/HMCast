@@ -1,6 +1,6 @@
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.FFmpeg.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
 
 namespace ErsatzTV.Application.Troubleshooting;
 

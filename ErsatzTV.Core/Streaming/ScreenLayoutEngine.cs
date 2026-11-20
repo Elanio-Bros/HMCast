@@ -4,7 +4,7 @@ using System.Linq;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Interfaces.Streaming;
-using ErsatzTV.FFmpeg.Filter;
+using ErsatzTV.Core.FFmpeg.Engine.Filter;
 using LanguageExt;
 using Microsoft.Extensions.Logging;
 

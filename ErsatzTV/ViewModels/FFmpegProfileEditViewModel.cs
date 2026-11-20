@@ -1,6 +1,7 @@
-﻿using ErsatzTV.Application.FFmpegProfiles;
+using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Application.Resolutions;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.ViewModels;
@@ -144,8 +145,8 @@ public class FFmpegProfileEditViewModel
         get =>
             (HardwareAcceleration, VideoFormat, BitDepth) switch
             {
-                (HardwareAccelerationKind.Nvenc, FFmpegProfileVideoFormat.H264, FFmpegProfileBitDepth.TenBit) => FFmpeg
-                    .Format.VideoProfile.High444p,
+                (HardwareAccelerationKind.Nvenc, FFmpegProfileVideoFormat.H264, FFmpegProfileBitDepth.TenBit) =>
+                    ErsatzTV.Core.FFmpeg.Engine.Format.VideoProfile.High444p,
                 (_, FFmpegProfileVideoFormat.H264, _) => field,
                 _ => string.Empty
             };

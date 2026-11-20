@@ -5,7 +5,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Graphics;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Streaming;
-using ErsatzTV.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Infrastructure.Streaming.Graphics;
 using LanguageExt;
 using Microsoft.Extensions.Logging.Abstractions;

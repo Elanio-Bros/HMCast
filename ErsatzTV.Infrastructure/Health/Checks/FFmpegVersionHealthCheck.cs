@@ -1,9 +1,9 @@
-﻿using System.Globalization;
+using System.Globalization;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Health;
 using ErsatzTV.Core.Health.Checks;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.FFmpeg.Capabilities;
+using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
 
 namespace ErsatzTV.Infrastructure.Health.Checks;
 

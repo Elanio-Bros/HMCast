@@ -1,4 +1,5 @@
 using YamlDotNet.Serialization;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 

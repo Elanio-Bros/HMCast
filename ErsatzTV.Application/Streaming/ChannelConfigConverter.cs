@@ -4,12 +4,12 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Next;
 using ErsatzTV.Core.Next.Config;
-using ErsatzTV.FFmpeg;
 using Subtitle = ErsatzTV.Core.Next.Config.Subtitle;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Streaming;
 

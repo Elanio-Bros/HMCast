@@ -1,10 +1,10 @@
-﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.FFmpeg;
 using NUnit.Framework;
 using Shouldly;
 using MediaStream = ErsatzTV.Core.Domain.MediaStream;
+using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.Tests.FFmpeg;
 
@@ -60,7 +60,7 @@ public class FFmpegPlaybackSettingsCalculatorTests
         public void Should_UseSpecifiedThreadCount_ForTransportStream()
         {
             // MPEG-TS requires realtime output which is hardcoded to a single thread
-            // The thread limitation now happens in ErsatzTV.FFmpeg.Pipeline.PipelineBuilderBase
+            // The thread limitation now happens in ErsatzTV.Core.FFmpeg.Engine.Pipeline.PipelineBuilderBase
             // So the value should be passed through this playback settings process
 
             FFmpegProfile ffmpegProfile = TestProfile() with { ThreadCount = 7 };
