@@ -914,7 +914,6 @@ public class Startup
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILanguageCodeCache, LanguageCodeCache>();
         services.AddSingleton<IHealthCheckService, HealthCheckService>();
-        services.AddSingleton<IChannelPreCacheService, ChannelPreCacheService>();
         AddChannel<IBackgroundServiceRequest>(services);
         AddChannel<IPlexBackgroundServiceRequest>(services);
         AddChannel<IJellyfinBackgroundServiceRequest>(services);

@@ -25,20 +25,17 @@ public class UpdatePlayoutEnabledStatusHandler :
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
     private readonly IMediator _mediator;
-    private readonly ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService _channelPreCacheService;
 
     public UpdatePlayoutEnabledStatusHandler(
         IDbContextFactory<TvContext> dbContextFactory,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
         IFFmpegSegmenterService ffmpegSegmenterService = null,
-        IMediator mediator = null,
-        ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService channelPreCacheService = null)
+        IMediator mediator = null)
     {
         _dbContextFactory = dbContextFactory;
         _workerChannel = workerChannel;
         _ffmpegSegmenterService = ffmpegSegmenterService;
         _mediator = mediator;
-        _channelPreCacheService = channelPreCacheService;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(
@@ -88,7 +85,6 @@ public class UpdatePlayoutEnabledStatusHandler :
         // 1. Notificar imediatamente o streaming para reavaliar o canal afetado (T11.18 / T12.6)
         if (!string.IsNullOrWhiteSpace(channelNumber))
         {
-            _channelPreCacheService?.Invalidate(channelNumber);
             if (_ffmpegSegmenterService != null)
             {
                 await _ffmpegSegmenterService.ReevaluateChannel(channelNumber, cancellationToken);
@@ -103,7 +99,6 @@ public class UpdatePlayoutEnabledStatusHandler :
 
             foreach (string mirrorNumber in mirrorNumbers)
             {
-                _channelPreCacheService?.Invalidate(mirrorNumber);
                 if (_ffmpegSegmenterService != null)
                 {
                     await _ffmpegSegmenterService.ReevaluateChannel(mirrorNumber, cancellationToken);

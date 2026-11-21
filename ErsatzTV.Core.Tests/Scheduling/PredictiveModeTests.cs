@@ -47,4 +47,16 @@ public class PredictiveModeTests
 
         channel.PlayoutMode.ShouldBe(ChannelPlayoutMode.Predictive);
     }
+
+    [Test]
+    public void Channel_Can_Be_Configured_With_PreCache_IdleBehavior()
+    {
+        var channel = new Channel(Guid.NewGuid())
+        {
+            IdleBehavior = ChannelIdleBehavior.PreCache
+        };
+
+        channel.IdleBehavior.ShouldBe(ChannelIdleBehavior.PreCache);
+        ((int)ChannelIdleBehavior.PreCache).ShouldBe(2);
+    }
 }

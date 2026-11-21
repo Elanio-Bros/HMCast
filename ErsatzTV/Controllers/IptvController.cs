@@ -24,7 +24,6 @@ namespace ErsatzTV.Controllers;
 public class IptvController : StreamingControllerBase
 {
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
-    private readonly IChannelPreCacheService _channelPreCacheService;
     private readonly ILogger<IptvController> _logger;
     private readonly IMediator _mediator;
 
@@ -32,14 +31,12 @@ public class IptvController : StreamingControllerBase
         IMediator mediator,
         IGraphicsEngine graphicsEngine,
         ILogger<IptvController> logger,
-        IFFmpegSegmenterService ffmpegSegmenterService,
-        IChannelPreCacheService channelPreCacheService)
+        IFFmpegSegmenterService ffmpegSegmenterService)
         : base(graphicsEngine, logger)
     {
         _mediator = mediator;
         _logger = logger;
         _ffmpegSegmenterService = ffmpegSegmenterService;
-        _channelPreCacheService = channelPreCacheService;
     }
 
     [HttpHead("iptv/channels.m3u")]

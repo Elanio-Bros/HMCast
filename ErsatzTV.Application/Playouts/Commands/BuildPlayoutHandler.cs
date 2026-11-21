@@ -30,7 +30,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     private readonly ILogger<BuildPlayoutHandler> _logger;
     private readonly IScriptedPlayoutBuilder _scriptedPlayoutBuilder;
     private readonly IUniversalPlayoutRouter _universalPlayoutRouter;
-    private readonly ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService _channelPreCacheService;
 
     public BuildPlayoutHandler(
         IDbContextFactory<TvContext> dbContextFactory,
@@ -42,8 +41,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         IPlayoutTimeShifter playoutTimeShifter,
         IPlayoutGapInserter playoutGapInserter,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
-        ILogger<BuildPlayoutHandler> logger,
-        ErsatzTV.Core.Interfaces.Streaming.IChannelPreCacheService channelPreCacheService = null)
+        ILogger<BuildPlayoutHandler> logger)
     {
         _dbContextFactory = dbContextFactory;
         _scriptedPlayoutBuilder = scriptedPlayoutBuilder;
@@ -55,7 +53,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         _playoutGapInserter = playoutGapInserter;
         _workerChannel = workerChannel;
         _logger = logger;
-        _channelPreCacheService = channelPreCacheService;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(BuildPlayout request, CancellationToken cancellationToken)
@@ -258,12 +255,10 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
 
                     if (request.Mode is PlayoutBuildMode.Reset || (request.Mode != PlayoutBuildMode.Continue && hasChanges))
                     {
-                        _channelPreCacheService?.Invalidate(referenceData.Channel.Number);
                         _ffmpegSegmenterService?.PlayoutUpdated(referenceData.Channel.Number);
 
                         foreach (string mirrorChannelNumber in maybeMirrors)
                         {
-                            _channelPreCacheService?.Invalidate(mirrorChannelNumber);
                             _ffmpegSegmenterService?.PlayoutUpdated(mirrorChannelNumber);
                         }
                     }

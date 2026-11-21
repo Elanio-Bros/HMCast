@@ -1,14 +1,12 @@
 using System.Collections.Concurrent;
 using ErsatzTV.Core.Interfaces.FFmpeg;
-using ErsatzTV.Core.Interfaces.Streaming;
 using Microsoft.Extensions.Logging;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Core.FFmpeg;
 
 public class FFmpegSegmenterService(
-    ILogger<FFmpegSegmenterService> logger,
-    IChannelPreCacheService channelPreCacheService = null) : IFFmpegSegmenterService
+    ILogger<FFmpegSegmenterService> logger) : IFFmpegSegmenterService
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _startLocks = new();
     private readonly ConcurrentDictionary<string, Session> _sessionWorkers = new();
@@ -99,7 +97,6 @@ public class FFmpegSegmenterService(
 
     public async Task ReevaluateChannel(string channelNumber, CancellationToken cancellationToken)
     {
-        channelPreCacheService?.Invalidate(channelNumber);
         await StopChannel(channelNumber, cancellationToken);
     }
 
@@ -113,8 +110,6 @@ public class FFmpegSegmenterService(
 
     public void PlayoutUpdated(string channelNumber)
     {
-        channelPreCacheService?.Invalidate(channelNumber);
-
         if (TryGetWorker(channelNumber, out INextSessionWorker worker))
         {
             logger.LogInformation(
