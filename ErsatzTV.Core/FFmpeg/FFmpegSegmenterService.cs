@@ -15,7 +15,7 @@ public class FFmpegSegmenterService(
 
     public event EventHandler OnWorkersChanged;
 
-    public ICollection<IHlsSessionWorker> Workers => _sessionWorkers.Values.Select(session => session.Worker).ToList();
+    public ICollection<INextSessionWorker> Workers => _sessionWorkers.Values.Select(session => session.Worker).ToList();
 
     public async Task<IDisposable> LockForStart(string channelNumber, CancellationToken cancellationToken)
     {
@@ -24,7 +24,7 @@ public class FFmpegSegmenterService(
         return new StartLockReleaser(slim);
     }
 
-    public bool TryGetWorker(string channelNumber, out IHlsSessionWorker worker)
+    public bool TryGetWorker(string channelNumber, out INextSessionWorker worker)
     {
         bool found = _sessionWorkers.TryGetValue(channelNumber, out Session session);
         worker = session?.Worker;
@@ -33,7 +33,7 @@ public class FFmpegSegmenterService(
 
     public async Task<Either<BaseError, Unit>> WaitForReady(
         string channelNumber,
-        IHlsSessionWorker worker,
+        INextSessionWorker worker,
         int initialSegmentCount,
         TimeSpan startDeadline,
         CancellationToken cancellationToken)
@@ -60,7 +60,7 @@ public class FFmpegSegmenterService(
         return result;
     }
 
-    public bool TryAddWorker(string channelNumber, IHlsSessionWorker worker)
+    public bool TryAddWorker(string channelNumber, INextSessionWorker worker)
     {
         ArgumentNullException.ThrowIfNull(worker);
 
@@ -73,7 +73,7 @@ public class FFmpegSegmenterService(
         return result;
     }
 
-    public void RemoveWorker(string channelNumber, IHlsSessionWorker worker)
+    public void RemoveWorker(string channelNumber, INextSessionWorker worker)
     {
         if (_sessionWorkers.TryGetValue(channelNumber, out Session session) &&
             ReferenceEquals(session.Worker, worker) &&
@@ -88,7 +88,7 @@ public class FFmpegSegmenterService(
 
     public async Task<bool> StopChannel(string channelNumber, CancellationToken cancellationToken)
     {
-        if (TryGetWorker(channelNumber, out IHlsSessionWorker worker))
+        if (TryGetWorker(channelNumber, out INextSessionWorker worker))
         {
             await worker.Cancel(cancellationToken);
             return true;
@@ -105,7 +105,7 @@ public class FFmpegSegmenterService(
 
     public void TouchChannel(string channelNumber, string fileName)
     {
-        if (TryGetWorker(channelNumber, out IHlsSessionWorker worker))
+        if (TryGetWorker(channelNumber, out INextSessionWorker worker))
         {
             worker.Touch(fileName);
         }
@@ -115,7 +115,7 @@ public class FFmpegSegmenterService(
     {
         channelPreCacheService?.Invalidate(channelNumber);
 
-        if (TryGetWorker(channelNumber, out IHlsSessionWorker worker))
+        if (TryGetWorker(channelNumber, out INextSessionWorker worker))
         {
             logger.LogInformation(
                 "Playout has been updated for channel {ChannelNumber}, HLS segmenter will skip ahead to catch up",
@@ -125,9 +125,9 @@ public class FFmpegSegmenterService(
         }
     }
 
-    private sealed class Session(IHlsSessionWorker worker)
+    private sealed class Session(INextSessionWorker worker)
     {
-        public IHlsSessionWorker Worker { get; } = worker;
+        public INextSessionWorker Worker { get; } = worker;
         public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public volatile bool IsReady;
     }

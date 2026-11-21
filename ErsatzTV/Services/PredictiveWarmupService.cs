@@ -112,13 +112,14 @@ public class PredictiveWarmupService(
                 logger.LogDebug("No active worker for predictive channel {Channel}, triggering warmup session", channel.Number);
                 
                 IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-                var request = new ErsatzTV.Application.Streaming.StartFFmpegSession(
+                var request = new ErsatzTV.Application.Streaming.StartFFmpegNextSession(
                     channel.Number,
                     "segmenter",
                     "http",
                     "localhost:8409",
                     "",
-                    "");
+                    "",
+                    false);
                 
                 await mediator.Send(request, cancellationToken);
             }
@@ -143,13 +144,14 @@ public class PredictiveWarmupService(
                 logger.LogInformation("Checking Radio Burst for channel {ChannelNumber} up to {Next30s}", radio.Number, next30s);
                 // Trigger burst session proactively
                 IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-                var request = new ErsatzTV.Application.Streaming.StartFFmpegSession(
+                var request = new ErsatzTV.Application.Streaming.StartFFmpegNextSession(
                     radio.Number,
                     "segmenter",
                     "http",
                     "localhost:8409",
                     "",
-                    "");
+                    "",
+                    false);
                 
                 await mediator.Send(request, cancellationToken);
             }

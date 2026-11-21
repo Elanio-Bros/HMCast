@@ -62,7 +62,7 @@ public class GetGraphicsCanvasStreamHandler(
             }
 
             DateTimeOffset channelStartTime = contentStart;
-            if (ffmpegSegmenterService.TryGetWorker(request.ChannelNumber, out IHlsSessionWorker worker))
+            if (ffmpegSegmenterService.TryGetWorker(request.ChannelNumber, out INextSessionWorker worker))
             {
                 channelStartTime = worker.GetModel().StartedAt;
             }

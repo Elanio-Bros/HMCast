@@ -355,7 +355,6 @@ public class Startup
                     options.Conventions.Add(new RemoveHdhrConvention());
                 }
 
-                options.OutputFormatters.Insert(0, new ConcatPlaylistOutputFormatter());
                 options.OutputFormatters.Insert(0, new ChannelPlaylistOutputFormatter());
                 options.OutputFormatters.Insert(0, new ChannelGuideOutputFormatter());
                 options.OutputFormatters.Insert(0, new DeviceXmlOutputFormatter());
@@ -910,7 +909,6 @@ public class Startup
         services.AddSingleton<IScriptedPlayoutBuilderService, ScriptedPlayoutBuilderService>();
         services.AddSingleton<IFFmpegSegmenterService, FFmpegSegmenterService>();
         services.AddSingleton<ITempFilePool, TempFilePool>();
-        services.AddSingleton<IHlsPlaylistFilter, HlsPlaylistFilter>();
         services.AddSingleton<RecyclableMemoryStreamManager>();
         services.AddSingleton<SystemStartup>();
         services.AddSingleton(TimeProvider.System);
@@ -1017,11 +1015,9 @@ public class Startup
         services.AddScoped<IChannelConfigConverter, ChannelConfigConverter>();
         services.AddScoped<IDynamicPlayoutItemService, DynamicPlayoutItemService>();
 
-        services.AddScoped<IFFmpegProcessService, FFmpegLibraryProcessService>();
+        services.AddScoped<IImageResizerService, ImageResizerService>();
         services.AddScoped<IPipelineBuilderFactory, PipelineBuilderFactory>();
-        services.AddScoped<FFmpegProcessService>();
 
-        services.AddScoped<ISongVideoGenerator, SongVideoGenerator>();
         services.AddScoped<IMusicVideoCreditsGenerator, MusicVideoCreditsGenerator>();
         services.AddScoped<IGitHubApiClient, GitHubApiClient>();
         services.AddScoped<IHtmlSanitizer, HtmlSanitizer>(_ =>

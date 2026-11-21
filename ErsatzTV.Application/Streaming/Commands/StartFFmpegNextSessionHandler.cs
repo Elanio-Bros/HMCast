@@ -54,7 +54,7 @@ public class StartFFmpegNextSessionHandler(
         return await ready.MapAsync(async _ => await GetMultiVariantPlaylist(request));
     }
 
-    private async Task<Either<BaseError, IHlsSessionWorker>> CreateWorker(
+    private async Task<Either<BaseError, INextSessionWorker>> CreateWorker(
         StartFFmpegNextSession request,
         CancellationToken cancellationToken)
     {
@@ -120,9 +120,9 @@ public class StartFFmpegNextSessionHandler(
         if (!ffmpegSegmenterService.TryAddWorker(request.ChannelNumber, worker))
         {
             ((IDisposable)worker).Dispose();
-            if (ffmpegSegmenterService.TryGetWorker(request.ChannelNumber, out IHlsSessionWorker existing))
+            if (ffmpegSegmenterService.TryGetWorker(request.ChannelNumber, out INextSessionWorker existing))
             {
-                return Right<BaseError, IHlsSessionWorker>(existing);
+                return Right<BaseError, INextSessionWorker>(existing);
             }
 
             return new SessionEndedBeforeReady(request.ChannelNumber);
@@ -141,7 +141,7 @@ public class StartFFmpegNextSessionHandler(
                 },
                 TaskScheduler.Default);
 
-        return Right<BaseError, IHlsSessionWorker>(worker);
+        return Right<BaseError, INextSessionWorker>(worker);
     }
 
     private void PrepareTranscodeFolder(string channelNumber)

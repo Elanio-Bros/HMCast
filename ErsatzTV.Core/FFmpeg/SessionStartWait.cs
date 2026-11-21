@@ -6,7 +6,7 @@ public static class SessionStartWait
 {
     public static async Task<Either<BaseError, Unit>> ForReady(
         string channelNumber,
-        IHlsSessionWorker worker,
+        INextSessionWorker worker,
         Task runTask,
         int initialSegmentCount,
         TimeSpan startDeadline,

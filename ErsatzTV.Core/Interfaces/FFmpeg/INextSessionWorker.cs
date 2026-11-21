@@ -3,11 +3,10 @@ using ErsatzTV.Core.FFmpeg.Engine;
 
 namespace ErsatzTV.Core.Interfaces.FFmpeg;
 
-public interface IHlsSessionWorker : IDisposable
+public interface INextSessionWorker : IDisposable
 {
     Task Cancel(CancellationToken cancellationToken);
     void Touch(Option<string> fileName);
-    Task<Option<TrimPlaylistResult>> TrimPlaylist(DateTimeOffset filterBefore, CancellationToken cancellationToken);
     void PlayoutUpdated();
     HlsSessionModel GetModel();
     Task Run(string channelNumber, Option<TimeSpan> idleTimeout, CancellationToken incomingCancellationToken);

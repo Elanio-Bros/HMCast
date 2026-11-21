@@ -11,18 +11,18 @@ namespace ErsatzTV.Core.Interfaces.FFmpeg;
 
 public interface IFFmpegSegmenterService
 {
-    ICollection<IHlsSessionWorker> Workers { get; }
+    ICollection<INextSessionWorker> Workers { get; }
     event EventHandler OnWorkersChanged;
     Task<IDisposable> LockForStart(string channelNumber, CancellationToken cancellationToken);
-    bool TryGetWorker(string channelNumber, out IHlsSessionWorker worker);
+    bool TryGetWorker(string channelNumber, out INextSessionWorker worker);
     Task<Either<BaseError, Unit>> WaitForReady(
         string channelNumber,
-        IHlsSessionWorker worker,
+        INextSessionWorker worker,
         int initialSegmentCount,
         TimeSpan startDeadline,
         CancellationToken cancellationToken);
-    bool TryAddWorker(string channelNumber, IHlsSessionWorker worker);
-    void RemoveWorker(string channelNumber, IHlsSessionWorker worker);
+    bool TryAddWorker(string channelNumber, INextSessionWorker worker);
+    void RemoveWorker(string channelNumber, INextSessionWorker worker);
     bool IsActive(string channelNumber);
     Task<bool> StopChannel(string channelNumber, CancellationToken cancellationToken);
     Task ReevaluateChannel(string channelNumber, CancellationToken cancellationToken);

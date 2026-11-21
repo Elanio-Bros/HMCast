@@ -20,7 +20,7 @@ public class NextSessionWorker(
     ILocalFileSystem localFileSystem,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<NextSessionWorker> logger)
-    : IHlsSessionWorker
+    : INextSessionWorker
 {
     private readonly TimeSpan _checkpointThreshold = TimeSpan.FromMinutes(5);
 
@@ -85,17 +85,6 @@ public class NextSessionWorker(
         {
             fileSystem.File.SetLastWriteTimeUtc(_heartbeatFileName, DateTime.UtcNow);
         }
-    }
-
-    public Task<Option<TrimPlaylistResult>> TrimPlaylist(
-        DateTimeOffset filterBefore,
-        CancellationToken cancellationToken)
-    {
-        logger.LogWarning(
-            "Legacy path called for next session worker on channel {Number}; this is NOT supported",
-            _channelNumber);
-
-        return Task.FromResult(Option<TrimPlaylistResult>.None);
     }
 
     public void PlayoutUpdated()

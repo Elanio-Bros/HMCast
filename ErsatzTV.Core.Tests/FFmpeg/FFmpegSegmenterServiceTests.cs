@@ -19,13 +19,13 @@ public class FFmpegSegmenterServiceTests
     [Test]
     public void TryAddWorker_Should_Fail_For_Second_Worker_On_Same_Channel()
     {
-        IHlsSessionWorker first = Substitute.For<IHlsSessionWorker>();
-        IHlsSessionWorker second = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker first = Substitute.For<INextSessionWorker>();
+        INextSessionWorker second = Substitute.For<INextSessionWorker>();
 
         _service.TryAddWorker("1", first).ShouldBeTrue();
         _service.TryAddWorker("1", second).ShouldBeFalse();
 
-        _service.TryGetWorker("1", out IHlsSessionWorker actual).ShouldBeTrue();
+        _service.TryGetWorker("1", out INextSessionWorker actual).ShouldBeTrue();
         actual.ShouldBeSameAs(first);
     }
 
@@ -44,21 +44,21 @@ public class FFmpegSegmenterServiceTests
     [Test]
     public void RemoveWorker_Should_Ignore_A_Worker_That_Is_Not_Registered()
     {
-        IHlsSessionWorker current = Substitute.For<IHlsSessionWorker>();
-        IHlsSessionWorker stale = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker current = Substitute.For<INextSessionWorker>();
+        INextSessionWorker stale = Substitute.For<INextSessionWorker>();
 
         _service.TryAddWorker("1", current).ShouldBeTrue();
         _service.RemoveWorker("1", stale);
 
         _service.IsActive("1").ShouldBeTrue();
-        _service.TryGetWorker("1", out IHlsSessionWorker actual).ShouldBeTrue();
+        _service.TryGetWorker("1", out INextSessionWorker actual).ShouldBeTrue();
         actual.ShouldBeSameAs(current);
     }
 
     [Test]
     public void RemoveWorker_Should_Remove_Its_Own_Worker()
     {
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
 
         _service.TryAddWorker("1", worker).ShouldBeTrue();
         _service.RemoveWorker("1", worker);
@@ -70,8 +70,8 @@ public class FFmpegSegmenterServiceTests
     [Test]
     public void OnWorkersChanged_Should_Only_Fire_For_Effective_Changes()
     {
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
-        IHlsSessionWorker other = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
+        INextSessionWorker other = Substitute.For<INextSessionWorker>();
 
         var count = 0;
         _service.OnWorkersChanged += (_, _) => count++;
@@ -94,7 +94,7 @@ public class FFmpegSegmenterServiceTests
     public async Task WaitForReady_Should_Wait_Again_After_Interrupted_Startup(bool cancelRequest)
     {
         var playlist = new TaskCompletionSource();
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
         worker.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call => playlist.Task.WaitAsync(call.Arg<CancellationToken>()));
         _service.TryAddWorker("1", worker);
@@ -113,7 +113,7 @@ public class FFmpegSegmenterServiceTests
             (await first.WaitAsync(TimeSpan.FromSeconds(5))).IsLeft.ShouldBeTrue();
         }
 
-        _service.TryGetWorker("1", out IHlsSessionWorker existing).ShouldBeTrue();
+        _service.TryGetWorker("1", out INextSessionWorker existing).ShouldBeTrue();
         Task<Either<BaseError, Unit>> retry = _service.WaitForReady(
             "1", existing, 1, TimeSpan.FromSeconds(5), CancellationToken.None);
         retry.IsCompleted.ShouldBeFalse();
@@ -132,7 +132,7 @@ public class FFmpegSegmenterServiceTests
     public async Task WaitForReady_Should_Fail_When_Worker_Is_Removed_And_Not_Reuse_Readiness()
     {
         var playlist = new TaskCompletionSource();
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
         worker.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call => playlist.Task.WaitAsync(call.Arg<CancellationToken>()));
         _service.TryAddWorker("1", worker);
@@ -142,7 +142,7 @@ public class FFmpegSegmenterServiceTests
         _service.RemoveWorker("1", worker);
         (await waiting.WaitAsync(TimeSpan.FromSeconds(5))).IsLeft.ShouldBeTrue();
 
-        IHlsSessionWorker replacement = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker replacement = Substitute.For<INextSessionWorker>();
         replacement.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
         _service.TryAddWorker("1", replacement);

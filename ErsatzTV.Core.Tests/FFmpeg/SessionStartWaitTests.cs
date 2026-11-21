@@ -16,7 +16,7 @@ public class SessionStartWaitTests
     public async Task ForReady_Should_Succeed_When_The_Playlist_Becomes_Ready()
     {
         var wait = new TaskCompletionSource();
-        IHlsSessionWorker worker = WorkerWaiting(wait.Task, out _);
+        INextSessionWorker worker = WorkerWaiting(wait.Task, out _);
 
         var run = new TaskCompletionSource();
         Task<Either<BaseError, Unit>> ready = SessionStartWait.ForReady(
@@ -35,7 +35,7 @@ public class SessionStartWaitTests
     [Test]
     public async Task ForReady_Should_Fail_When_The_Run_Task_Ends_First()
     {
-        IHlsSessionWorker worker = WorkerWaiting(NeverReady(), out _);
+        INextSessionWorker worker = WorkerWaiting(NeverReady(), out _);
 
         var run = new TaskCompletionSource();
         Task<Either<BaseError, Unit>> ready = SessionStartWait.ForReady(
@@ -55,7 +55,7 @@ public class SessionStartWaitTests
     [Test]
     public async Task ForReady_Should_Stop_The_Wait_When_The_Run_Task_Ends_First()
     {
-        IHlsSessionWorker worker = WorkerWaiting(NeverReady(), out Func<CancellationToken> waitToken);
+        INextSessionWorker worker = WorkerWaiting(NeverReady(), out Func<CancellationToken> waitToken);
 
         var run = new TaskCompletionSource();
         Task<Either<BaseError, Unit>> ready = SessionStartWait.ForReady(
@@ -76,7 +76,7 @@ public class SessionStartWaitTests
     [Test]
     public async Task ForReady_Should_Fail_At_The_Deadline_When_The_Playlist_Never_Appears()
     {
-        IHlsSessionWorker worker = WorkerWaiting(NeverReady(), out _);
+        INextSessionWorker worker = WorkerWaiting(NeverReady(), out _);
 
         Either<BaseError, Unit> result = await SessionStartWait.ForReady(
                 "1",
@@ -93,7 +93,7 @@ public class SessionStartWaitTests
     [Test]
     public async Task ForReady_Should_Propagate_Cancellation_From_The_Request()
     {
-        IHlsSessionWorker worker = WorkerWaiting(NeverReady(), out _);
+        INextSessionWorker worker = WorkerWaiting(NeverReady(), out _);
 
         using var cts = new CancellationTokenSource();
         Task<Either<BaseError, Unit>> ready = SessionStartWait.ForReady(
@@ -115,12 +115,12 @@ public class SessionStartWaitTests
         result.Match(_ => string.Empty, error => error.Value);
 
     // returns a worker whose wait completes with `wait`, plus an accessor for the token it was given
-    private static IHlsSessionWorker WorkerWaiting(Task wait, out Func<CancellationToken> waitToken)
+    private static INextSessionWorker WorkerWaiting(Task wait, out Func<CancellationToken> waitToken)
     {
         CancellationToken captured = CancellationToken.None;
         waitToken = () => captured;
 
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
         worker.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {

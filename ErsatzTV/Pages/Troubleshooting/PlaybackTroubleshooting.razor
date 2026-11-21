@@ -71,15 +71,6 @@
             <MudDivider Class="mb-6"/>
             <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                 <div class="d-flex">
-                    <MudText>Streaming Engine</MudText>
-                </div>
-                <MudSelect @bind-Value="_streamingEngine" For="@(() => _streamingEngine)">
-                    <MudSelectItem Value="StreamingEngine.Legacy">Legacy</MudSelectItem>
-                    <MudSelectItem Value="StreamingEngine.Next">Next</MudSelectItem>
-                </MudSelect>
-            </MudStack>
-            <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                <div class="d-flex">
                     <MudText>FFmpeg Profile</MudText>
                 </div>
                 <MudSelect @bind-Value="_ffmpegProfileId" For="@(() => _ffmpegProfileId)">
@@ -230,7 +221,7 @@
     private readonly StreamingMode _streamingMode = StreamingMode.HttpLiveStreamingSegmenter;
     private int _ffmpegProfileId;
     private bool _channelMode;
-    private StreamingEngine _streamingEngine = StreamingEngine.Next;
+    private readonly StreamingEngine _streamingEngine = StreamingEngine.Next;
     private string _streamSelector;
     private bool _startFromBeginning;
     private int? _subtitleId;
@@ -418,7 +409,6 @@
             _start = DateTimeOffset.Now;
             _startString = _start.Value.ToString("G", _dtf);
             _startError = null;
-            _streamingEngine = channel.StreamingEngine;
             _ffmpegProfileId = channel.FFmpegProfileId;
             if (channel.StreamSelectorMode is ChannelStreamSelectorMode.Custom)
             {

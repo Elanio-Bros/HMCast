@@ -25,7 +25,7 @@ public class SessionStartCoordinatorTests
     public async Task Viewers_Should_Wait_Concurrently_And_Create_Only_One_Worker()
     {
         var playlist = new TaskCompletionSource();
-        IHlsSessionWorker worker = WaitingWorker(playlist.Task);
+        INextSessionWorker worker = WaitingWorker(playlist.Task);
         Task<Either<BaseError, Unit>> first = Start(worker);
         Task<Either<BaseError, Unit>> second = Start(worker);
 
@@ -44,25 +44,25 @@ public class SessionStartCoordinatorTests
     [Test]
     public async Task Existing_Worker_Ending_Should_Start_One_Replacement()
     {
-        IHlsSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
+        INextSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
         _service.TryAddWorker("1", existing);
-        IHlsSessionWorker replacement = WaitingWorker(Task.CompletedTask);
+        INextSessionWorker replacement = WaitingWorker(Task.CompletedTask);
         Task<Either<BaseError, Unit>> request = Start(replacement);
 
         _service.RemoveWorker("1", existing);
 
         (await request.WaitAsync(TimeSpan.FromSeconds(5))).IsRight.ShouldBeTrue();
         _created.ShouldBe(1);
-        _service.TryGetWorker("1", out IHlsSessionWorker current).ShouldBeTrue();
+        _service.TryGetWorker("1", out INextSessionWorker current).ShouldBeTrue();
         current.ShouldBeSameAs(replacement);
     }
 
     [Test]
     public async Task Recovery_Should_Use_Another_Viewers_Replacement()
     {
-        IHlsSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
+        INextSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
         _service.TryAddWorker("1", existing);
-        IHlsSessionWorker replacement = WaitingWorker(Task.CompletedTask);
+        INextSessionWorker replacement = WaitingWorker(Task.CompletedTask);
         Task<Either<BaseError, Unit>> request = Start(replacement);
 
         using (await _service.LockForStart("1", CancellationToken.None))
@@ -78,10 +78,10 @@ public class SessionStartCoordinatorTests
     [Test]
     public async Task Replacement_Ending_Should_Not_Cause_An_Unbounded_Restart_Loop()
     {
-        IHlsSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
+        INextSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
         _service.TryAddWorker("1", existing);
         var replacementWait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        IHlsSessionWorker replacement = WaitingWorker(new TaskCompletionSource().Task);
+        INextSessionWorker replacement = WaitingWorker(new TaskCompletionSource().Task);
         replacement.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -101,7 +101,7 @@ public class SessionStartCoordinatorTests
     [Test]
     public async Task Deadline_Should_Not_Restart_A_Running_Worker()
     {
-        IHlsSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
+        INextSessionWorker existing = WaitingWorker(new TaskCompletionSource().Task);
         _service.TryAddWorker("1", existing);
 
         Either<BaseError, Unit> result = await Start(existing, deadline: TimeSpan.FromMilliseconds(50))
@@ -117,7 +117,7 @@ public class SessionStartCoordinatorTests
     public async Task Canceling_One_Viewer_Should_Not_Cancel_Another_Viewers_Wait()
     {
         var playlist = new TaskCompletionSource();
-        IHlsSessionWorker worker = WaitingWorker(playlist.Task);
+        INextSessionWorker worker = WaitingWorker(playlist.Task);
         using var cts = new CancellationTokenSource();
         Task<Either<BaseError, Unit>> first = Start(worker, cts.Token);
         Task<Either<BaseError, Unit>> second = Start(worker);
@@ -131,7 +131,7 @@ public class SessionStartCoordinatorTests
     }
 
     private Task<Either<BaseError, Unit>> Start(
-        IHlsSessionWorker worker,
+        INextSessionWorker worker,
         CancellationToken cancellationToken = default,
         TimeSpan? deadline = null) =>
         SessionStartCoordinator.Start(
@@ -141,15 +141,15 @@ public class SessionStartCoordinatorTests
             {
                 _created++;
                 _service.TryAddWorker("1", worker).ShouldBeTrue();
-                return Task.FromResult(Right<BaseError, IHlsSessionWorker>(worker));
+                return Task.FromResult(Right<BaseError, INextSessionWorker>(worker));
             },
             1,
             deadline ?? TimeSpan.FromSeconds(5),
             cancellationToken);
 
-    private static IHlsSessionWorker WaitingWorker(Task playlist)
+    private static INextSessionWorker WaitingWorker(Task playlist)
     {
-        IHlsSessionWorker worker = Substitute.For<IHlsSessionWorker>();
+        INextSessionWorker worker = Substitute.For<INextSessionWorker>();
         worker.WaitForPlaylistSegments(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call => playlist.WaitAsync(call.Arg<CancellationToken>()));
         return worker;

@@ -36,11 +36,8 @@ public class PrepareTroubleshootingPlaybackHandler(
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
-    IFFmpegProcessService ffmpegProcessService,
     IFileSystem fileSystem,
     ILocalFileSystem localFileSystem,
-    ISongVideoGenerator songVideoGenerator,
-    IMusicVideoCreditsGenerator musicVideoCreditsGenerator,
     IEntityLocker entityLocker,
     IChannelConfigConverter channelConfigConverter,
     IPlayoutItemConverter playoutItemConverter,
@@ -99,32 +96,12 @@ public class PrepareTroubleshootingPlaybackHandler(
 
                     foreach (var channel in maybeChannel)
                     {
-                        Either<BaseError, PlayoutItemResult> result = request.StreamingEngine switch
-                        {
-                            StreamingEngine.Next => await GetNextChannelProcess(
-                                dbContext,
-                                request,
-                                channel,
-                                start,
-                                cancellationToken),
-                            _ => await mediator.Send(
-                                    new GetPlayoutItemProcessByChannelNumber(
-                                        channel.Number,
-                                        request.StreamingMode,
-                                        start,
-                                        StartAtZero: false,
-                                        HlsRealtime: false,
-                                        start,
-                                        TimeSpan.Zero,
-                                        TargetFramerate: Option<FrameRate>.None,
-                                        IsTroubleshooting: true,
-                                        request.FFmpegProfileId),
-                                    cancellationToken)
-                                .MapT(model => new PlayoutItemResult(
-                                    model.Process,
-                                    model.GraphicsEngineContext,
-                                    model.MediaItemId))
-                        };
+                        Either<BaseError, PlayoutItemResult> result = await GetNextChannelProcess(
+                            dbContext,
+                            request,
+                            channel,
+                            start,
+                            cancellationToken);
 
                         foreach (var error in result.LeftToSeq())
                         {
@@ -287,31 +264,14 @@ public class PrepareTroubleshootingPlaybackHandler(
                 }
             }
 
-            switch (request.StreamingEngine)
-            {
-                case StreamingEngine.Next:
-                    return await GetNextProcess(
-                        request,
-                        mediaItem,
-                        ffmpegProfile,
-                        channel,
-                        seek,
-                        duration,
-                        cancellationToken);
-                default:
-                    return await GetLegacyProcess(
-                        dbContext,
-                        request,
-                        mediaItem,
-                        mediaPath,
-                        ffmpegPath,
-                        ffprobePath,
-                        ffmpegProfile,
-                        channel,
-                        seek,
-                        duration,
-                        cancellationToken);
-            }
+            return await GetNextProcess(
+                request,
+                mediaItem,
+                ffmpegProfile,
+                channel,
+                seek,
+                duration,
+                cancellationToken);
         }
         catch (Exception ex)
         {
@@ -590,111 +550,6 @@ public class PrepareTroubleshootingPlaybackHandler(
             .HeadOrNone();
 
         return new PlayoutItemResult(command, Option<GraphicsEngineContext>.None, mediaItemId);
-    }
-
-    private async Task<Either<BaseError, PlayoutItemResult>> GetLegacyProcess(
-        TvContext dbContext,
-        PrepareTroubleshootingPlayback request,
-        MediaItem mediaItem,
-        string mediaPath,
-        string ffmpegPath,
-        string ffprobePath,
-        FFmpegProfile ffmpegProfile,
-        Channel channel,
-        TimeSpan seek,
-        TimeSpan duration,
-        CancellationToken cancellationToken)
-    {
-        MediaVersion version = mediaItem.GetHeadVersion();
-
-        string videoPath = mediaPath;
-        MediaVersion videoVersion = version;
-
-        if (mediaItem is Song song)
-        {
-            (videoPath, videoVersion) = await songVideoGenerator.GenerateSongVideo(
-                song,
-                channel,
-                ffmpegPath,
-                ffprobePath,
-                seed: null,
-                CancellationToken.None);
-        }
-
-        DateTimeOffset now = DateTimeOffset.Now;
-
-        // we cannot burst live input
-        bool hlsRealtime = mediaItem is RemoteStream { IsLive: true };
-
-        PlayoutItemResult playoutItemResult = await ffmpegProcessService.ForPlayoutItem(
-            ffmpegPath,
-            ffprobePath,
-            saveReports: true,
-            channel,
-            new MediaItemVideoVersion(mediaItem, videoVersion),
-            new MediaItemAudioVersion(mediaItem, version),
-            videoPath,
-            mediaPath,
-            settings => GetLegacySubtitles(mediaItem, channel, request, settings),
-            string.Empty,
-            string.Empty,
-            string.Empty,
-            SubtitleMode,
-            // graphics use elapsed item time; an in-point alone only seeks the media
-            now - seek,
-            now + duration,
-            now,
-            duration,
-            [],
-            ffmpegProfile.VaapiDisplay,
-            ffmpegProfile.VaapiDriver,
-            ffmpegProfile.VaapiDevice,
-            Option<int>.None,
-            hlsRealtime,
-            mediaItem is RemoteStream { IsLive: true } ? StreamInputKind.Live : StreamInputKind.Vod,
-            FillerKind.None,
-            inPoint: TimeSpan.Zero,
-            channelStartTime: now,
-            mediaSkips: null,
-            TimeSpan.Zero,
-            Option<FrameRate>.None,
-            FileSystemLayout.TranscodeTroubleshootingFolder,
-            _ => { },
-            canProxy: true,
-            cancellationToken: cancellationToken);
-
-        return playoutItemResult;
-    }
-
-    private async Task<List<Subtitle>> GetLegacySubtitles(
-        MediaItem mediaItem,
-        Channel channel,
-        PrepareTroubleshootingPlayback request,
-        FFmpegPlaybackSettings settings)
-    {
-        if (mediaItem is not MusicVideo musicVideo ||
-            channel.MusicVideoCreditsMode is not ChannelMusicVideoCreditsMode.GenerateSubtitles)
-        {
-            return await GetSubtitles(mediaItem, request);
-        }
-
-        Option<Subtitle> maybeSubtitle = await musicVideoCreditsGenerator.GenerateCreditsSubtitleFromTemplate(
-            musicVideo,
-            channel.FFmpegProfile,
-            settings.StreamSeek,
-            Path.Combine(
-                FileSystemLayout.MusicVideoCreditsTemplatesFolder,
-                $"{channel.MusicVideoCreditsTemplate}.sbntxt"));
-
-        foreach (Subtitle subtitle in maybeSubtitle)
-        {
-            _fileSystem.File.Copy(
-                subtitle.Path,
-                _fileSystem.Path.Combine(FileSystemLayout.TranscodeTroubleshootingFolder, "music-video-credits.ass"),
-                overwrite: true);
-        }
-
-        return maybeSubtitle.ToSeq().ToList();
     }
 
     private static async Task<List<Subtitle>> GetNextSubtitles(

@@ -1,11 +1,9 @@
 using CliWrap;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Images;
 using ErsatzTV.Core.Interfaces.Repositories;
 using Winista.Mime;
-using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Images;
 
@@ -14,16 +12,16 @@ public class
 {
     private static readonly MimeTypes MimeTypes = new();
     private readonly IConfigElementRepository _configElementRepository;
-    private readonly IFFmpegProcessService _ffmpegProcessService;
+    private readonly IImageResizerService _imageResizerService;
     private readonly IImageCache _imageCache;
 
     public GetCachedImagePathHandler(
         IImageCache imageCache,
-        IFFmpegProcessService ffmpegProcessService,
+        IImageResizerService imageResizerService,
         IConfigElementRepository configElementRepository)
     {
         _imageCache = imageCache;
-        _ffmpegProcessService = ffmpegProcessService;
+        _imageResizerService = imageResizerService;
         _configElementRepository = configElementRepository;
     }
 
@@ -71,7 +69,7 @@ public class
 
                     string originalPath = _imageCache.GetPathForImage(request.FileName, request.ArtworkKind, None);
 
-                    Command process = await _ffmpegProcessService.ResizeImage(
+                    Command process = await _imageResizerService.ResizeImage(
                         ffmpegPath,
                         originalPath,
                         withExtension,

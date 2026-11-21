@@ -60,15 +60,6 @@ public class InternalController : StreamingControllerBase
         _logger = logger;
     }
 
-    [HttpGet("ffmpeg/concat/{channelNumber}")]
-    public Task<IActionResult> GetConcatPlaylist(string channelNumber, [FromQuery] string mode = "ts-legacy") =>
-        _mediator.Send(
-                new GetConcatPlaylistByChannelNumber(Request.Scheme, Request.Host.ToString(), channelNumber, mode))
-            .ToActionResult();
-
-    [HttpGet("ffmpeg/stream/{channelNumber}")]
-    public Task<IActionResult> GetStream(string channelNumber) => GetTsLegacyStream(channelNumber);
-
     [HttpGet("ffmpeg/music-video-credits/{playoutItemId:int}")]
     public async Task<IActionResult> GetMusicVideoCredits(
         int playoutItemId,
@@ -101,14 +92,6 @@ public class InternalController : StreamingControllerBase
             !InternalUrlSigner.Verify(exp, sig, "song-background", $"{channelId}", $"{playoutItemId}"))
         {
             return NotFound();
-        }
-
-        Option<string> maybeSongBackground = await _mediator.Send(
-            new GetSongVideoBackgroundByPlayoutItemId(channelId, playoutItemId),
-            cancellationToken);
-        foreach (string songBackground in maybeSongBackground)
-        {
-            return new PhysicalFileResult(songBackground, "image/png");
         }
 
         string path = _fileSystem.Path.Combine(FileSystemLayout.ResourcesCacheFolder, "_song_background_1.png");
@@ -329,54 +312,6 @@ public class InternalController : StreamingControllerBase
                 _ => "application/x-subrip"
             };
 
-            if (seekToMs is > 0)
-            {
-                Either<BaseError, SeekTextSubtitleProcess> maybeProcess = await _mediator.Send(
-                    new GetSeekTextSubtitleProcess(pathAndCodec, TimeSpan.FromMilliseconds(seekToMs.Value)),
-                    cancellationToken);
-                foreach (SeekTextSubtitleProcess processModel in maybeProcess.RightToSeq())
-                {
-                    Command command = processModel.Process;
-
-                    _logger.LogDebug("ffmpeg text subtitle arguments {FFmpegArguments}", command.Arguments);
-
-                    var process = new FFmpegProcess
-                    {
-                        StartInfo = new ProcessStartInfo
-                        {
-                            FileName = command.TargetFilePath,
-                            Arguments = command.Arguments,
-                            RedirectStandardOutput = true,
-                            RedirectStandardError = false,
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        }
-                    };
-
-                    HttpContext.Response.RegisterForDispose(process);
-
-                    foreach ((string key, string value) in command.EnvironmentVariables)
-                    {
-                        process.StartInfo.Environment[key] = value;
-                    }
-
-                    process.Start();
-                    using var buffer = new MemoryStream();
-                    await process.StandardOutput.BaseStream.CopyToAsync(buffer, cancellationToken);
-                    await process.WaitForExitAsync(cancellationToken);
-
-                    byte[] bytes = buffer.ToArray();
-                    if (bytes.Length == 0)
-                    {
-                        return Content(EmptySubtitleDocument(mimeType), mimeType);
-                    }
-
-                    return File(bytes, mimeType);
-                }
-
-                return Content(EmptySubtitleDocument(mimeType), mimeType);
-            }
-
             if (pathAndCodec.Path.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 return new RedirectResult(pathAndCodec.Path);
@@ -538,25 +473,6 @@ public class InternalController : StreamingControllerBase
         }
 
         return false;
-    }
-
-    private async Task<IActionResult> GetTsLegacyStream(string channelNumber)
-    {
-        var request = new GetPlayoutItemProcessByChannelNumber(
-            channelNumber,
-            StreamingMode.TransportStream,
-            DateTimeOffset.Now,
-            false,
-            true,
-            DateTimeOffset.Now,
-            TimeSpan.Zero,
-            Option<FrameRate>.None,
-            IsTroubleshooting: false,
-            Option<int>.None);
-
-        Either<BaseError, PlayoutItemProcessModel> result = await _mediator.Send(request);
-
-        return GetProcessResponse(result, channelNumber, StreamingMode.TransportStream);
     }
 
     private static string EmptySubtitleDocument(string mimeType) => mimeType switch

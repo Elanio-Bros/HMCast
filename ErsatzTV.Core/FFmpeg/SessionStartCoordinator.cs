@@ -7,14 +7,14 @@ public static class SessionStartCoordinator
     public static async Task<Either<BaseError, Unit>> Start(
         IFFmpegSegmenterService service,
         string channelNumber,
-        Func<Task<Either<BaseError, IHlsSessionWorker>>> createWorker,
+        Func<Task<Either<BaseError, INextSessionWorker>>> createWorker,
         int initialSegmentCount,
         TimeSpan startDeadline,
         CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
-            IHlsSessionWorker worker;
+            INextSessionWorker worker;
             bool existing;
             using (await service.LockForStart(channelNumber, cancellationToken))
             {
@@ -25,7 +25,7 @@ public static class SessionStartCoordinator
                 }
                 else
                 {
-                    Either<BaseError, IHlsSessionWorker> created = await createWorker();
+                    Either<BaseError, INextSessionWorker> created = await createWorker();
                     if (created.IsLeft)
                     {
                         return created.LeftToSeq().Head();
