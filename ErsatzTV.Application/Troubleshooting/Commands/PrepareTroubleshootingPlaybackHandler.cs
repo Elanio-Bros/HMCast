@@ -352,7 +352,7 @@ public class PrepareTroubleshootingPlaybackHandler(
         {
             var playout = new Core.Next.Playout
             {
-                Version = PlayoutItemConverter.PlayoutVersion,
+                Version = Core.Next.NextConstants.PlayoutVersion,
                 Items = [nextPlayoutItem]
             };
 
@@ -481,7 +481,7 @@ public class PrepareTroubleshootingPlaybackHandler(
             windowItems.Add(new DynamicPlayoutItem { Start = cursor, Finish = windowFinish });
         }
 
-        var playout = new Core.Next.Playout { Version = PlayoutItemConverter.PlayoutVersion, Items = [] };
+        var playout = new Core.Next.Playout { Version = Core.Next.NextConstants.PlayoutVersion, Items = [] };
         foreach (PlayoutItem playoutItem in windowItems)
         {
             Option<Core.Next.PlayoutItem> maybeNextPlayoutItem = await playoutItemConverter.ToNext(

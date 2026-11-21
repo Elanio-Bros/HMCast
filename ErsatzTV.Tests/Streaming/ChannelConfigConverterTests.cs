@@ -4,6 +4,7 @@ using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Next;
 using ErsatzTV.Core.Next.Config;
 using LanguageExt;
 using NUnit.Framework;
@@ -93,7 +94,8 @@ public class ChannelConfigConverterTests
 
         ChannelConfig config = await Convert(profile);
 
-        config.Version.ShouldBe(ChannelConfigConverter.ChannelConfigVersion);
+        config.Version.ShouldBe(NextConstants.ChannelConfigVersion);
+        config.Version.ShouldBe("https://ersatztv.org/channel/version/0.1.2");
         config.Normalization.Audio.Mode.ShouldBe(StreamMode.Copy);
         config.Normalization.Audio.Format.ShouldBe(AudioFormat.Aac);
         config.Normalization.Video.Mode.ShouldBe(StreamMode.Copy);
