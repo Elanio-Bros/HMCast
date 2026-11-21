@@ -518,7 +518,6 @@ public class PlayoutItemConverter(
             maybeAudioStream =
                 await ffmpegStreamSelector.SelectAudioStream(
                     audioVersion,
-                    channel.StreamingMode,
                     channel,
                     preferredAudioLanguage,
                     preferredAudioTitle,

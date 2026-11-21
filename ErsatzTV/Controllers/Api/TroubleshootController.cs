@@ -38,11 +38,7 @@ public class TroubleshootController(
         [FromQuery]
         int channel,
         [FromQuery]
-        StreamingEngine streamingEngine,
-        [FromQuery]
         int ffmpegProfile,
-        [FromQuery]
-        StreamingMode streamingMode,
         [FromQuery]
         string streamSelector,
         [FromQuery]
@@ -70,10 +66,8 @@ public class TroubleshootController(
             Either<BaseError, PlayoutItemResult> result = await mediator.Send(
                 new PrepareTroubleshootingPlayback(
                     sessionId,
-                    streamingMode,
                     mediaItem,
                     channel,
-                    streamingEngine,
                     ffmpegProfile,
                     streamSelector,
                     subtitleId,
@@ -106,7 +100,6 @@ public class TroubleshootController(
                 await channelWriter.WriteAsync(
                     new StartTroubleshootingPlayback(
                         sessionId,
-                        streamingEngine,
                         streamSelector,
                         musicVideoCreditsTemplate,
                         playoutItemResult,
@@ -149,27 +142,9 @@ public class TroubleshootController(
                         break;
                     }
 
-                    if (streamingEngine is StreamingEngine.Next)
+                    if (fileSystem.File.Exists(readyFileName))
                     {
-                        if (fileSystem.File.Exists(readyFileName))
-                        {
-                            hasSegments = true;
-                        }
-                    }
-                    else
-                    {
-                        string[] segmentFiles = streamingMode switch
-                        {
-                            // StreamingMode.HttpLiveStreamingSegmenter => Directory.GetFiles(
-                            //     FileSystemLayout.TranscodeTroubleshootingFolder,
-                            //     "*.m4s"),
-                            _ => Directory.GetFiles(FileSystemLayout.TranscodeTroubleshootingFolder, "*.ts")
-                        };
-
-                        if (segmentFiles.Length >= initialSegmentCount)
-                        {
-                            hasSegments = true;
-                        }
+                        hasSegments = true;
                     }
                 }
 

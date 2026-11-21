@@ -88,12 +88,6 @@ namespace ErsatzTV.Locals.Pages {
             }
         }
         
-        internal static string LabelStreamingMode {
-            get {
-                return ResourceManager.GetString("LabelStreamingMode", resourceCulture);
-            }
-        }
-        
         internal static string LabelFFmpegProfile {
             get {
                 return ResourceManager.GetString("LabelFFmpegProfile", resourceCulture);

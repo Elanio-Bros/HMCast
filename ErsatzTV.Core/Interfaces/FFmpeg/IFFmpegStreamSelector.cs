@@ -12,7 +12,6 @@ public interface IFFmpegStreamSelector
 
     Task<Option<Domain.MediaStream>> SelectAudioStream(
         MediaItemAudioVersion version,
-        StreamingMode streamingMode,
         Channel channel,
         string preferredAudioLanguage,
         string preferredAudioTitle,

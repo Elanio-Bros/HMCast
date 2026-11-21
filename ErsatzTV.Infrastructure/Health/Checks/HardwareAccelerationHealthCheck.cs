@@ -87,7 +87,6 @@ public class HardwareAccelerationHealthCheck : BaseHealthCheck, IHardwareAcceler
         await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
         List<Channel> badChannels = await dbContext.Channels
-            .Filter(c => c.StreamingMode != StreamingMode.HttpLiveStreamingDirect)
             .Filter(c => !accelerationKinds.Contains(c.FFmpegProfile.HardwareAcceleration))
             .ToListAsync();
 

@@ -147,16 +147,7 @@ public class UpdateChannelHandler(
 
         c.MirrorSourceChannelId = update.MirrorSourceChannelId;
         c.PlayoutOffset = update.PlayoutOffset;
-        c.StreamingEngine = update.StreamingEngine;
         c.NextEngineTextSubtitleMode = update.NextEngineTextSubtitleMode;
-        c.StreamingMode = update.StreamingMode;
-
-        if (c.StreamingEngine is StreamingEngine.Next &&
-            c.StreamingMode is not StreamingMode.HttpLiveStreamingSegmenter &&
-            c.StreamingMode is not StreamingMode.TransportStreamHybrid)
-        {
-            c.StreamingMode = StreamingMode.HttpLiveStreamingSegmenter;
-        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

@@ -17,9 +17,7 @@ public class Channel
     public int FFmpegProfileId { get; set; }
     public FFmpegProfile FFmpegProfile { get; set; }
     public double? SlugSeconds { get; set; }
-    public StreamingEngine StreamingEngine { get; set; }
     public NextEngineTextSubtitleMode NextEngineTextSubtitleMode { get; set; }
-    public StreamingMode StreamingMode { get; set; }
     public List<Playout> Playouts { get; set; }
     public List<Artwork> Artwork { get; set; }
     public ChannelStreamSelectorMode StreamSelectorMode { get; set; }

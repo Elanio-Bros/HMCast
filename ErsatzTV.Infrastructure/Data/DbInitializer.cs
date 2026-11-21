@@ -221,8 +221,6 @@ public static class DbInitializer
                 Number = "1",
                 Name = "HMCast",
                 FFmpegProfile = fhdProfile,
-                StreamingEngine = StreamingEngine.Next,
-                StreamingMode = StreamingMode.TransportStreamHybrid,
                 Mode = ChannelMode.Television,
                 IsEnabled = true,
                 ShowInEpg = true

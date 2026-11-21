@@ -201,8 +201,7 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
             {
                 List<string> channelNumbers = await dbContext.Channels
                     .AsNoTracking()
-                    .Where(c => c.StreamingEngine == StreamingEngine.Next &&
-                                c.Playouts.Any(p => playoutIdsToCheck.Contains(p.Id)))
+                    .Where(c => c.Playouts.Any(p => playoutIdsToCheck.Contains(p.Id)))
                     .Select(c => c.Number)
                     .ToListAsync(cancellationToken);
 

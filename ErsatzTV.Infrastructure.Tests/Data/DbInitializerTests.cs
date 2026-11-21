@@ -132,8 +132,6 @@ public class DbInitializerTests
         ch.Number.ShouldBe("1");
         ch.Mode.ShouldBe(ChannelMode.Television);
         ch.FFmpegProfile.Name.ShouldBe("1080p FHD");
-        ch.StreamingEngine.ShouldBe(StreamingEngine.Next);
-        ch.StreamingMode.ShouldBe(StreamingMode.TransportStreamHybrid);
         ch.IsEnabled.ShouldBeTrue();
     }
 

@@ -136,13 +136,6 @@ public class StartTroubleshootingPlaybackHandler(
                     cancellationToken);
             }
 
-            if (request.StreamingEngine is StreamingEngine.Legacy)
-            {
-                logger.LogDebug(
-                    "ffmpeg troubleshooting arguments {FFmpegArguments}",
-                    request.PlayoutItemResult.Process.Arguments);
-            }
-
             Option<Pipe> maybePipe = Option<Pipe>.None;
             var progressParser = new FFmpegProgress();
             int exitCode = -1;
@@ -168,13 +161,8 @@ public class StartTroubleshootingPlaybackHandler(
                         linkedCts.Token);
                 }
 
-                var outputPipe = request.StreamingEngine is StreamingEngine.Legacy
-                    ? PipeTarget.ToDelegate(progressParser.ParseLine)
-                    : PipeTarget.ToDelegate(l => NextLogger.LogNextLine(l, logger));
-
-                var errorPipe = request.StreamingEngine is StreamingEngine.Legacy
-                    ? PipeTarget.Null
-                    : PipeTarget.ToDelegate(l => NextLogger.LogNextLine(l, logger));
+                var outputPipe = PipeTarget.ToDelegate(l => NextLogger.LogNextLine(l, logger));
+                var errorPipe = PipeTarget.ToDelegate(l => NextLogger.LogNextLine(l, logger));
 
                 CommandResult commandResult = await processWithPipe
                     .WithWorkingDirectory(FileSystemLayout.TranscodeTroubleshootingFolder)
@@ -185,29 +173,24 @@ public class StartTroubleshootingPlaybackHandler(
 
                 exitCode = commandResult.ExitCode;
 
-                string processName = request.StreamingEngine is StreamingEngine.Legacy
-                    ? "ffmpeg"
-                    : "ersatztv-channel";
+                const string processName = "ersatztv-channel";
 
                 logger.LogDebug(
                     "Troubleshooting playback ({ProcessName}) completed with exit code {ExitCode}",
                     processName,
                     exitCode);
 
-                if (request.StreamingEngine is StreamingEngine.Next)
+                foreach (string dir in localFileSystem.ListSubdirectories(
+                             FileSystemLayout.TranscodeTroubleshootingFolder))
                 {
-                    foreach (string dir in localFileSystem.ListSubdirectories(
-                                 FileSystemLayout.TranscodeTroubleshootingFolder))
+                    foreach (string file in localFileSystem.ListFiles(dir, "ffreport.log"))
                     {
-                        foreach (string file in localFileSystem.ListFiles(dir, "ffreport.log"))
+                        foreach (string line in await fileSystem.File.ReadAllLinesAsync(file, cancellationToken))
                         {
-                            foreach (string line in await fileSystem.File.ReadAllLinesAsync(file, cancellationToken))
-                            {
-                                progressParser.ParseLine(line);
-                            }
-
-                            break;
+                            progressParser.ParseLine(line);
                         }
+
+                        break;
                     }
                 }
 

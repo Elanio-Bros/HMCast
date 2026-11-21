@@ -71,7 +71,6 @@ public class ChannelTimelineIntegrationTests
             Number = "1.1",
             Name = "Test Unified Channel",
             FFmpegProfileId = 1,
-            StreamingMode = StreamingMode.HttpLiveStreamingSegmenter,
             Mode = ChannelMode.Television
         };
         await dbContext.Channels.AddAsync(_testChannel);

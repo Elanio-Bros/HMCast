@@ -218,10 +218,8 @@
     private readonly List<string> _musicVideoCreditsTemplates = [];
     private string _title;
     private MediaItemInfo _info;
-    private readonly StreamingMode _streamingMode = StreamingMode.HttpLiveStreamingSegmenter;
     private int _ffmpegProfileId;
     private bool _channelMode;
-    private readonly StreamingEngine _streamingEngine = StreamingEngine.Next;
     private string _streamSelector;
     private bool _startFromBeginning;
     private int? _subtitleId;
@@ -318,7 +316,6 @@
         var queryString = new List<KeyValuePair<string, string>>
         {
             new("ffmpegProfile", _ffmpegProfileId.ToString()),
-            new("streamingMode", ((int)_streamingMode).ToString()),
         };
 
         if (_channelMode)
@@ -356,8 +353,6 @@
         {
             queryString.Add(new KeyValuePair<string, string>("subtitleId", _subtitleId.Value.ToString()));
         }
-
-        queryString.Add(new KeyValuePair<string, string>("streamingEngine", _streamingEngine.ToString()));
 
         string uriWithQuery = QueryHelpers.AddQueryString(apiUri, queryString);
         // the playlist has no endlist until ffmpeg finishes, so hls.js would otherwise start at the live edge

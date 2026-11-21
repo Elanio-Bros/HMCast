@@ -6,7 +6,6 @@ namespace ErsatzTV.Application.Troubleshooting;
 
 public record StartTroubleshootingPlayback(
     Guid SessionId,
-    StreamingEngine StreamingEngine,
     string StreamSelector,
     string MusicVideoCreditsTemplate,
     PlayoutItemResult PlayoutItemResult,

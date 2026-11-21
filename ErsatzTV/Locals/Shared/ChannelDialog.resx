@@ -47,27 +47,6 @@
     <data name="Label_ShowInEpg" xml:space="preserve">
         <value>Show in Electronic Program Guide (EPG)</value>
     </data>
-    <data name="Label_StreamingEngine" xml:space="preserve">
-        <value>Streaming Engine</value>
-    </data>
-    <data name="StreamingEngine_Legacy" xml:space="preserve">
-        <value>Legacy</value>
-    </data>
-    <data name="StreamingEngine_Next" xml:space="preserve">
-        <value>Next</value>
-    </data>
-    <data name="Label_StreamingMode" xml:space="preserve">
-        <value>Streaming Mode</value>
-    </data>
-    <data name="StreamingMode_TransportStreamHybrid" xml:space="preserve">
-        <value>Hybrid MPEG-TS</value>
-    </data>
-    <data name="StreamingMode_HttpLiveStreamingSegmenter" xml:space="preserve">
-        <value>HLS Segmenter</value>
-    </data>
-    <data name="StreamingMode_HttpLiveStreamingDirect" xml:space="preserve">
-        <value>HLS Direct</value>
-    </data>
     <data name="Label_FFmpegProfile" xml:space="preserve">
         <value>FFmpeg Profile</value>
     </data>

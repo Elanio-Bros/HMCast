@@ -211,9 +211,7 @@ public class CustomStreamSelector(IFileSystem fileSystem, ILogger<CustomStreamSe
                             }
                         }
 
-                        // HLS Direct doesn't need to extract
-                        if (channel.StreamingMode != StreamingMode.HttpLiveStreamingDirect &&
-                            subtitle.SubtitleKind is SubtitleKind.Embedded && !subtitle.IsImage &&
+                        if (subtitle.SubtitleKind is SubtitleKind.Embedded && !subtitle.IsImage &&
                             !subtitle.IsExtracted)
                         {
                             candidateSubtitles.Remove(subtitle);

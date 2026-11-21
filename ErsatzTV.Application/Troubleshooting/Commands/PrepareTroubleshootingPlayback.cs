@@ -6,10 +6,8 @@ namespace ErsatzTV.Application.Troubleshooting;
 
 public record PrepareTroubleshootingPlayback(
     Guid SessionId,
-    StreamingMode StreamingMode,
     int MediaItemId,
     int ChannelId,
-    StreamingEngine StreamingEngine,
     int FFmpegProfileId,
     string StreamSelector,
     int? SubtitleId,

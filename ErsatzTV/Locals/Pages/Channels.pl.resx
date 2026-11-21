@@ -32,9 +32,6 @@
     <data name="LabelLanguage" xml:space="preserve">
         <value>Język</value>
     </data>
-    <data name="LabelStreamingMode" xml:space="preserve">
-        <value>Tryb</value>
-    </data>
     <data name="LabelFFmpegProfile" xml:space="preserve">
         <value>Profil FFmpeg</value>
     </data>

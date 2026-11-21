@@ -16,8 +16,7 @@ public abstract class StreamingControllerBase(IGraphicsEngine graphicsEngine, IL
 {
     protected IActionResult GetProcessResponse(
         Either<BaseError, PlayoutItemProcessModel> result,
-        string channelNumber,
-        StreamingMode mode)
+        string channelNumber)
     {
         foreach (BaseError error in result.LeftToSeq())
         {

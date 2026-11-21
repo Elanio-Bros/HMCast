@@ -20,9 +20,5 @@ public class LineupItem
     public string GuideNumber => _channel.Number;
     public string GuideName => _channel.Name;
 
-    public string URL => _channel.StreamingMode switch
-    {
-        StreamingMode.TransportStream => $"{_scheme}://{_host}/iptv/hdhr/channel/{_channel.Number}.ts?mode=ts-legacy",
-        _ => $"{_scheme}://{_host}/iptv/hdhr/channel/{_channel.Number}.ts"
-    };
+    public string URL => $"{_scheme}://{_host}/iptv/hdhr/channel/{_channel.Number}.ts";
 }

@@ -24,9 +24,7 @@ internal static class Mapper
             channel.PlayoutMode,
             channel.MirrorSourceChannelId,
             channel.PlayoutOffset,
-            channel.StreamingEngine,
             channel.NextEngineTextSubtitleMode,
-            channel.StreamingMode,
             playoutCount,
             channel.PreferredSubtitleLanguageCode,
             channel.SubtitleMode,
@@ -52,7 +50,7 @@ internal static class Mapper
             channel.Name,
             channel.FFmpegProfile.Name,
             channel.PreferredAudioLanguageCode,
-            GetStreamingMode(channel));
+            "HLS Segmenter");
 
     internal static ResolutionViewModel ProjectToViewModel(Resolution resolution) =>
         new(resolution.Height, resolution.Width);
@@ -82,14 +80,4 @@ internal static class Mapper
 
         return ArtworkContentTypeModel.None;
     }
-
-    private static string GetStreamingMode(Channel channel) =>
-        channel.StreamingMode switch
-        {
-            StreamingMode.TransportStream => "MPEG-TS (Legacy)",
-            StreamingMode.TransportStreamHybrid => "MPEG-TS",
-            StreamingMode.HttpLiveStreamingDirect => "HLS Direct",
-            StreamingMode.HttpLiveStreamingSegmenter => "HLS Segmenter",
-            _ => throw new ArgumentOutOfRangeException(nameof(channel))
-        };
 }

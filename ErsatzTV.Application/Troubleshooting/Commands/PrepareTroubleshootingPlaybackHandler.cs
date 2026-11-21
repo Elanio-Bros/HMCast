@@ -217,8 +217,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                 Name = "ETV",
                 Number = FileSystemLayout.TranscodeTroubleshootingChannel,
                 FFmpegProfile = ffmpegProfile,
-                StreamingEngine = request.StreamingEngine,
-                StreamingMode = request.StreamingMode,
                 StreamSelectorMode = ChannelStreamSelectorMode.Troubleshooting,
                 SubtitleMode = SubtitleMode
                 //SongVideoMode = ChannelSongVideoMode.WithProgress

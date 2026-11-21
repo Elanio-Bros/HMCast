@@ -32,9 +32,6 @@
     <data name="LabelLanguage" xml:space="preserve">
         <value>Idioma</value>
     </data>
-    <data name="LabelStreamingMode" xml:space="preserve">
-        <value>Modo</value>
-    </data>
     <data name="LabelFFmpegProfile" xml:space="preserve">
         <value>Perfil FFmpeg</value>
     </data>
@@ -73,12 +70,6 @@
     </data>
     <data name="ButtonDeleteChannelHelp" xml:space="preserve">
         <value>Excluir Canal</value>
-    </data>
-    <data name="LabelLegacyEngineWarning" xml:space="preserve">
-        <value>O motor legado de streaming será descontinuado. Por favor, migre este canal para o motor Next:</value>
-    </data>
-    <data name="LabelLegacyEngineReport" xml:space="preserve">
-        <value>Relatar problema no motor Next</value>
     </data>
     <data name="Badge_Mode_Radio" xml:space="preserve">
         <value>Rádio</value>

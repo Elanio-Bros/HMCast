@@ -70,7 +70,6 @@ public class FFmpegStreamSelectorTests
 
             Option<MediaStream> selectedStream = await selector.SelectAudioStream(
                 audioVersion,
-                StreamingMode.TransportStream,
                 channel,
                 "jpn",
                 "Whatever",
@@ -133,7 +132,6 @@ public class FFmpegStreamSelectorTests
 
             Option<MediaStream> selectedStream = await selector.SelectAudioStream(
                 audioVersion,
-                StreamingMode.TransportStream,
                 channel,
                 null,
                 channel.PreferredAudioTitle,
@@ -203,7 +201,6 @@ public class FFmpegStreamSelectorTests
         [Test]
         [CancelAfter(1000)]
         public async Task Should_Skip_Unextracted_Embedded_Text_Subtitle(
-            [Values] StreamingEngine streamingEngine,
             CancellationToken cancellationToken)
         {
             var subtitles = new List<Subtitle>
@@ -214,7 +211,6 @@ public class FFmpegStreamSelectorTests
 
             Option<Subtitle> selected = await Select(
                 subtitles,
-                streamingEngine,
                 useEmbeddedSubtitles: true,
                 cancellationToken);
 
@@ -224,7 +220,6 @@ public class FFmpegStreamSelectorTests
         [Test]
         [CancelAfter(1000)]
         public async Task Should_Select_Extracted_Embedded_Text_Subtitle(
-            [Values] StreamingEngine streamingEngine,
             CancellationToken cancellationToken)
         {
             var subtitles = new List<Subtitle>
@@ -235,7 +230,6 @@ public class FFmpegStreamSelectorTests
 
             Option<Subtitle> selected = await Select(
                 subtitles,
-                streamingEngine,
                 useEmbeddedSubtitles: true,
                 cancellationToken);
 
@@ -245,14 +239,12 @@ public class FFmpegStreamSelectorTests
         [Test]
         [CancelAfter(1000)]
         public async Task Should_Select_Unextracted_Embedded_Image_Subtitle(
-            [Values] StreamingEngine streamingEngine,
             CancellationToken cancellationToken)
         {
             var subtitles = new List<Subtitle> { EmbeddedImage(), Sidecar() };
 
             Option<Subtitle> selected = await Select(
                 subtitles,
-                streamingEngine,
                 useEmbeddedSubtitles: true,
                 cancellationToken);
 
@@ -262,7 +254,6 @@ public class FFmpegStreamSelectorTests
         [Test]
         [CancelAfter(1000)]
         public async Task Should_Ignore_Embedded_Subtitles_When_Disabled(
-            [Values] StreamingEngine streamingEngine,
             CancellationToken cancellationToken)
         {
             var subtitles = new List<Subtitle>
@@ -274,7 +265,6 @@ public class FFmpegStreamSelectorTests
 
             Option<Subtitle> selected = await Select(
                 subtitles,
-                streamingEngine,
                 useEmbeddedSubtitles: false,
                 cancellationToken);
 
@@ -311,15 +301,10 @@ public class FFmpegStreamSelectorTests
 
         private static async Task<Option<Subtitle>> Select(
             List<Subtitle> subtitles,
-            StreamingEngine streamingEngine,
             bool useEmbeddedSubtitles,
             CancellationToken cancellationToken)
         {
-            var channel = new Channel(Guid.NewGuid())
-            {
-                StreamingEngine = streamingEngine,
-                StreamingMode = StreamingMode.TransportStreamHybrid
-            };
+            var channel = new Channel(Guid.NewGuid());
 
             IConfigElementRepository configElementRepository = Substitute.For<IConfigElementRepository>();
             configElementRepository

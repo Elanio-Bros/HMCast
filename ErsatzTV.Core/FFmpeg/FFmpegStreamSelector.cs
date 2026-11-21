@@ -44,26 +44,12 @@ public class FFmpegStreamSelector : IFFmpegStreamSelector
 
     public async Task<Option<MediaStream>> SelectAudioStream(
         MediaItemAudioVersion version,
-        StreamingMode streamingMode,
         Channel channel,
         string preferredAudioLanguage,
         string preferredAudioTitle,
         bool shouldLogMessages,
         CancellationToken cancellationToken)
     {
-        if (streamingMode == StreamingMode.HttpLiveStreamingDirect &&
-            string.IsNullOrWhiteSpace(preferredAudioLanguage) && string.IsNullOrWhiteSpace(preferredAudioTitle))
-        {
-            if (shouldLogMessages)
-            {
-                _logger.LogDebug(
-                    "Channel {Number} is HLS Direct with no preferred audio language or title; using all audio streams",
-                    channel.Number);
-            }
-
-            return None;
-        }
-
         string language = (preferredAudioLanguage ?? string.Empty).ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(language))
         {
@@ -198,34 +184,31 @@ public class FFmpegStreamSelector : IFFmpegStreamSelector
         }
 
         // next also requires embedded text subtitles to be extracted
-        if (channel.StreamingMode is not StreamingMode.HttpLiveStreamingDirect)
+        foreach (Subtitle subtitle in candidateSubtitles
+                     .Filter(s => s.SubtitleKind is SubtitleKind.Embedded && !s.IsImage)
+                     .ToList())
         {
-            foreach (Subtitle subtitle in candidateSubtitles
-                         .Filter(s => s.SubtitleKind is SubtitleKind.Embedded && !s.IsImage)
-                         .ToList())
+            if (!subtitle.IsExtracted)
             {
-                if (!subtitle.IsExtracted)
+                if (shouldLogMessages)
                 {
-                    if (shouldLogMessages)
-                    {
-                        _logger.LogDebug(
-                            "Ignoring embedded subtitle with index {Index} that has not been extracted",
-                            subtitle.StreamIndex);
-                    }
-
-                    candidateSubtitles.Remove(subtitle);
+                    _logger.LogDebug(
+                        "Ignoring embedded subtitle with index {Index} that has not been extracted",
+                        subtitle.StreamIndex);
                 }
-                else if (string.IsNullOrWhiteSpace(subtitle.Path))
+
+                candidateSubtitles.Remove(subtitle);
+            }
+            else if (string.IsNullOrWhiteSpace(subtitle.Path))
+            {
+                if (shouldLogMessages)
                 {
-                    if (shouldLogMessages)
-                    {
-                        _logger.LogDebug(
-                            "BUG: ignoring embedded subtitle with index {Index} that is missing a path",
-                            subtitle.StreamIndex);
-                    }
-
-                    candidateSubtitles.Remove(subtitle);
+                    _logger.LogDebug(
+                        "BUG: ignoring embedded subtitle with index {Index} that is missing a path",
+                        subtitle.StreamIndex);
                 }
+
+                candidateSubtitles.Remove(subtitle);
             }
         }
 

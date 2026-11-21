@@ -361,9 +361,6 @@ public class CustomStreamSelectorTests
                 .WithFile(TestFileName).Which(f => f.HasStringContent(YAML));
             var streamSelector = new CustomStreamSelector(fileSystem, _logger);
 
-            _channel.StreamingEngine = StreamingEngine.Next;
-            _channel.StreamingMode = StreamingMode.HttpLiveStreamingSegmenter;
-
             StreamSelectorResult result = await streamSelector.SelectStreams(
                 _channel,
                 DateTimeOffset.Now,

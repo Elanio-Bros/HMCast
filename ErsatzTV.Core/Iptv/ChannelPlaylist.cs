@@ -10,6 +10,7 @@ public class ChannelPlaylist
     private readonly string _baseUrl;
     private readonly List<Channel> _channels;
     private readonly string _host;
+    private readonly string _mode;
     private readonly string _scheme;
     private readonly string _userAgent;
 
@@ -20,11 +21,24 @@ public class ChannelPlaylist
         List<Channel> channels,
         string userAgent,
         string accessToken)
+        : this(scheme, host, baseUrl, channels, "mixed", userAgent, accessToken)
+    {
+    }
+
+    public ChannelPlaylist(
+        string scheme,
+        string host,
+        string baseUrl,
+        List<Channel> channels,
+        string mode,
+        string userAgent,
+        string accessToken)
     {
         _scheme = scheme;
         _host = host;
         _baseUrl = baseUrl;
         _channels = channels;
+        _mode = mode;
         _userAgent = userAgent;
         _accessToken = accessToken;
     }
@@ -49,9 +63,9 @@ public class ChannelPlaylist
             {
                 sb.AppendLine("#KODIPROP:inputstream=inputstream.ffmpegdirect");
 
-                string mimeType = channel.StreamingMode switch
+                string mimeType = (_mode ?? string.Empty).ToLowerInvariant() switch
                 {
-                    StreamingMode.TransportStream or StreamingMode.TransportStreamHybrid => "video/mp2t",
+                    "ts" => "video/mp2t",
                     _ => "application/x-mpegURL"
                 };
                 sb.AppendLine(CultureInfo.InvariantCulture, $"#KODIPROP:mimetype={mimeType}");
@@ -75,12 +89,10 @@ public class ChannelPlaylist
                 .Replace("/", "_")
                 .Replace("+", "-");
 
-            string format = channel.StreamingMode switch
+            string format = (_mode ?? string.Empty).ToLowerInvariant() switch
             {
-                StreamingMode.HttpLiveStreamingDirect => $"m3u8?mode=hls-direct{accessTokenUriAmp}",
-                StreamingMode.HttpLiveStreamingSegmenter => $"m3u8?mode=segmenter{accessTokenUriAmp}",
-                StreamingMode.TransportStreamHybrid => $"ts{accessTokenUri}",
-                _ => $"ts?mode=ts-legacy{accessTokenUriAmp}"
+                "ts" => $"ts{accessTokenUri}",
+                _ => $"m3u8?mode=segmenter{accessTokenUriAmp}"
             };
 
             string vcodec = channel.FFmpegProfile.VideoFormat.ToString().ToLowerInvariant();
