@@ -123,15 +123,16 @@ public class PlayoutsListTests
             playout.IsEnabled.ShouldBeTrue();
         }
 
-        // Verify queued background requests: BuildPlayout and RefreshChannelList
+        // Verify queued background requests: BuildPlayout, SyncNextPlayout and RefreshChannelList
         var queued = new List<IBackgroundServiceRequest>();
         while (_workerChannel.Reader.TryRead(out IBackgroundServiceRequest? req) && req != null)
         {
             queued.Add(req);
         }
 
-        queued.Count.ShouldBe(2);
+        queued.Count.ShouldBe(3);
         queued.ShouldContain(r => r is BuildPlayout && ((BuildPlayout)r).PlayoutId == 101 && ((BuildPlayout)r).Mode == PlayoutBuildMode.Refresh);
+        queued.ShouldContain(r => r is SyncNextPlayout && ((SyncNextPlayout)r).ChannelNumber == _testChannel.Number);
         queued.ShouldContain(r => r is RefreshChannelList);
     }
 
@@ -170,7 +171,8 @@ public class PlayoutsListTests
             queued.Add(req);
         }
 
-        queued.Count.ShouldBe(1);
+        queued.Count.ShouldBe(2);
+        queued.ShouldContain(r => r is SyncNextPlayout && ((SyncNextPlayout)r).ChannelNumber == _testChannel.Number);
         queued.ShouldContain(r => r is RefreshChannelList);
         queued.ShouldNotContain(r => r is BuildPlayout);
     }

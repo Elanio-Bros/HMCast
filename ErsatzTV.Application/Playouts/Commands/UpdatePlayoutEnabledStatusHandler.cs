@@ -82,7 +82,7 @@ public class UpdatePlayoutEnabledStatusHandler :
         playout.IsEnabled = request.IsEnabled;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 1. Notificar imediatamente o streaming para reavaliar o canal afetado (T11.18 / T12.6)
+        List<string> mirrorNumbers = [];
         if (!string.IsNullOrWhiteSpace(channelNumber))
         {
             if (_ffmpegSegmenterService != null)
@@ -91,7 +91,7 @@ public class UpdatePlayoutEnabledStatusHandler :
             }
 
             // Reavaliar canais espelho caso existam
-            List<string> mirrorNumbers = await dbContext.Channels
+            mirrorNumbers = await dbContext.Channels
                 .AsNoTracking()
                 .Where(c => c.MirrorSourceChannelId == playout.ChannelId)
                 .Select(c => c.Number)
@@ -127,6 +127,15 @@ public class UpdatePlayoutEnabledStatusHandler :
         foreach (int siblingId in siblingIds)
         {
             await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(channelNumber))
+        {
+            await _workerChannel.WriteAsync(new SyncNextPlayout(channelNumber), cancellationToken);
+            foreach (string mirrorNumber in mirrorNumbers)
+            {
+                await _workerChannel.WriteAsync(new SyncNextPlayout(mirrorNumber), cancellationToken);
+            }
         }
 
         await _workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);

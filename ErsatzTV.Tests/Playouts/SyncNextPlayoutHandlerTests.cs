@@ -452,6 +452,523 @@ public class SyncNextPlayoutHandlerTests
         gapItems.All(g => g.Source?.Path == FallbackVideo1Path).ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Handle_ConsolidatedTimeline_SpecificDates_WinsOver_DaysOfWeek_InOverlappingWindow()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "10");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "10",
+                Name = "Channel 10 Dates vs Weekdays",
+                FFmpegProfileId = _ffmpegProfileId
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset baseDate = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+            DateTimeOffset today8 = baseDate.AddHours(8);
+
+            // Playout A: Dias da Semana (Seg-Dom, 08:00 às 13:00) - Nível 2
+            var playoutA = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(8),
+                        DailyEndTime = TimeSpan.FromHours(13)
+                    }
+                ]
+            };
+
+            // Playout B: Datas Específicas com ano (Hoje, 10:00 às 12:00) - Nível 4 (Maior Precedência)
+            var playoutB = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        StartDate = today8.AddHours(2), // 10:00
+                        EndDate = today8.AddHours(4)     // 12:00
+                    }
+                ]
+            };
+
+            await dbContext.Playouts.AddRangeAsync(playoutA, playoutB);
+
+            var movieA = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromHours(1));
+            var movieB = CreateMovie(VideoPath2, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddRangeAsync(movieA, movieB);
+            await dbContext.SaveChangesAsync();
+
+            // Itens de A: 08:00-09:00, 09:00-10:00, 10:00-11:00, 11:00-12:00, 12:00-13:00
+            var itemA1 = new PlayoutItem { Playout = playoutA, MediaItem = movieA, MediaItemId = movieA.Id, Start = today8.UtcDateTime, Finish = today8.AddHours(1).UtcDateTime };
+            var itemA2 = new PlayoutItem { Playout = playoutA, MediaItem = movieA, MediaItemId = movieA.Id, Start = today8.AddHours(1).UtcDateTime, Finish = today8.AddHours(2).UtcDateTime };
+            var itemA3 = new PlayoutItem { Playout = playoutA, MediaItem = movieA, MediaItemId = movieA.Id, Start = today8.AddHours(2).UtcDateTime, Finish = today8.AddHours(3).UtcDateTime };
+            var itemA4 = new PlayoutItem { Playout = playoutA, MediaItem = movieA, MediaItemId = movieA.Id, Start = today8.AddHours(3).UtcDateTime, Finish = today8.AddHours(4).UtcDateTime };
+            var itemA5 = new PlayoutItem { Playout = playoutA, MediaItem = movieA, MediaItemId = movieA.Id, Start = today8.AddHours(4).UtcDateTime, Finish = today8.AddHours(5).UtcDateTime };
+
+            // Itens de B: 10:00-11:00, 11:00-12:00
+            var itemB1 = new PlayoutItem { Playout = playoutB, MediaItem = movieB, MediaItemId = movieB.Id, Start = today8.AddHours(2).UtcDateTime, Finish = today8.AddHours(3).UtcDateTime };
+            var itemB2 = new PlayoutItem { Playout = playoutB, MediaItem = movieB, MediaItemId = movieB.Id, Start = today8.AddHours(3).UtcDateTime, Finish = today8.AddHours(4).UtcDateTime };
+
+            await dbContext.PlayoutItems.AddRangeAsync(itemA1, itemA2, itemA3, itemA4, itemA5, itemB1, itemB2);
+            await dbContext.SaveChangesAsync();
+
+            await _handler.Handle(new SyncNextPlayout("10"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("10");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).OrderBy(i => i.Start).ToList();
+
+            // 1. Entre 08:00 e 10:00: apenas itens do Playout A (movieA / VideoPath1)
+            var morningItems = allItems.Where(i => i.Start >= today8 && i.Finish <= today8.AddHours(2)).ToList();
+            morningItems.Count.ShouldBe(2);
+            morningItems.All(i => i.Source!.Path == VideoPath1).ShouldBeTrue();
+
+            // 2. Na janela de sobreposição (10:00 às 12:00): Datas específicas VENCE Dias da semana!
+            // Exclusivamente itens do Playout B (movieB / VideoPath2)
+            var overlapItems = allItems.Where(i => i.Start >= today8.AddHours(2) && i.Finish <= today8.AddHours(4)).ToList();
+            overlapItems.Count.ShouldBe(2);
+            overlapItems.All(i => i.Source!.Path == VideoPath2).ShouldBeTrue();
+
+            // 3. Após 12:00 (12:00 às 13:00): Playout A retoma (movieA / VideoPath1)
+            var afternoonItems = allItems.Where(i => i.Start >= today8.AddHours(4) && i.Finish <= today8.AddHours(5)).ToList();
+            afternoonItems.Count.ShouldBe(1);
+            afternoonItems[0].Source!.Path.ShouldBe(VideoPath1);
+
+            // 4. Zero colisões: nenhum item de VideoPath1 na janela 10:00 às 12:00
+            allItems.Any(i => i.Source!.Path == VideoPath1 && i.Start >= today8.AddHours(2) && i.Finish <= today8.AddHours(4))
+                .ShouldBeFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ConsolidatedTimeline_CutAtEnd_TrimsItemAtWindowBoundary()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "11");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "11",
+                Name = "Channel 11 CutAtEnd",
+                FFmpegProfileId = _ffmpegProfileId
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset baseDate = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+            DateTimeOffset today10 = baseDate.AddHours(10);
+
+            // Playout com janela de 30 minutos (10:00 às 10:30) e comportamento CortarNoHorario (CutAtEnd)
+            var playout = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                WindowEndBehavior = PlayoutWindowEndBehavior.CortarNoHorario,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(10),
+                        DailyEndTime = TimeSpan.FromMinutes(10 * 60 + 30) // 10:30
+                    }
+                ]
+            };
+            await dbContext.Playouts.AddAsync(playout);
+
+            // Item com duração de 60 minutos (10:00 às 11:00)
+            var movie = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddAsync(movie);
+            await dbContext.SaveChangesAsync();
+
+            var item = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movie,
+                MediaItemId = movie.Id,
+                Start = today10.UtcDateTime,
+                Finish = today10.AddHours(1).UtcDateTime
+            };
+            await dbContext.PlayoutItems.AddAsync(item);
+            await dbContext.SaveChangesAsync();
+
+            await _handler.Handle(new SyncNextPlayout("11"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("11");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).ToList();
+            var trimmedItem = allItems.Single(i => i.Source?.Path == VideoPath1);
+
+            // O item deve ser cortado exatamente às 10:30
+            trimmedItem.Start.ShouldBe(today10);
+            trimmedItem.Finish.ShouldBe(today10.AddMinutes(30));
+
+            // OutPointMs deve ser 30 minutos (1.800.000 ms)
+            trimmedItem.Source!.OutPointMs.ShouldBe(1800000L);
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ConsolidatedTimeline_LetFinish_AllowsItemToFinishPastWindowBoundary()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "12");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "12",
+                Name = "Channel 12 LetFinish",
+                FFmpegProfileId = _ffmpegProfileId
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset baseDate = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+            DateTimeOffset today10 = baseDate.AddHours(10);
+
+            // Playout com janela de 30 minutos (10:00 às 10:30) e comportamento TerminarItemAtual (LetFinish)
+            var playout = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                WindowEndBehavior = PlayoutWindowEndBehavior.TerminarItemAtual,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(10),
+                        DailyEndTime = TimeSpan.FromMinutes(10 * 60 + 30) // 10:30
+                    }
+                ]
+            };
+            await dbContext.Playouts.AddAsync(playout);
+
+            // Item com duração de 60 minutos (10:00 às 11:00)
+            var movie = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddAsync(movie);
+            await dbContext.SaveChangesAsync();
+
+            var item = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movie,
+                MediaItemId = movie.Id,
+                Start = today10.UtcDateTime,
+                Finish = today10.AddHours(1).UtcDateTime
+            };
+            await dbContext.PlayoutItems.AddAsync(item);
+            await dbContext.SaveChangesAsync();
+
+            await _handler.Handle(new SyncNextPlayout("12"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("12");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).ToList();
+            var fullItem = allItems.Single(i => i.Source?.Path == VideoPath1);
+
+            // O item deve tocar até o seu fim natural de 60 minutos (11:00)
+            fullItem.Start.ShouldBe(today10);
+            fullItem.Finish.ShouldBe(today10.AddHours(1));
+            fullItem.Source!.OutPointMs.ShouldBeNull();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ConsolidatedTimeline_PlayOnceQueue_PlaysBefore_Loop()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "13");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "13",
+                Name = "Channel 13 PlayOnce Queue",
+                FFmpegProfileId = _ffmpegProfileId
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset baseDate = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+            DateTimeOffset today10 = baseDate.AddHours(10);
+
+            // Playout A: PlayOnce (duração 30 min, 10:00 às 10:30)
+            var playoutA = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                DeliveryMode = PlayoutDeliveryMode.PlayOnce,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(10),
+                        DailyEndTime = TimeSpan.FromHours(12)
+                    }
+                ]
+            };
+
+            // Playout B: Loop (10:00 às 12:00)
+            var playoutB = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(10),
+                        DailyEndTime = TimeSpan.FromHours(12)
+                    }
+                ]
+            };
+
+            await dbContext.Playouts.AddRangeAsync(playoutA, playoutB);
+
+            var movieA = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromMinutes(30));
+            var movieB = CreateMovie(VideoPath2, _libraryPathId, TimeSpan.FromMinutes(30));
+            await dbContext.Movies.AddRangeAsync(movieA, movieB);
+            await dbContext.SaveChangesAsync();
+
+            // Playout A (PlayOnce) termina às 10:30
+            var itemA = new PlayoutItem
+            {
+                Playout = playoutA,
+                MediaItem = movieA,
+                MediaItemId = movieA.Id,
+                Start = today10.UtcDateTime,
+                Finish = today10.AddMinutes(30).UtcDateTime
+            };
+
+            // Playout B (Loop) tem itens de 10:00 a 11:00
+            var itemB1 = new PlayoutItem
+            {
+                Playout = playoutB,
+                MediaItem = movieB,
+                MediaItemId = movieB.Id,
+                Start = today10.UtcDateTime,
+                Finish = today10.AddMinutes(30).UtcDateTime
+            };
+            var itemB2 = new PlayoutItem
+            {
+                Playout = playoutB,
+                MediaItem = movieB,
+                MediaItemId = movieB.Id,
+                Start = today10.AddMinutes(30).UtcDateTime,
+                Finish = today10.AddMinutes(60).UtcDateTime
+            };
+
+            await dbContext.PlayoutItems.AddRangeAsync(itemA, itemB1, itemB2);
+            await dbContext.SaveChangesAsync();
+
+            await _handler.Handle(new SyncNextPlayout("13"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("13");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).OrderBy(i => i.Start).ToList();
+
+            // Primeiro item: PlayOnce (movieA / VideoPath1) das 10:00 às 10:30
+            allItems[0].Source!.Path.ShouldBe(VideoPath1);
+            allItems[0].Start.ShouldBe(today10);
+            allItems[0].Finish.ShouldBe(today10.AddMinutes(30));
+
+            // Segundo item: Loop assume após o PlayOnce (movieB / VideoPath2) das 10:30 às 11:00
+            allItems[1].Source!.Path.ShouldBe(VideoPath2);
+            allItems[1].Start.ShouldBe(today10.AddMinutes(30));
+            allItems[1].Finish.ShouldBe(today10.AddMinutes(60));
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ConsolidatedTimeline_GapBetweenWindows_FilledWithFallback()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "14");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var fallbackMovie = CreateMovie(FallbackVideo1Path, _libraryPathId, TimeSpan.FromMinutes(30));
+            await dbContext.Movies.AddAsync(fallbackMovie);
+            await dbContext.SaveChangesAsync();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "14",
+                Name = "Channel 14 Window Gaps",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = new ChannelFallbackSlate
+                {
+                    Mode = FallbackSlateMode.SingleMedia,
+                    MediaItemId = fallbackMovie.Id,
+                    IsLoop = true
+                }
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset baseDate = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+            DateTimeOffset today8 = baseDate.AddHours(8);
+
+            // Playout A: Janela 08:00 às 10:00
+            var playoutA = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(8),
+                        DailyEndTime = TimeSpan.FromHours(10)
+                    }
+                ]
+            };
+
+            // Playout B: Janela 12:00 às 14:00 (Lacuna de 2 horas entre 10:00 e 12:00!)
+            var playoutB = new Playout
+            {
+                Channel = channel,
+                DaysToBuild = 2,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.FromHours(12),
+                        DailyEndTime = TimeSpan.FromHours(14)
+                    }
+                ]
+            };
+
+            await dbContext.Playouts.AddRangeAsync(playoutA, playoutB);
+
+            var movieA = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromHours(2));
+            var movieB = CreateMovie(VideoPath2, _libraryPathId, TimeSpan.FromHours(2));
+            await dbContext.Movies.AddRangeAsync(movieA, movieB);
+            await dbContext.SaveChangesAsync();
+
+            var itemA = new PlayoutItem
+            {
+                Playout = playoutA,
+                MediaItem = movieA,
+                MediaItemId = movieA.Id,
+                Start = today8.UtcDateTime,
+                Finish = today8.AddHours(2).UtcDateTime // 08:00 a 10:00
+            };
+
+            var itemB = new PlayoutItem
+            {
+                Playout = playoutB,
+                MediaItem = movieB,
+                MediaItemId = movieB.Id,
+                Start = today8.AddHours(4).UtcDateTime, // 12:00
+                Finish = today8.AddHours(6).UtcDateTime // 14:00
+            };
+
+            await dbContext.PlayoutItems.AddRangeAsync(itemA, itemB);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem> { fallbackMovie }));
+
+            await _handler.Handle(new SyncNextPlayout("14"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("14");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).OrderBy(i => i.Start).ToList();
+
+            // A lacuna entre 10:00 e 12:00 (2 horas) deve conter exatamente 4 fatias de fallback de 30 min
+            List<Next.PlayoutItem> gapItems = allItems
+                .Where(i => i.Start >= today8.AddHours(2) && i.Finish <= today8.AddHours(4))
+                .ToList();
+
+            gapItems.Count.ShouldBe(4);
+            gapItems.All(g => g.Source?.Path == FallbackVideo1Path).ShouldBeTrue();
+            gapItems[0].Start.ShouldBe(today8.AddHours(2));
+            gapItems[3].Finish.ShouldBe(today8.AddHours(4));
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
     private List<Next.Playout> LoadGeneratedPlayouts(string channelNumber)
     {
         string channelFolder = _fileSystem.Path.Combine(FileSystemLayout.NextPlayoutsFolder, channelNumber);

@@ -46,8 +46,9 @@ public class SmokeTestInitService(
             await mediator.Send(new SyncNextPlayout("2"), stoppingToken);
             await mediator.Send(new SyncNextPlayout("3"), stoppingToken);
             await mediator.Send(new SyncNextPlayout("4"), stoppingToken);
+            await mediator.Send(new SyncNextPlayout("5"), stoppingToken);
 
-            logger.LogInformation("Smoke test channels 1, 2, 3, 4 successfully seeded and synced for Next engine!");
+            logger.LogInformation("Smoke test channels 1, 2, 3, 4, 5 successfully seeded and synced for Next engine!");
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
         {

@@ -463,6 +463,146 @@ public static class SmokeTestDbSeeder
         // Playout Canal 4 (ScreenLayout): itens cobrindo agora
         await EnsurePlayoutItems(context, channel4.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
 
+        // Canal 5: Timeline Consolidada com virada de 2 playouts concorrentes (T12.15)
+        Channel channel5 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "5", cancellationToken);
+        if (channel5 == null)
+        {
+            channel5 = new Channel(Guid.NewGuid())
+            {
+                Number = "5",
+                Name = "Transition Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true
+            };
+            await context.Channels.AddAsync(channel5, cancellationToken);
+        }
+        else
+        {
+            channel5.Name = "Transition Test";
+            channel5.Mode = ChannelMode.Television;
+            channel5.FFmpegProfileId = fhdProfile.Id;
+            channel5.IsEnabled = true;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        // Playout 5A: Dias da Semana (Vídeo Azul, 60s)
+        Playout playout5A = await context.Playouts
+            .Include(p => p.CalendarRules)
+            .FirstOrDefaultAsync(p => p.ChannelId == channel5.Id && p.CalendarMode == PlayoutCalendarMode.DiasDaSemana, cancellationToken);
+
+        if (playout5A == null)
+        {
+            playout5A = new Playout
+            {
+                ChannelId = channel5.Id,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                ScheduleKind = PlayoutScheduleKind.Sequential,
+                CalendarMode = PlayoutCalendarMode.DiasDaSemana,
+                WindowEndBehavior = PlayoutWindowEndBehavior.CortarNoHorario,
+                DaysToBuild = 2,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        DaysOfWeek = CalendarDayOfWeek.All,
+                        DailyStartTime = TimeSpan.Zero,
+                        DailyEndTime = TimeSpan.FromMinutes(23 * 60 + 59)
+                    }
+                ]
+            };
+            await context.Playouts.AddAsync(playout5A, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        DateTimeOffset nowOffset = DateTimeOffset.Now;
+        DateTimeOffset transitionTime = nowOffset.AddSeconds(20);
+
+        // Playout 5B: Datas Específicas com ano (Vídeo Verde, 60s) a partir de now + 8s (Nível 4 - Maior Precedência)
+        Playout playout5B = await context.Playouts
+            .Include(p => p.CalendarRules)
+            .FirstOrDefaultAsync(p => p.ChannelId == channel5.Id && p.CalendarMode == PlayoutCalendarMode.DatasEspecificas, cancellationToken);
+
+        if (playout5B == null)
+        {
+            playout5B = new Playout
+            {
+                ChannelId = channel5.Id,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                ScheduleKind = PlayoutScheduleKind.Sequential,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+                WindowEndBehavior = PlayoutWindowEndBehavior.CortarNoHorario,
+                DaysToBuild = 2,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        StartDate = transitionTime,
+                        EndDate = transitionTime.AddDays(2)
+                    }
+                ]
+            };
+            await context.Playouts.AddAsync(playout5B, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            var rule = playout5B.CalendarRules.FirstOrDefault();
+            if (rule != null)
+            {
+                rule.StartDate = transitionTime;
+                rule.EndDate = transitionTime.AddDays(2);
+            }
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // Criar/atualizar itens para Playout 5A (Vídeo Azul)
+        List<PlayoutItem> oldItems5A = await context.PlayoutItems.Where(i => i.PlayoutId == playout5A.Id).ToListAsync(cancellationToken);
+        context.PlayoutItems.RemoveRange(oldItems5A);
+
+        DateTime cur5A = nowOffset.AddHours(-1).UtcDateTime;
+        DateTime limit5A = nowOffset.AddHours(2).UtcDateTime;
+        var items5A = new List<PlayoutItem>();
+        while (cur5A < limit5A)
+        {
+            items5A.Add(new PlayoutItem
+            {
+                PlayoutId = playout5A.Id,
+                MediaItemId = blueMovie.Id,
+                Start = cur5A,
+                Finish = cur5A.AddSeconds(60),
+                InPoint = TimeSpan.Zero,
+                OutPoint = TimeSpan.FromSeconds(60)
+            });
+            cur5A = cur5A.AddSeconds(60);
+        }
+        await context.PlayoutItems.AddRangeAsync(items5A, cancellationToken);
+
+        // Criar/atualizar itens para Playout 5B (Vídeo Verde) a partir de transitionTime
+        List<PlayoutItem> oldItems5B = await context.PlayoutItems.Where(i => i.PlayoutId == playout5B.Id).ToListAsync(cancellationToken);
+        context.PlayoutItems.RemoveRange(oldItems5B);
+
+        DateTime cur5B = transitionTime.UtcDateTime;
+        DateTime limit5B = transitionTime.AddHours(2).UtcDateTime;
+        var items5B = new List<PlayoutItem>();
+        while (cur5B < limit5B)
+        {
+            items5B.Add(new PlayoutItem
+            {
+                PlayoutId = playout5B.Id,
+                MediaItemId = greenMovie.Id,
+                Start = cur5B,
+                Finish = cur5B.AddSeconds(60),
+                InPoint = TimeSpan.Zero,
+                OutPoint = TimeSpan.FromSeconds(60)
+            });
+            cur5B = cur5B.AddSeconds(60);
+        }
+        await context.PlayoutItems.AddRangeAsync(items5B, cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
     }
 

@@ -12,12 +12,14 @@ using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Next;
+using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
 using ErsatzTV.Infrastructure.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CommandResult = CliWrap.CommandResult;
+using Playout = ErsatzTV.Core.Domain.Playout;
 using PlayoutItem = ErsatzTV.Core.Domain.PlayoutItem;
 
 namespace ErsatzTV.Application.Playouts;
@@ -199,14 +201,22 @@ public partial class SyncNextPlayoutHandler(
             }
         }
 
-        List<PlayoutItem> playoutItems = await dbContext.PlayoutItems
+        List<Playout> channelPlayouts = await dbContext.Playouts
+            .AsNoTracking()
+            .Where(p => p.Channel.Number == (mirrorChannelNumber ?? channelNumber))
+            .Where(p => p.IsEnabled)
+            .Include(p => p.CalendarRules)
+            .ToListAsync(cancellationToken);
+
+        List<PlayoutItem> rawPlayoutItems = await dbContext.PlayoutItems
             .AsNoTracking()
             .Where(i => i.Playout.Channel.Number == (mirrorChannelNumber ?? channelNumber))
+            .Where(i => i.Playout.IsEnabled)
             .IncludeForNextPlayout()
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
-        logger.LogDebug("Located {Count} local playout items", playoutItems.Count);
+        logger.LogDebug("Located {Count} local playout items", rawPlayoutItems.Count);
 
         Channel channelForFallback = null;
         foreach (Channel channel in maybeChannel)
@@ -225,68 +235,48 @@ public partial class SyncNextPlayoutHandler(
             fallbackMediaItems = await fallbackSlateService.GetFallbackMediaItems(channelForFallback, cancellationToken);
         }
 
-        playoutItems.Sort((a, b) => a.StartOffset.CompareTo(b.StartOffset));
-
-        if (fallbackMediaItems.Count > 0)
-        {
-            int daysToBuild = await dbContext.Playouts
+        int daysToBuild = channelPlayouts.Count > 0
+            ? channelPlayouts.Max(p => p.DaysToBuild)
+            : await dbContext.Playouts
                 .AsNoTracking()
                 .Where(p => p.Channel.Number == (mirrorChannelNumber ?? channelNumber))
                 .Select(p => p.DaysToBuild)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (daysToBuild <= 0)
-            {
-                daysToBuild = 2;
-            }
-
-            DateTimeOffset now = DateTimeOffset.Now;
-            DateTimeOffset targetEnd = now.AddDays(daysToBuild);
-
-            List<PlayoutItem> newPlayoutItems = [];
-            int fallbackIndex = 0;
-
-            if (playoutItems.Count == 0)
-            {
-                DateTimeOffset gapStart = now.AddMinutes(-10);
-                FillGap(gapStart, targetEnd, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
-            }
-            else
-            {
-                DateTimeOffset finish = now;
-                if (finish < playoutItems[0].StartOffset)
-                {
-                    FillGap(finish, playoutItems[0].StartOffset, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
-                    finish = playoutItems[0].StartOffset;
-                }
-                else
-                {
-                    finish = playoutItems[0].FinishOffset;
-                }
-
-                foreach (PlayoutItem playoutItem in playoutItems)
-                {
-                    if (finish < playoutItem.StartOffset)
-                    {
-                        FillGap(finish, playoutItem.StartOffset, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
-                    }
-
-                    if (playoutItem.FinishOffset > finish)
-                    {
-                        finish = playoutItem.FinishOffset;
-                    }
-
-                    newPlayoutItems.Add(playoutItem);
-                }
-
-                if (finish < targetEnd)
-                {
-                    FillGap(finish, targetEnd, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
-                }
-            }
-
-            playoutItems = newPlayoutItems;
+        if (daysToBuild <= 0)
+        {
+            daysToBuild = 2;
         }
+
+        DateTimeOffset now = DateTimeOffset.Now;
+        DateTimeOffset targetEnd = now.AddDays(daysToBuild);
+
+        DateTimeOffset rangeStart = now.AddMinutes(-10);
+        if (rawPlayoutItems.Count > 0)
+        {
+            DateTimeOffset minStart = rawPlayoutItems.Min(i => (DateTimeOffset)i.StartOffset);
+            if (minStart < rangeStart)
+            {
+                rangeStart = minStart;
+            }
+        }
+
+        DateTimeOffset rangeEnd = targetEnd;
+        if (rawPlayoutItems.Count > 0)
+        {
+            DateTimeOffset maxFinish = rawPlayoutItems.Max(i => (DateTimeOffset)i.FinishOffset);
+            if (maxFinish > rangeEnd)
+            {
+                rangeEnd = maxFinish;
+            }
+        }
+
+        List<PlayoutItem> playoutItems = ConsolidateChannelTimeline(
+            channelPlayouts,
+            rawPlayoutItems,
+            fallbackMediaItems,
+            rangeStart,
+            rangeEnd);
 
         foreach (IGrouping<DateTime, PlayoutItem> group in playoutItems.GroupBy(pi => pi.StartOffset.Date)
                      .Where(g => g.Any()))
@@ -342,6 +332,213 @@ public partial class SyncNextPlayoutHandler(
         }
 
         return list;
+    }
+
+    public static List<PlayoutItem> ConsolidateChannelTimeline(
+        IReadOnlyList<Playout> channelPlayouts,
+        IReadOnlyList<PlayoutItem> rawPlayoutItems,
+        List<MediaItem> fallbackMediaItems,
+        DateTimeOffset rangeStart,
+        DateTimeOffset rangeEnd)
+    {
+        var validPlayouts = (channelPlayouts ?? Array.Empty<Playout>())
+            .Where(p => p != null && p.IsEnabled && (!p.CompletedAt.HasValue || p.CompletedAt.Value > rangeStart))
+            .ToList();
+
+        var result = new List<PlayoutItem>();
+        int fallbackIndex = 0;
+
+        if (validPlayouts.Count == 0)
+        {
+            if (fallbackMediaItems != null && fallbackMediaItems.Count > 0 && rangeStart < rangeEnd)
+            {
+                FillGap(rangeStart, rangeEnd, fallbackMediaItems, ref fallbackIndex, result);
+            }
+
+            return result;
+        }
+
+        var playoutDict = validPlayouts.ToDictionary(p => p.Id);
+
+        // Associar itens aos playouts caso não estejam carregados (necessário para cálculo de limite de PlayOnce)
+        var itemsByPlayout = (rawPlayoutItems ?? Array.Empty<PlayoutItem>())
+            .GroupBy(i => i.PlayoutId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (Playout p in validPlayouts)
+        {
+            if ((p.Items == null || p.Items.Count == 0) && itemsByPlayout.TryGetValue(p.Id, out var pItemsList))
+            {
+                p.Items = pItemsList;
+            }
+        }
+
+        // 1. Obter todas as janelas efetivas de todos os playouts válidos
+        var allEffectiveWindows = new List<(Playout Playout, PlayoutWindow Window)>();
+        foreach (Playout playout in validPlayouts)
+        {
+            IReadOnlyList<PlayoutWindow> eff = ChannelScheduleResolver.GetEffectiveWindows(
+                playout,
+                validPlayouts,
+                rangeStart,
+                rangeEnd);
+
+            foreach (PlayoutWindow w in eff)
+            {
+                if (w.End > rangeStart && w.Start < rangeEnd)
+                {
+                    allEffectiveWindows.Add((playout, w));
+                }
+            }
+        }
+
+        allEffectiveWindows = allEffectiveWindows.OrderBy(w => w.Window.Start).ToList();
+
+        // 2. Extrair os segmentos dos itens dentro de cada janela efetiva
+        var segments = new List<PlayoutItem>();
+        var itemsList = rawPlayoutItems ?? (IReadOnlyList<PlayoutItem>)Array.Empty<PlayoutItem>();
+
+        for (int i = 0; i < allEffectiveWindows.Count; i++)
+        {
+            var (playout, window) = allEffectiveWindows[i];
+
+            // Localizar a próxima janela efetiva de OUTRO playout iniciando após a janela atual
+            DateTimeOffset? nextOtherWindowStart = null;
+            for (int k = i + 1; k < allEffectiveWindows.Count; k++)
+            {
+                if (allEffectiveWindows[k].Playout.Id != playout.Id && allEffectiveWindows[k].Window.Start >= window.Start)
+                {
+                    nextOtherWindowStart = allEffectiveWindows[k].Window.Start;
+                    break;
+                }
+            }
+
+            var pItems = itemsList
+                .Where(it => (it.PlayoutId != 0 ? it.PlayoutId == playout.Id : it.Playout == playout)
+                             && it.StartOffset < window.End && it.FinishOffset > window.Start)
+                .OrderBy(it => it.StartOffset)
+                .ToList();
+
+            for (int j = 0; j < pItems.Count; j++)
+            {
+                PlayoutItem item = pItems[j];
+                DateTimeOffset segStart = item.StartOffset > window.Start ? item.StartOffset : window.Start;
+                DateTimeOffset segFinish;
+
+                if (playout.WindowEndBehavior == PlayoutWindowEndBehavior.CortarNoHorario)
+                {
+                    segFinish = item.FinishOffset < window.End ? item.FinishOffset : window.End;
+                }
+                else
+                {
+                    segFinish = item.FinishOffset;
+                    if (nextOtherWindowStart.HasValue && segFinish > nextOtherWindowStart.Value)
+                    {
+                        segFinish = nextOtherWindowStart.Value;
+                    }
+                }
+
+                if (segFinish > rangeEnd)
+                {
+                    segFinish = rangeEnd;
+                }
+
+                if (j + 1 < pItems.Count && segFinish > pItems[j + 1].StartOffset)
+                {
+                    segFinish = pItems[j + 1].StartOffset;
+                }
+
+                if (segStart < segFinish)
+                {
+                    TimeSpan startTrim = segStart > item.StartOffset ? (segStart - item.StartOffset) : TimeSpan.Zero;
+                    TimeSpan inPoint = item.InPoint + startTrim;
+                    TimeSpan outPoint = inPoint + (segFinish - segStart);
+
+                    var consolidatedItem = new PlayoutItem
+                    {
+                        Id = item.Id,
+                        PlayoutId = item.PlayoutId != 0 ? item.PlayoutId : playout.Id,
+                        Playout = playoutDict.GetValueOrDefault(item.PlayoutId) ?? item.Playout ?? playout,
+                        MediaItemId = item.MediaItemId,
+                        MediaItem = item.MediaItem,
+                        Start = segStart.UtcDateTime,
+                        Finish = segFinish.UtcDateTime,
+                        InPoint = inPoint,
+                        OutPoint = outPoint,
+                        FillerKind = item.FillerKind,
+                        GuideGroup = item.GuideGroup,
+                        CustomTitle = item.CustomTitle
+                    };
+
+                    segments.Add(consolidatedItem);
+                }
+            }
+        }
+
+        // Ordenar segmentos consolidados por StartOffset
+        segments = segments.OrderBy(s => s.StartOffset).ToList();
+
+        // Evitar sobreposição de segmentos adjacentes
+        for (int s = 0; s < segments.Count - 1; s++)
+        {
+            if (segments[s].FinishOffset > segments[s + 1].StartOffset)
+            {
+                DateTimeOffset adjustedFinish = segments[s + 1].StartOffset;
+                if (adjustedFinish > segments[s].StartOffset)
+                {
+                    segments[s].Finish = adjustedFinish.UtcDateTime;
+                    segments[s].OutPoint = segments[s].InPoint + (adjustedFinish - segments[s].StartOffset);
+                }
+            }
+        }
+        segments = segments.Where(s => s.FinishOffset > s.StartOffset).ToList();
+
+        // 3. Preencher lacunas com fallback
+        if (fallbackMediaItems != null && fallbackMediaItems.Count > 0)
+        {
+            if (segments.Count == 0)
+            {
+                FillGap(rangeStart, rangeEnd, fallbackMediaItems, ref fallbackIndex, result);
+            }
+            else
+            {
+                DateTimeOffset cursor = rangeStart;
+                if (cursor < segments[0].StartOffset)
+                {
+                    FillGap(cursor, segments[0].StartOffset, fallbackMediaItems, ref fallbackIndex, result);
+                    cursor = segments[0].StartOffset;
+                }
+                else
+                {
+                    cursor = segments[0].FinishOffset;
+                }
+
+                foreach (PlayoutItem seg in segments)
+                {
+                    if (cursor < seg.StartOffset)
+                    {
+                        FillGap(cursor, seg.StartOffset, fallbackMediaItems, ref fallbackIndex, result);
+                    }
+
+                    result.Add(seg);
+                    if (seg.FinishOffset > cursor)
+                    {
+                        cursor = seg.FinishOffset;
+                    }
+                }
+
+                if (cursor < rangeEnd)
+                {
+                    FillGap(cursor, rangeEnd, fallbackMediaItems, ref fallbackIndex, result);
+                }
+            }
+        }
+        else
+        {
+            result.AddRange(segments);
+        }
+
+        return result;
     }
 
     private static void FillGap(
@@ -411,6 +608,11 @@ public partial class SyncNextPlayoutHandler(
         TimeSpan? gracePeriod = null)
     {
         gracePeriod ??= TimeSpan.FromMinutes(5);
+
+        if (!Directory.Exists(playoutRoot))
+        {
+            return;
+        }
 
         string currentResolvedPath = null;
         if (Directory.Exists(currentLinkPath))
