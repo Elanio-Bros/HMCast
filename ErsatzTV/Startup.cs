@@ -1041,6 +1041,7 @@ public class Startup
         services.AddHostedService<CreateApiKeyService>();
         services.AddHostedService<EndpointValidatorService>();
         services.AddHostedService<DatabaseMigratorService>();
+        services.AddHostedService<SmokeTestInitService>();
         services.AddHostedService<DatabaseCleanerService>();
         services.AddHostedService<LoadLoggingLevelService>();
         services.AddHostedService<CacheCleanerService>();

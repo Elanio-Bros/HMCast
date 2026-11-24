@@ -240,10 +240,12 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
         {
             if (element.ElementType == ScreenLayoutElementType.Text)
             {
-                uri = Path.Combine(
-                    FileSystemLayout.NextChannelConfigOverlaysFolder,
-                    element.ScreenLayoutId.ToString(CultureInfo.InvariantCulture),
-                    $"{element.Id.ToString(CultureInfo.InvariantCulture)}.png");
+                uri = !string.IsNullOrWhiteSpace(element.ContentPath) && File.Exists(element.ContentPath)
+                    ? element.ContentPath
+                    : Path.Combine(
+                        FileSystemLayout.NextChannelConfigOverlaysFolder,
+                        element.ScreenLayoutId.ToString(CultureInfo.InvariantCulture),
+                        $"{element.Id.ToString(CultureInfo.InvariantCulture)}.png");
             }
             else
             {
@@ -265,6 +267,7 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
             Source = new PlayoutItemSource
             {
                 SourceType = SourceType.Local,
+                Path = uri,
                 Uri = uri
             }
         };

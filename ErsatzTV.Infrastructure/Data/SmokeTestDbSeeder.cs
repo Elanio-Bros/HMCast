@@ -1,0 +1,589 @@
+using System.Globalization;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Domain.Scheduling;
+using ErsatzTV.Core.Interfaces.Rendering;
+using Microsoft.EntityFrameworkCore;
+
+namespace ErsatzTV.Infrastructure.Data;
+
+public static class SmokeTestDbSeeder
+{
+    public static async Task SeedSmokeTestChannels(
+        TvContext context,
+        string smokeMediaDir,
+        IScreenLayoutPngRenderer pngRenderer,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(smokeMediaDir) || !Directory.Exists(smokeMediaDir))
+        {
+            return;
+        }
+
+        // 1. Configura FFmpegPath e FFprobePath dinamicamente se ainda não configurados
+        string ffmpegExe = FindExecutable("ffmpeg", context, ConfigElementKey.FFmpegPath);
+        string ffprobeExe = FindExecutable("ffprobe", context, ConfigElementKey.FFprobePath);
+
+        if (!string.IsNullOrWhiteSpace(ffmpegExe) && File.Exists(ffmpegExe))
+        {
+            ConfigElement ffmpegConfig = await context.ConfigElements
+                .FirstOrDefaultAsync(c => c.Key == ConfigElementKey.FFmpegPath.Key, cancellationToken);
+            if (ffmpegConfig == null)
+            {
+                await context.ConfigElements.AddAsync(new ConfigElement
+                {
+                    Key = ConfigElementKey.FFmpegPath.Key,
+                    Value = ffmpegExe
+                }, cancellationToken);
+            }
+            else
+            {
+                ffmpegConfig.Value = ffmpegExe;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(ffprobeExe) && File.Exists(ffprobeExe))
+        {
+            ConfigElement ffprobeConfig = await context.ConfigElements
+                .FirstOrDefaultAsync(c => c.Key == ConfigElementKey.FFprobePath.Key, cancellationToken);
+            if (ffprobeConfig == null)
+            {
+                await context.ConfigElements.AddAsync(new ConfigElement
+                {
+                    Key = ConfigElementKey.FFprobePath.Key,
+                    Value = ffprobeExe
+                }, cancellationToken);
+            }
+            else
+            {
+                ffprobeConfig.Value = ffprobeExe;
+            }
+        }
+
+        // Resolução FHD para TV
+        Resolution res1080 = await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 1920 && r.Height == 1080, cancellationToken)
+            ?? await context.Resolutions.FirstAsync(cancellationToken);
+
+        FFmpegProfile fhdProfile = await context.FFmpegProfiles.FirstOrDefaultAsync(p => p.Name == "1080p FHD", cancellationToken);
+        if (fhdProfile == null)
+        {
+            fhdProfile = FFmpegProfile.New("1080p FHD", res1080);
+            fhdProfile.VideoBitrate = 6000;
+            fhdProfile.VideoBufferSize = 12000;
+            fhdProfile.AudioBitrate = 192;
+            fhdProfile.AudioBufferSize = 384;
+            await context.FFmpegProfiles.AddAsync(fhdProfile, cancellationToken);
+        }
+
+        // Resolução mínima para Rádio (640x360 ou menor)
+        Resolution minRes = await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 640 && r.Height == 360, cancellationToken)
+            ?? await context.Resolutions.OrderBy(r => r.Width * r.Height).FirstAsync(cancellationToken);
+
+        FFmpegProfile radioProfile = await context.FFmpegProfiles.FirstOrDefaultAsync(p => p.Name == "Rádio Web Mínima", cancellationToken);
+        if (radioProfile == null)
+        {
+            radioProfile = CreateRadioProfile(minRes);
+            await context.FFmpegProfiles.AddAsync(radioProfile, cancellationToken);
+        }
+        else
+        {
+            radioProfile.ResolutionId = minRes.Id;
+            radioProfile.Resolution = minRes;
+            radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
+            radioProfile.VideoBitrate = 500;
+            radioProfile.VideoBufferSize = 1000;
+            radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
+            radioProfile.AudioBitrate = 192;
+            radioProfile.AudioBufferSize = 384;
+        }
+
+        // 2. Media Source e Libraries
+        LocalMediaSource mediaSource = await context.LocalMediaSources.FirstOrDefaultAsync(cancellationToken);
+        if (mediaSource == null)
+        {
+            mediaSource = new LocalMediaSource();
+            await context.LocalMediaSources.AddAsync(mediaSource, cancellationToken);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        LocalLibrary videoLib = await context.LocalLibraries
+            .Include(l => l.Paths)
+            .FirstOrDefaultAsync(l => l.Name == "Smoke Video Library", cancellationToken);
+        if (videoLib == null)
+        {
+            videoLib = new LocalLibrary
+            {
+                Name = "Smoke Video Library",
+                MediaKind = LibraryMediaKind.Movies,
+                MediaSourceId = mediaSource.Id,
+                Paths = [new LibraryPath { Path = smokeMediaDir }]
+            };
+            await context.LocalLibraries.AddAsync(videoLib, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        LibraryPath videoLibraryPath = videoLib.Paths.First();
+
+        LocalLibrary musicLib = await context.LocalLibraries
+            .Include(l => l.Paths)
+            .FirstOrDefaultAsync(l => l.Name == "Smoke Music Library", cancellationToken);
+        if (musicLib == null)
+        {
+            musicLib = new LocalLibrary
+            {
+                Name = "Smoke Music Library",
+                MediaKind = LibraryMediaKind.Songs,
+                MediaSourceId = mediaSource.Id,
+                Paths = [new LibraryPath { Path = smokeMediaDir }]
+            };
+            await context.LocalLibraries.AddAsync(musicLib, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        LibraryPath musicLibraryPath = musicLib.Paths.First();
+
+        // 3. Arquivos de Mídia e Entidades
+        string blueVideoPath = Path.Combine(smokeMediaDir, "test_video.mp4");
+        string greenVideoPath = Path.Combine(smokeMediaDir, "test_fallback_green.mp4");
+        string radioAudioPath = Path.Combine(smokeMediaDir, "test_radio.mp3");
+        string redOverlayPath = Path.Combine(smokeMediaDir, "test_overlay_red.png");
+
+        Movie blueMovie = await context.Movies
+            .Include(m => m.MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+            .FirstOrDefaultAsync(m => m.MediaVersions.Any(mv => mv.MediaFiles.Any(mf => mf.Path == blueVideoPath)), cancellationToken);
+
+        if (blueMovie == null)
+        {
+            blueMovie = new Movie
+            {
+                LibraryPathId = videoLibraryPath.Id,
+                MediaVersions =
+                [
+                    new MediaVersion
+                    {
+                        Duration = TimeSpan.FromSeconds(60),
+                        Width = 1920,
+                        Height = 1080,
+                        RFrameRate = "30/1",
+                        MediaFiles = [new MediaFile { Path = blueVideoPath, PathHash = "hash-blue-video" }],
+                        Streams =
+                        [
+                            new MediaStream { MediaStreamKind = MediaStreamKind.Video, Index = 0, Codec = "h264" },
+                            new MediaStream { MediaStreamKind = MediaStreamKind.Audio, Index = 1, Codec = "aac", Channels = 2 }
+                        ]
+                    }
+                ],
+                MovieMetadata = [new MovieMetadata { Title = "Test Video Blue", SortTitle = "Test Video Blue", Year = 2026 }]
+            };
+            await context.Movies.AddAsync(blueMovie, cancellationToken);
+        }
+
+        Movie greenMovie = await context.Movies
+            .Include(m => m.MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+            .FirstOrDefaultAsync(m => m.MediaVersions.Any(mv => mv.MediaFiles.Any(mf => mf.Path == greenVideoPath)), cancellationToken);
+
+        if (greenMovie == null)
+        {
+            greenMovie = new Movie
+            {
+                LibraryPathId = videoLibraryPath.Id,
+                MediaVersions =
+                [
+                    new MediaVersion
+                    {
+                        Duration = TimeSpan.FromSeconds(60),
+                        Width = 1920,
+                        Height = 1080,
+                        RFrameRate = "30/1",
+                        MediaFiles = [new MediaFile { Path = greenVideoPath, PathHash = "hash-green-video" }],
+                        Streams =
+                        [
+                            new MediaStream { MediaStreamKind = MediaStreamKind.Video, Index = 0, Codec = "h264" },
+                            new MediaStream { MediaStreamKind = MediaStreamKind.Audio, Index = 1, Codec = "aac", Channels = 2 }
+                        ]
+                    }
+                ],
+                MovieMetadata = [new MovieMetadata { Title = "Test Fallback Green", SortTitle = "Test Fallback Green", Year = 2026 }]
+            };
+            await context.Movies.AddAsync(greenMovie, cancellationToken);
+        }
+
+        Song radioSong = await context.Songs
+            .Include(s => s.MediaVersions)
+                .ThenInclude(mv => mv.MediaFiles)
+            .FirstOrDefaultAsync(s => s.MediaVersions.Any(mv => mv.MediaFiles.Any(mf => mf.Path == radioAudioPath)), cancellationToken);
+
+        if (radioSong == null)
+        {
+            radioSong = new Song
+            {
+                LibraryPathId = musicLibraryPath.Id,
+                MediaVersions =
+                [
+                    new MediaVersion
+                    {
+                        Duration = TimeSpan.FromSeconds(30),
+                        MediaFiles = [new MediaFile { Path = radioAudioPath, PathHash = "hash-radio-audio" }],
+                        Streams =
+                        [
+                            new MediaStream { MediaStreamKind = MediaStreamKind.Audio, Index = 0, Codec = "mp3", Channels = 2 }
+                        ]
+                    }
+                ],
+                SongMetadata = [new SongMetadata { Title = "Test Radio Song", SortTitle = "Test Radio Song" }]
+            };
+            await context.Songs.AddAsync(radioSong, cancellationToken);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        // 4. Coleção de Fallback
+        Collection fallbackCollection = await context.Collections
+            .Include(c => c.CollectionItems)
+            .FirstOrDefaultAsync(c => c.Name == "Smoke Fallback Collection", cancellationToken);
+
+        if (fallbackCollection == null)
+        {
+            fallbackCollection = new Collection
+            {
+                Name = "Smoke Fallback Collection",
+                CollectionItems = [new CollectionItem { MediaItemId = greenMovie.Id }]
+            };
+            await context.Collections.AddAsync(fallbackCollection, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // 5. ScreenLayout com Imagem Vermelha e Texto
+        ScreenLayout screenLayout = await context.ScreenLayouts
+            .Include(s => s.Elements)
+            .FirstOrDefaultAsync(s => s.Name == "Smoke ScreenLayout", cancellationToken);
+
+        if (screenLayout == null)
+        {
+            screenLayout = new ScreenLayout
+            {
+                Name = "Smoke ScreenLayout",
+                AspectRatio = "16:9",
+                Elements =
+                [
+                    new ScreenLayoutElement
+                    {
+                        Name = "Red Overlay",
+                        ElementType = ScreenLayoutElementType.Image,
+                        ContentPath = redOverlayPath,
+                        X = 100,
+                        Y = 100,
+                        Width = 200,
+                        Height = 200,
+                        Opacity = 1.0,
+                        ZIndex = 1
+                    },
+                    new ScreenLayoutElement
+                    {
+                        Name = "Live Text",
+                        ElementType = ScreenLayoutElementType.Text,
+                        TextContent = "HMCast Ao Vivo",
+                        X = 500,
+                        Y = 100,
+                        Width = 300,
+                        Height = 60,
+                        Opacity = 1.0,
+                        ZIndex = 2
+                    }
+                ]
+            };
+            await context.ScreenLayouts.AddAsync(screenLayout, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // Pré-renderiza PNG do elemento de texto do ScreenLayout
+        if (pngRenderer != null && screenLayout.Elements != null)
+        {
+            foreach (ScreenLayoutElement el in screenLayout.Elements)
+            {
+                el.ScreenLayoutId = screenLayout.Id;
+                if (el.ElementType == ScreenLayoutElementType.Text)
+                {
+                    try
+                    {
+                        string renderedPath = await pngRenderer.RenderTextElement(el, 300, 60);
+                        el.ContentPath = renderedPath;
+                    }
+                    catch
+                    {
+                        // Defensivo
+                    }
+                }
+            }
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // 6. Canais 1, 2, 3, 4
+        // Canal 1: TV
+        Channel channel1 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "1", cancellationToken);
+        if (channel1 == null)
+        {
+            channel1 = new Channel(Guid.NewGuid())
+            {
+                Number = "1",
+                Name = "TV Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true
+            };
+            await context.Channels.AddAsync(channel1, cancellationToken);
+        }
+        else
+        {
+            channel1.Name = "TV Test";
+            channel1.Mode = ChannelMode.Television;
+            channel1.FFmpegProfileId = fhdProfile.Id;
+            channel1.IsEnabled = true;
+        }
+
+        // Canal 2: Rádio (com perfil de resolução mínima)
+        Channel channel2 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "2", cancellationToken);
+        if (channel2 == null)
+        {
+            channel2 = new Channel(Guid.NewGuid())
+            {
+                Number = "2",
+                Name = "Radio Test",
+                Mode = ChannelMode.Radio,
+                FFmpegProfileId = radioProfile.Id,
+                IsEnabled = true
+            };
+            await context.Channels.AddAsync(channel2, cancellationToken);
+        }
+        else
+        {
+            channel2.Name = "Radio Test";
+            channel2.Mode = ChannelMode.Radio;
+            channel2.FFmpegProfileId = radioProfile.Id;
+            channel2.IsEnabled = true;
+        }
+
+        // Canal 3: Fallback (playout vazio / lacuna, com Fallback Slate de Coleção apontando para o vídeo verde)
+        Channel channel3 = await context.Channels
+            .Include(c => c.FallbackSlate)
+            .FirstOrDefaultAsync(c => c.Number == "3", cancellationToken);
+        if (channel3 == null)
+        {
+            channel3 = new Channel(Guid.NewGuid())
+            {
+                Number = "3",
+                Name = "Fallback Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true,
+                FallbackSlate = new ChannelFallbackSlate
+                {
+                    Mode = FallbackSlateMode.Collection,
+                    CollectionId = fallbackCollection.Id,
+                    IsLoop = true
+                }
+            };
+            await context.Channels.AddAsync(channel3, cancellationToken);
+        }
+        else
+        {
+            channel3.Name = "Fallback Test";
+            channel3.Mode = ChannelMode.Television;
+            channel3.FFmpegProfileId = fhdProfile.Id;
+            channel3.IsEnabled = true;
+            if (channel3.FallbackSlate == null)
+            {
+                channel3.FallbackSlate = new ChannelFallbackSlate
+                {
+                    ChannelId = channel3.Id,
+                    Mode = FallbackSlateMode.Collection,
+                    CollectionId = fallbackCollection.Id,
+                    IsLoop = true
+                };
+            }
+            else
+            {
+                channel3.FallbackSlate.Mode = FallbackSlateMode.Collection;
+                channel3.FallbackSlate.CollectionId = fallbackCollection.Id;
+                channel3.FallbackSlate.IsLoop = true;
+            }
+        }
+
+        // Canal 4: ScreenLayout
+        Channel channel4 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "4", cancellationToken);
+        if (channel4 == null)
+        {
+            channel4 = new Channel(Guid.NewGuid())
+            {
+                Number = "4",
+                Name = "ScreenLayout Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true,
+                ScreenLayoutId = screenLayout.Id
+            };
+            await context.Channels.AddAsync(channel4, cancellationToken);
+        }
+        else
+        {
+            channel4.Name = "ScreenLayout Test";
+            channel4.Mode = ChannelMode.Television;
+            channel4.FFmpegProfileId = fhdProfile.Id;
+            channel4.IsEnabled = true;
+            channel4.ScreenLayoutId = screenLayout.Id;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        // 7. Playouts e Itens de Playout
+        // Playout Canal 1 (TV): itens cobrindo agora
+        await EnsurePlayoutItems(context, channel1.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
+
+        // Playout Canal 2 (Rádio): itens cobrindo agora
+        await EnsurePlayoutItems(context, channel2.Id, radioSong.Id, TimeSpan.FromSeconds(30), cancellationToken);
+
+        // Playout Canal 3 (Fallback): Playout SEM itens (para forçar o fallback na lacuna)
+        Playout playout3 = await context.Playouts.FirstOrDefaultAsync(p => p.ChannelId == channel3.Id, cancellationToken);
+        if (playout3 == null)
+        {
+            playout3 = new Playout
+            {
+                ChannelId = channel3.Id,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                ScheduleKind = PlayoutScheduleKind.Sequential
+            };
+            await context.Playouts.AddAsync(playout3, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // Playout Canal 4 (ScreenLayout): itens cobrindo agora
+        await EnsurePlayoutItems(context, channel4.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public static FFmpegProfile CreateRadioProfile(Resolution minRes)
+    {
+        var radioProfile = FFmpegProfile.New("Rádio Web Mínima", minRes);
+        radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
+        radioProfile.VideoBitrate = 500;
+        radioProfile.VideoBufferSize = 1000;
+        radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
+        radioProfile.AudioBitrate = 192;
+        radioProfile.AudioBufferSize = 384;
+        return radioProfile;
+    }
+
+    private static string FindExecutable(string name, TvContext context, ConfigElementKey configKey)
+    {
+        try
+        {
+            ConfigElement existing = context.ConfigElements.FirstOrDefault(c => c.Key == configKey.Key);
+            if (existing != null && !string.IsNullOrWhiteSpace(existing.Value) && File.Exists(existing.Value))
+            {
+                return existing.Value;
+            }
+        }
+        catch
+        {
+            // Contexto pode não estar pronto
+        }
+
+        string pathVar = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+        foreach (string dir in pathVar.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            try
+            {
+                string candidate = Path.Combine(dir, name + (OperatingSystem.IsWindows() ? ".exe" : ""));
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch
+            {
+                // Ignora caminhos inválidos no PATH
+            }
+        }
+
+        string[] commonPaths = OperatingSystem.IsWindows()
+            ?
+            [
+                @"G:\ffmpeg\ffmpeg-n8.1.2-etv\bin\" + name + ".exe",
+                @"C:\Program Files\DownloadHelper CoApp\" + name + ".exe",
+                @"C:\ffmpeg\bin\" + name + ".exe"
+            ]
+            : [ @"/usr/bin/" + name, @"/usr/local/bin/" + name ];
+
+        foreach (string common in commonPaths)
+        {
+            if (File.Exists(common))
+            {
+                return common;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task EnsurePlayoutItems(
+        TvContext context,
+        int channelId,
+        int mediaItemId,
+        TimeSpan itemDuration,
+        CancellationToken cancellationToken)
+    {
+        Playout playout = await context.Playouts
+            .Include(p => p.Items)
+            .FirstOrDefaultAsync(p => p.ChannelId == channelId, cancellationToken);
+
+        if (playout == null)
+        {
+            playout = new Playout
+            {
+                ChannelId = channelId,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                ScheduleKind = PlayoutScheduleKind.Sequential
+            };
+            await context.Playouts.AddAsync(playout, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        DateTime now = DateTime.UtcNow;
+        DateTime startTarget = now.AddHours(-1);
+        DateTime endTarget = now.AddDays(1);
+
+        bool needsItems = !context.PlayoutItems.Any(i => i.PlayoutId == playout.Id && i.Start <= now && i.Finish >= now);
+        if (needsItems)
+        {
+            List<PlayoutItem> oldItems = await context.PlayoutItems
+                .Where(i => i.PlayoutId == playout.Id)
+                .ToListAsync(cancellationToken);
+            context.PlayoutItems.RemoveRange(oldItems);
+
+            DateTime cur = startTarget;
+            var newItems = new List<PlayoutItem>();
+            while (cur < endTarget)
+            {
+                newItems.Add(new PlayoutItem
+                {
+                    PlayoutId = playout.Id,
+                    MediaItemId = mediaItemId,
+                    Start = cur,
+                    Finish = cur + itemDuration,
+                    InPoint = TimeSpan.Zero,
+                    OutPoint = itemDuration
+                });
+                cur += itemDuration;
+            }
+
+            await context.PlayoutItems.AddRangeAsync(newItems, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+    }
+}

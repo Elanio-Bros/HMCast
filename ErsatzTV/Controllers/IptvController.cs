@@ -78,6 +78,12 @@ public class IptvController : StreamingControllerBase
         return GetTransportStreamVideo(channelNumber, mode);
     }
 
+    public static int ExtractSegmentIndex(string fileName)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(Path.GetFileName(fileName) ?? string.Empty, @"live(\d+)\.ts");
+        return match.Success && int.TryParse(match.Groups[1].Value, out int parsedIdx) ? parsedIdx : 0;
+    }
+
     [HttpHead("iptv/channel/{channelNumber}.ts")]
     [HttpGet("iptv/channel/{channelNumber}.ts")]
     public async Task<IActionResult> GetTransportStreamVideo(
@@ -91,7 +97,90 @@ public class IptvController : StreamingControllerBase
             return NotFound();
         }
 
-        return Redirect($"~/iptv/channel/{channelNumber}.m3u8{AccessTokenQuery()}");
+        var request = new StartFFmpegNextSession(
+            channelNumber,
+            "segmenter",
+            Request.Scheme,
+            Request.Host.ToString(),
+            Request.PathBase,
+            AccessTokenQuery(),
+            false);
+
+        Either<BaseError, string> sessionResult = await _mediator.Send(request, HttpContext.RequestAborted);
+        if (sessionResult.IsLeft)
+        {
+            bool isAlreadyActive = false;
+            sessionResult.IfLeft(e => isAlreadyActive = e is ChannelSessionAlreadyActive);
+            if (!isAlreadyActive)
+            {
+                return NotFound();
+            }
+        }
+
+        string transcodeDir = Path.Combine(FileSystemLayout.TranscodeFolder, channelNumber);
+        string firstSegment = Path.Combine(transcodeDir, "live000000.ts");
+
+        int retries = 0;
+        while (!System.IO.File.Exists(firstSegment) && retries++ < 25 && !HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            await Task.Delay(200, HttpContext.RequestAborted);
+        }
+
+        if (!System.IO.File.Exists(firstSegment))
+        {
+            string[] tsFiles = System.IO.Directory.Exists(transcodeDir)
+                ? System.IO.Directory.GetFiles(transcodeDir, "live*.ts")
+                : Array.Empty<string>();
+
+            if (tsFiles.Length > 0)
+            {
+                Array.Sort(tsFiles);
+                firstSegment = tsFiles[0];
+            }
+            else
+            {
+                return NotFound();
+            }
+        }
+
+        Response.ContentType = "video/mp2t";
+        Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
+
+        int segmentIndex = ExtractSegmentIndex(firstSegment);
+
+        while (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            string segFileName = $"live{segmentIndex:D6}.ts";
+            _ffmpegSegmenterService.TouchChannel(channelNumber, segFileName);
+            string segPath = Path.Combine(transcodeDir, segFileName);
+            if (System.IO.File.Exists(segPath))
+            {
+                string nextSegPath = Path.Combine(transcodeDir, $"live{segmentIndex + 1:D6}.ts");
+                int waitCount = 0;
+                while (!System.IO.File.Exists(nextSegPath) && waitCount++ < 16 && !HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    await Task.Delay(250, HttpContext.RequestAborted);
+                }
+
+                try
+                {
+                    await using var fs = new FileStream(segPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    await fs.CopyToAsync(Response.Body, HttpContext.RequestAborted);
+                    await Response.Body.FlushAsync(HttpContext.RequestAborted);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                segmentIndex++;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return new EmptyResult();
     }
 
     [HttpHead("iptv/channel/{channelNumber}.m3u8")]

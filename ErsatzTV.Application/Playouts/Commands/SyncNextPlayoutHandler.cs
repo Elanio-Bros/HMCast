@@ -3,6 +3,7 @@ using System.IO.Abstractions;
 using System.Runtime.InteropServices;
 using System.Text;
 using CliWrap;
+using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
@@ -184,6 +185,8 @@ public partial class SyncNextPlayoutHandler(
             .Include(c => c.FallbackSlate)
             .Include(c => c.MirrorSourceChannel)
                 .ThenInclude(m => m.FallbackSlate)
+            .Include(c => c.ScreenLayout)
+                .ThenInclude(sl => sl.Elements)
             .SingleOrDefaultAsync(c => c.Number == channelNumber, cancellationToken)
             .Map(Optional);
 
@@ -245,7 +248,8 @@ public partial class SyncNextPlayoutHandler(
 
             if (playoutItems.Count == 0)
             {
-                FillGap(now, targetEnd, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
+                DateTimeOffset gapStart = now.AddMinutes(-10);
+                FillGap(gapStart, targetEnd, fallbackMediaItems, ref fallbackIndex, newPlayoutItems);
             }
             else
             {
@@ -307,12 +311,37 @@ public partial class SyncNextPlayoutHandler(
 
                 foreach (var nextPlayoutItem in maybeNextPlayoutItem)
                 {
+                    foreach (Channel channel in maybeChannel)
+                    {
+                        var graphics = BuildGraphicsLayers(channel);
+                        if (graphics != null && graphics.Count > 0)
+                        {
+                            nextPlayoutItem.Graphics = graphics;
+                        }
+                    }
+
                     playout.Items.Add(nextPlayoutItem);
                 }
             }
 
             await fileSystem.File.WriteAllTextAsync(fileName, Core.Next.Serialize.ToJson(playout), cancellationToken);
         }
+    }
+
+    public static List<GraphicsLayer> BuildGraphicsLayers(Channel channel)
+    {
+        if (channel.Mode == ChannelMode.Radio || channel.ScreenLayout?.Elements == null || channel.ScreenLayout.Elements.Count == 0)
+        {
+            return null;
+        }
+
+        var list = new List<GraphicsLayer>();
+        foreach (ScreenLayoutElement el in channel.ScreenLayout.Elements.OrderBy(e => e.ZIndex))
+        {
+            list.Add(ChannelConfigConverter.ToGraphicsLayerStatic(el));
+        }
+
+        return list;
     }
 
     private static void FillGap(
