@@ -673,6 +673,30 @@ public static class SmokeTestDbSeeder
         }
         await context.PlayoutItems.AddRangeAsync(items5B, cancellationToken);
 
+        // Canal 6: Sem playout e sem Fallback Slate (T12.18 - tela preta limpa nativa do Next sem texto de erro)
+        Channel channel6 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "6", cancellationToken);
+        if (channel6 == null)
+        {
+            channel6 = new Channel(Guid.NewGuid())
+            {
+                Number = "6",
+                Name = "Clean Black Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true,
+                FallbackSlate = null
+            };
+            await context.Channels.AddAsync(channel6, cancellationToken);
+        }
+        else
+        {
+            channel6.Name = "Clean Black Test";
+            channel6.Mode = ChannelMode.Television;
+            channel6.FFmpegProfileId = fhdProfile.Id;
+            channel6.IsEnabled = true;
+            channel6.FallbackSlate = null;
+        }
+
         await context.SaveChangesAsync(cancellationToken);
     }
 

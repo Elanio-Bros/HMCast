@@ -146,6 +146,15 @@ public class ChannelConfigConverterTests
         config.Normalization.Video.FrameRate.ShouldBe("24000/1001");
     }
 
+    [Test]
+    public async Task ChannelConfig_Fallback_ShowError_ShouldBe_False()
+    {
+        ChannelConfig config = await Convert(Profile);
+
+        config.Fallback.ShouldNotBeNull();
+        config.Fallback.ShowError.ShouldBe(false);
+    }
+
     [TestCase("24000/1001", "24000/1001")]
     [TestCase("25/1", "25/1")]
     [TestCase("30", "30")]

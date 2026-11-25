@@ -187,7 +187,7 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
             },
             Fallback = new Fallback
             {
-                ShowError = true
+                ShowError = false
             }
         };
     }

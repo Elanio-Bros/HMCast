@@ -289,7 +289,8 @@ public partial class SyncNextPlayoutHandler(
             rawPlayoutItems,
             fallbackMediaItems,
             rangeStart,
-            rangeEnd);
+            rangeEnd,
+            fileSystem);
 
         foreach (IGrouping<DateTime, PlayoutItem> group in playoutItems.GroupBy(pi => pi.StartOffset.Date)
                      .Where(g => g.Any()))
@@ -410,7 +411,8 @@ public partial class SyncNextPlayoutHandler(
         IReadOnlyList<PlayoutItem> rawPlayoutItems,
         List<MediaItem> fallbackMediaItems,
         DateTimeOffset rangeStart,
-        DateTimeOffset rangeEnd)
+        DateTimeOffset rangeEnd,
+        IFileSystem fileSystem = null)
     {
         var validPlayouts = (channelPlayouts ?? Array.Empty<Playout>())
             .Where(p => p != null && p.IsEnabled && (!p.CompletedAt.HasValue || p.CompletedAt.Value > rangeStart))
@@ -525,23 +527,33 @@ public partial class SyncNextPlayoutHandler(
                     TimeSpan inPoint = item.InPoint + startTrim;
                     TimeSpan outPoint = inPoint + (segFinish - segStart);
 
-                    var consolidatedItem = new PlayoutItem
+                    if (IsLocalFileMissing(item, fileSystem))
                     {
-                        Id = item.Id,
-                        PlayoutId = item.PlayoutId != 0 ? item.PlayoutId : playout.Id,
-                        Playout = playoutDict.GetValueOrDefault(item.PlayoutId) ?? item.Playout ?? playout,
-                        MediaItemId = item.MediaItemId,
-                        MediaItem = item.MediaItem,
-                        Start = segStart.UtcDateTime,
-                        Finish = segFinish.UtcDateTime,
-                        InPoint = inPoint,
-                        OutPoint = outPoint,
-                        FillerKind = item.FillerKind,
-                        GuideGroup = item.GuideGroup,
-                        CustomTitle = item.CustomTitle
-                    };
+                        if (fallbackMediaItems != null && fallbackMediaItems.Count > 0)
+                        {
+                            FillGap(segStart, segFinish, fallbackMediaItems, ref fallbackIndex, segments);
+                        }
+                    }
+                    else
+                    {
+                        var consolidatedItem = new PlayoutItem
+                        {
+                            Id = item.Id,
+                            PlayoutId = item.PlayoutId != 0 ? item.PlayoutId : playout.Id,
+                            Playout = playoutDict.GetValueOrDefault(item.PlayoutId) ?? item.Playout ?? playout,
+                            MediaItemId = item.MediaItemId,
+                            MediaItem = item.MediaItem,
+                            Start = segStart.UtcDateTime,
+                            Finish = segFinish.UtcDateTime,
+                            InPoint = inPoint,
+                            OutPoint = outPoint,
+                            FillerKind = item.FillerKind,
+                            GuideGroup = item.GuideGroup,
+                            CustomTitle = item.CustomTitle
+                        };
 
-                    segments.Add(consolidatedItem);
+                        segments.Add(consolidatedItem);
+                    }
                 }
             }
         }
@@ -670,6 +682,60 @@ public partial class SyncNextPlayoutHandler(
             destination.Add(playoutItem);
             current = itemFinish;
         }
+    }
+
+    public static bool IsLocalFileMissing(PlayoutItem item, IFileSystem fileSystem)
+    {
+        if (item == null)
+        {
+            return false;
+        }
+
+        if (item is DynamicPlayoutItem)
+        {
+            return false;
+        }
+
+        if (item.MediaItem is RemoteStream)
+        {
+            return false;
+        }
+
+        MediaItem mediaItem = item.MediaItem;
+        if (mediaItem == null)
+        {
+            return false;
+        }
+
+        MediaVersion version = mediaItem.GetHeadVersion();
+        if (version?.MediaFiles == null || version.MediaFiles.Count == 0)
+        {
+            return false;
+        }
+
+        MediaFile file = version.MediaFiles.FirstOrDefault();
+        if (file == null)
+        {
+            return false;
+        }
+
+        // Fontes remotas (Plex, Jellyfin, Emby) possuem fallback para streaming HTTP via API
+        if (file is PlexMediaFile ||
+            mediaItem is JellyfinEpisode ||
+            mediaItem is JellyfinMovie ||
+            mediaItem is EmbyEpisode ||
+            mediaItem is EmbyMovie)
+        {
+            return false;
+        }
+
+        string path = file.Path;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return true;
+        }
+
+        return fileSystem != null ? !fileSystem.File.Exists(path) : !File.Exists(path);
     }
 
     private void CleanOldVersions(

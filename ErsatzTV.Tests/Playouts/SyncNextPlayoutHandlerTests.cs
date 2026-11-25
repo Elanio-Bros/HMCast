@@ -973,6 +973,319 @@ public class SyncNextPlayoutHandlerTests
         }
     }
 
+    [Test]
+    public async Task Handle_ItemWithMissingLocalFile_WithFallback_ReplacesWithFallbackSlate()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "18");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var fallbackMovie = CreateMovie(FallbackVideo1Path, _libraryPathId, TimeSpan.FromMinutes(30));
+            await dbContext.Movies.AddAsync(fallbackMovie);
+            await dbContext.SaveChangesAsync();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "18",
+                Name = "Channel 18 Missing File With Fallback",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = new ChannelFallbackSlate
+                {
+                    Mode = FallbackSlateMode.SingleMedia,
+                    MediaItemId = fallbackMovie.Id,
+                    IsLoop = true
+                }
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            var playout = new Playout { Channel = channel, DaysToBuild = 2 };
+            await dbContext.Playouts.AddAsync(playout);
+
+            DateTime baseTime = DateTime.UtcNow.Date.AddHours(14);
+            const string missingPath = "/media/deleted_video_t12_18.mp4";
+            var movieMissing = CreateMovie(missingPath, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddAsync(movieMissing);
+            await dbContext.SaveChangesAsync();
+
+            var itemMissing = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movieMissing,
+                MediaItemId = movieMissing.Id,
+                Start = baseTime,
+                Finish = baseTime.AddHours(1)
+            };
+            await dbContext.PlayoutItems.AddAsync(itemMissing);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem> { fallbackMovie }));
+
+            await _handler.Handle(new SyncNextPlayout("18"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("18");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).OrderBy(i => i.Start).ToList();
+
+            // O arquivo ausente NUNCA deve constar no playout gerado
+            allItems.Any(i => i.Source?.Path == missingPath).ShouldBeFalse();
+
+            // O intervalo do item ausente (14:00 às 15:00) deve ser totalmente coberto pelo fallback slate (2 fatias de 30 min)
+            List<Next.PlayoutItem> replacedItems = allItems
+                .Where(i => i.Start >= baseTime && i.Finish <= baseTime.AddHours(1))
+                .ToList();
+
+            replacedItems.Count.ShouldBe(2);
+            replacedItems.All(i => i.Source?.Path == FallbackVideo1Path).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ItemWithMissingLocalFile_WithoutFallback_DiscardsItemForCleanBlackScreen()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "19");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "19",
+                Name = "Channel 19 Missing File Without Fallback",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = null
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            var playout = new Playout { Channel = channel, DaysToBuild = 2 };
+            await dbContext.Playouts.AddAsync(playout);
+
+            DateTime baseTime = DateTime.UtcNow.Date.AddHours(16);
+            const string missingPath = "/media/deleted_video_no_fallback.mp4";
+            var movieMissing = CreateMovie(missingPath, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddAsync(movieMissing);
+            await dbContext.SaveChangesAsync();
+
+            var itemMissing = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movieMissing,
+                MediaItemId = movieMissing.Id,
+                Start = baseTime,
+                Finish = baseTime.AddHours(1)
+            };
+            await dbContext.PlayoutItems.AddAsync(itemMissing);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem>()));
+
+            await _handler.Handle(new SyncNextPlayout("19"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("19");
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).ToList();
+
+            // Sem fallback, o item ausente é descartado para que o Next entregue tela preta limpa
+            allItems.Any(i => i.Source?.Path == missingPath).ShouldBeFalse();
+            allItems.ShouldBeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_MissingLocalFile_D14_MutationProof()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "20");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var fallbackMovie = CreateMovie(FallbackVideo1Path, _libraryPathId, TimeSpan.FromMinutes(30));
+            await dbContext.Movies.AddAsync(fallbackMovie);
+            await dbContext.SaveChangesAsync();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "20",
+                Name = "Channel 20 D14 Mutation Proof",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = new ChannelFallbackSlate
+                {
+                    Mode = FallbackSlateMode.SingleMedia,
+                    MediaItemId = fallbackMovie.Id,
+                    IsLoop = true
+                }
+            };
+            await dbContext.Channels.AddAsync(channel);
+
+            var playout = new Playout { Channel = channel, DaysToBuild = 2 };
+            await dbContext.Playouts.AddAsync(playout);
+
+            DateTime baseTime = DateTime.UtcNow.Date.AddHours(10);
+            var movieValid = CreateMovie(VideoPath1, _libraryPathId, TimeSpan.FromHours(1));
+            const string missingPath = "/media/missing_d14_mutation.mp4";
+            var movieMissing = CreateMovie(missingPath, _libraryPathId, TimeSpan.FromHours(1));
+            await dbContext.Movies.AddRangeAsync(movieValid, movieMissing);
+            await dbContext.SaveChangesAsync();
+
+            var itemValid = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movieValid,
+                MediaItemId = movieValid.Id,
+                Start = baseTime,
+                Finish = baseTime.AddHours(1)
+            };
+
+            var itemMissing = new PlayoutItem
+            {
+                Playout = playout,
+                MediaItem = movieMissing,
+                MediaItemId = movieMissing.Id,
+                Start = baseTime.AddHours(1),
+                Finish = baseTime.AddHours(2)
+            };
+
+            await dbContext.PlayoutItems.AddRangeAsync(itemValid, itemMissing);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem> { fallbackMovie }));
+
+            await _handler.Handle(new SyncNextPlayout("20"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("20");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).OrderBy(i => i.Start).ToList();
+
+            // Mutação D14: desativando a substituição de arquivo ausente, missingPath apareceria ou o intervalo ficaria sem fallback
+            allItems.Any(i => i.Source?.Path == missingPath).ShouldBeFalse();
+
+            List<Next.PlayoutItem> missingIntervalItems = allItems
+                .Where(i => i.Start >= baseTime.AddHours(1) && i.Finish <= baseTime.AddHours(2))
+                .ToList();
+
+            missingIntervalItems.Count.ShouldBeGreaterThan(0);
+            missingIntervalItems.All(i => i.Source?.Path == FallbackVideo1Path).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ChannelWithoutPlayout_WithFallback_FillsRangeWithFallback()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "21");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var fallbackMovie = CreateMovie(FallbackVideo1Path, _libraryPathId, TimeSpan.FromMinutes(30));
+            await dbContext.Movies.AddAsync(fallbackMovie);
+            await dbContext.SaveChangesAsync();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "21",
+                Name = "Channel 21 No Playout With Fallback",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = new ChannelFallbackSlate
+                {
+                    Mode = FallbackSlateMode.SingleMedia,
+                    MediaItemId = fallbackMovie.Id,
+                    IsLoop = true
+                }
+            };
+            await dbContext.Channels.AddAsync(channel);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem> { fallbackMovie }));
+
+            await _handler.Handle(new SyncNextPlayout("21"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("21");
+            playouts.ShouldNotBeEmpty();
+
+            List<Next.PlayoutItem> allItems = playouts.SelectMany(p => p.Items).ToList();
+            allItems.Count.ShouldBeGreaterThan(0);
+            allItems.All(i => i.Source?.Path == FallbackVideo1Path).ShouldBeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Handle_ChannelWithoutPlayout_WithoutFallback_ProducesEmptyPlayout_WithFallbackShowErrorFalse()
+    {
+        string realFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, "22");
+        Directory.CreateDirectory(realFolder);
+
+        try
+        {
+            await using TvContext dbContext = _contextFactory.CreateDbContext();
+
+            var channel = new Channel(Guid.NewGuid())
+            {
+                Number = "22",
+                Name = "Channel 22 No Playout No Fallback",
+                FFmpegProfileId = _ffmpegProfileId,
+                FallbackSlate = null
+            };
+            await dbContext.Channels.AddAsync(channel);
+            await dbContext.SaveChangesAsync();
+
+            _fallbackSlateService.GetFallbackMediaItems(Arg.Any<Channel>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new List<MediaItem>()));
+
+            await _handler.Handle(new SyncNextPlayout("22"), CancellationToken.None);
+
+            List<Next.Playout> playouts = LoadGeneratedPlayouts("22");
+            playouts.ShouldBeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(realFolder))
+            {
+                try { Directory.Delete(realFolder, true); } catch { }
+            }
+        }
+    }
+
     private List<Next.Playout> LoadGeneratedPlayouts(string channelNumber)
     {
         string channelFolder = _fileSystem.Path.Combine(FileSystemLayout.NextPlayoutsFolder, channelNumber);
