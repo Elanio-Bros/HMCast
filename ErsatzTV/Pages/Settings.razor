@@ -115,39 +115,9 @@
 
                         <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
                             <div class="d-flex">
-                                <MudText>@Loc["Label_WorkAheadSegmenterLimit"]</MudText>
-                            </div>
-                            <MudTextField @bind-Value="_ffmpegSettings.WorkAheadSegmenterLimit" Validation="@(new Func<int, string>(ValidateWorkAheadSegmenterLimit))" Required="true" RequiredError="@Loc["Error_WorkAheadSegmenterLimitRequired"]" HelperText="@Loc["Helper_WorkAheadSegmenterLimit"]"/>
-                        </MudStack>
-
-                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                            <div class="d-flex">
                                 <MudText>@Loc["Label_InitialSegmentCount"]</MudText>
                             </div>
                             <MudTextField @bind-Value="_ffmpegSettings.InitialSegmentCount" Validation="@(new Func<int, string>(ValidateInitialSegmentCount))" Required="true" RequiredError="@Loc["Error_InitialSegmentCountRequired"]" HelperText="@Loc["Helper_InitialSegmentCount"]"/>
-                        </MudStack>
-
-                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                            <div class="d-flex">
-                                <MudText>@Loc["Label_HlsDirectOutputFormat"]</MudText>
-                            </div>
-                            <MudSelect @bind-Value="_ffmpegSettings.HlsDirectOutputFormat" Clearable="true">
-                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.MpegTs">@Loc["Format_MpegTs"]</MudSelectItem>
-                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.Mp4">@Loc["Format_Mp4"]</MudSelectItem>
-                                <MudSelectItem T="OutputFormatKind?" Value="@OutputFormatKind.Mkv">@Loc["Format_Mkv"]</MudSelectItem>
-                            </MudSelect>
-                        </MudStack>
-
-                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-                            <div class="d-flex">
-                                <MudText>@Loc["Label_DefaultMpegTsScript"]</MudText>
-                            </div>
-                            <MudSelect @bind-Value="_ffmpegSettings.DefaultMpegTsScript" HelperText="@Loc["Helper_DefaultMpegTsScript"]">
-                                @foreach (MpegTsScript script in _mpegTsScripts)
-                                {
-                                    <MudSelectItem Value="@script.Id">@script.Name</MudSelectItem>
-                                }
-                            </MudSelect>
                         </MudStack>
 
                         <div class="d-flex my-6">
@@ -712,12 +682,6 @@
 
             _mpegTsScripts.Clear();
             _mpegTsScripts.AddRange(await Mediator.Send(new GetMpegTsScripts(), token));
-            if (_mpegTsScripts.All(s => s.Id != _ffmpegSettings.DefaultMpegTsScript) && _mpegTsScripts.Any())
-            {
-                _ffmpegSettings.DefaultMpegTsScript =
-                    _mpegTsScripts.Find(s => string.Equals(s.Id, "default", StringComparison.OrdinalIgnoreCase))?.Id
-                    ?? _mpegTsScripts[0].Id;
-            }
 
             await RefreshCustomResolutions(token);
 
@@ -798,9 +762,6 @@
 
     private string ValidateHlsSegmenterIdleTimeout(int idleTimeout) =>
         idleTimeout < 30 ? Loc["Error_HlsSegmenterIdleTimeoutMin"] : null;
-
-    private string ValidateWorkAheadSegmenterLimit(int limit) =>
-        limit < 0 ? Loc["Error_WorkAheadSegmenterLimitMin"] : null;
 
     private string ValidateInitialSegmentCount(int count) =>
         count < 1 ? Loc["Error_InitialSegmentCountMin"] : null;

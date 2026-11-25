@@ -664,11 +664,9 @@ public class PlayoutItemConverter(
             Movie movie => await Optional(movie.MovieMetadata).Flatten().HeadOrNone()
                 .Map(mm => mm.Subtitles ?? [])
                 .IfNoneAsync([]),
-            MusicVideo musicVideo => channel.MusicVideoCreditsMode is ChannelMusicVideoCreditsMode.GenerateSubtitles
-                ? GetMusicVideoSubtitles(channel, playoutItemId, playoutItemInPoint)
-                : await Optional(musicVideo.MusicVideoMetadata).Flatten().HeadOrNone()
-                    .Map(mm => mm.Subtitles ?? [])
-                    .IfNoneAsync([]),
+            MusicVideo musicVideo => await Optional(musicVideo.MusicVideoMetadata).Flatten().HeadOrNone()
+                .Map(mm => mm.Subtitles ?? [])
+                .IfNoneAsync([]),
             OtherVideo otherVideo => await Optional(otherVideo.OtherVideoMetadata).Flatten().HeadOrNone()
                 .Map(mm => mm.Subtitles ?? [])
                 .IfNoneAsync([]),
@@ -685,19 +683,6 @@ public class PlayoutItemConverter(
         }
 
         return allSubtitles;
-    }
-
-    private static List<Subtitle> GetMusicVideoSubtitles(
-        Channel channel,
-        int playoutItemId,
-        TimeSpan playoutItemInPoint)
-    {
-        if (channel.MusicVideoCreditsMode is not ChannelMusicVideoCreditsMode.GenerateSubtitles)
-        {
-            return [];
-        }
-
-        return [MusicVideoCreditsSubtitle.ForPlayoutItem(playoutItemId, playoutItemInPoint)];
     }
 
     // troubleshooting uses items that already finished; their urls must still be valid

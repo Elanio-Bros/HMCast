@@ -120,27 +120,6 @@
                                             }
                                         </MudSelect>
                                     </MudItem>
-                                    <MudItem xs="12" sm="6">
-                                        <MudSelect @bind-Value="_model.MusicVideoCreditsMode" For="@(() => _model.MusicVideoCreditsMode)" Label="@Loc["Label_MusicVideoCreditsMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
-                                            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.None)">@Loc["MusicVideoCreditsMode_None"]</MudSelectItem>
-                                            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.GenerateSubtitles)">@Loc["MusicVideoCreditsMode_GenerateSubtitles"]</MudSelectItem>
-                                        </MudSelect>
-                                    </MudItem>
-                                    <MudItem xs="12" sm="6">
-                                        <MudSelect @bind-Value="_model.MusicVideoCreditsTemplate" For="@(() => _model.MusicVideoCreditsTemplate)" Label="@Loc["Label_MusicVideoCreditsTemplate"]" Margin="Margin.Dense" Variant="Variant.Outlined" Disabled="@(_model.MusicVideoCreditsMode != ChannelMusicVideoCreditsMode.GenerateSubtitles)">
-                                            <MudSelectItem T="string" Value="@((string)null)">@Loc["Option_None"]</MudSelectItem>
-                                            @foreach (string template in _musicVideoCreditsTemplates)
-                                            {
-                                                <MudSelectItem T="string" Value="@template">@template</MudSelectItem>
-                                            }
-                                        </MudSelect>
-                                    </MudItem>
-                                    <MudItem xs="12" sm="6">
-                                        <MudSelect @bind-Value="_model.SongVideoMode" For="@(() => _model.SongVideoMode)" Label="@Loc["Label_SongVideoMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
-                                            <MudSelectItem Value="@(ChannelSongVideoMode.Default)">@Loc["SongVideoMode_Default"]</MudSelectItem>
-                                            <MudSelectItem Value="@(ChannelSongVideoMode.WithProgress)">@Loc["SongVideoMode_WithProgress"]</MudSelectItem>
-                                        </MudSelect>
-                                    </MudItem>
                                 }
                             </MudGrid>
                         </div>
@@ -256,7 +235,6 @@
     private List<PlaylistViewModel> _playlists = [];
     private List<NamedMediaItemViewModel> _fallbackMediaItems = [];
     private List<ScreenLayoutViewModel> _screenLayouts = [];
-    private List<string> _musicVideoCreditsTemplates = [];
 
     private bool _isLoading = true;
     private bool _isSaving;
@@ -326,7 +304,6 @@
             _playlists = await Mediator.Send(new GetAllPlaylists(), token);
             _fallbackMediaItems = await Mediator.Send(new GetFallbackMediaItems(), token);
             _screenLayouts = await Mediator.Send(new GetAllScreenLayouts(), token);
-            _musicVideoCreditsTemplates = await Mediator.Send(new GetMusicVideoCreditTemplates(), token);
 
             if (IsEdit)
             {
@@ -362,10 +339,6 @@
                         _model.PreferredAudioTitle = channelViewModel.PreferredAudioTitle;
                         _model.PreferredSubtitleLanguageCode = channelViewModel.PreferredSubtitleLanguageCode;
                         _model.SubtitleMode = channelViewModel.SubtitleMode;
-                        _model.MusicVideoCreditsMode = channelViewModel.MusicVideoCreditsMode;
-                        _model.MusicVideoCreditsTemplate = channelViewModel.MusicVideoCreditsTemplate;
-                        _model.SongVideoMode = channelViewModel.SongVideoMode;
-                        _model.TranscodeMode = channelViewModel.TranscodeMode;
                         _model.IdleBehavior = channelViewModel.IdleBehavior;
                         _model.IsEnabled = channelViewModel.IsEnabled;
                         _model.ShowInEpg = channelViewModel.ShowInEpg;

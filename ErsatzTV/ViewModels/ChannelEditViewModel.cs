@@ -6,7 +6,6 @@ namespace ErsatzTV.ViewModels;
 
 public class ChannelEditViewModel
 {
-    private string _musicVideoCreditsTemplate;
     public int Id { get; set; }
     public string Name { get; set; }
     public string Group { get; set; }
@@ -34,18 +33,6 @@ public class ChannelEditViewModel
     public NextEngineTextSubtitleMode NextEngineTextSubtitleMode { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }
     public ChannelSubtitleMode SubtitleMode { get; set; }
-    public ChannelMusicVideoCreditsMode MusicVideoCreditsMode { get; set; }
-
-    public string MusicVideoCreditsTemplate
-    {
-        get => MusicVideoCreditsMode == ChannelMusicVideoCreditsMode.GenerateSubtitles
-            ? _musicVideoCreditsTemplate
-            : null;
-        set => _musicVideoCreditsTemplate = value;
-    }
-
-    public ChannelSongVideoMode SongVideoMode { get; set; }
-    public ChannelTranscodeMode TranscodeMode { get; set; }
     public ChannelIdleBehavior IdleBehavior { get; set; }
     public bool IsEnabled { get; set; }
     public bool ShowInEpg { get; set; }
@@ -80,10 +67,6 @@ public class ChannelEditViewModel
             NextEngineTextSubtitleMode,
             PreferredSubtitleLanguageCode,
             SubtitleMode,
-            MusicVideoCreditsMode,
-            MusicVideoCreditsTemplate,
-            SongVideoMode,
-            TranscodeMode,
             IdleBehavior,
             IsEnabled,
             ShowInEpg,
@@ -117,10 +100,6 @@ public class ChannelEditViewModel
             NextEngineTextSubtitleMode,
             PreferredSubtitleLanguageCode,
             SubtitleMode,
-            MusicVideoCreditsMode,
-            MusicVideoCreditsTemplate,
-            SongVideoMode,
-            TranscodeMode,
             IdleBehavior,
             IsEnabled,
             ShowInEpg,

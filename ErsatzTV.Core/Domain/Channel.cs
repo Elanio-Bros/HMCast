@@ -26,15 +26,11 @@ public class Channel
     public string PreferredAudioTitle { get; set; }
     public string PreferredSubtitleLanguageCode { get; set; }
     public ChannelSubtitleMode SubtitleMode { get; set; }
-    public ChannelMusicVideoCreditsMode MusicVideoCreditsMode { get; set; }
-    public string MusicVideoCreditsTemplate { get; set; }
-    public ChannelSongVideoMode SongVideoMode { get; set; }
     public ChannelPlayoutSource PlayoutSource { get; set; }
     public ChannelPlayoutMode PlayoutMode { get; set; }
     public int? MirrorSourceChannelId { get; set; }
     public Channel MirrorSourceChannel { get; set; }
     public TimeSpan? PlayoutOffset { get; set; }
-    public ChannelTranscodeMode TranscodeMode { get; set; }
     public ChannelIdleBehavior IdleBehavior { get; set; }
     public ChannelFallbackSlate FallbackSlate { get; set; }
     public int? ScreenLayoutId { get; set; }

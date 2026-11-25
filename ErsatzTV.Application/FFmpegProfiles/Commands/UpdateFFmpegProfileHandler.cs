@@ -48,14 +48,10 @@ public class UpdateFFmpegProfileHandler(
         p.VaapiDisplay = update.VaapiDisplay;
         p.VaapiDriver = update.VaapiDriver;
         p.VaapiDevice = update.VaapiDevice;
-        p.QsvExtraHardwareFrames = update.QsvExtraHardwareFrames;
         p.ResolutionId = update.ResolutionId;
         p.ScalingBehavior = update.ScalingBehavior;
-        p.PadMode = update.PadMode;
         p.VideoFormat = update.NormalizeVideo ? update.VideoFormat : FFmpegProfileVideoFormat.Copy;
-        p.VideoProfile = update.VideoProfile;
         p.VideoPreset = update.VideoPreset;
-        p.AllowBFrames = update.AllowBFrames;
 
         // mpeg2video only supports 8-bit content
         p.BitDepth = update.VideoFormat is FFmpegProfileVideoFormat.Mpeg2Video
@@ -66,16 +62,6 @@ public class UpdateFFmpegProfileHandler(
         if (p.VideoFormat is FFmpegProfileVideoFormat.Av1)
         {
             p.VideoFormat = FFmpegProfileVideoFormat.Hevc;
-        }
-
-        // only allow customization with VAAPI accel
-        if (p.HardwareAcceleration is HardwareAccelerationKind.None)
-        {
-            p.PadMode = FilterMode.Software;
-        }
-        else if (p.HardwareAcceleration is not HardwareAccelerationKind.Vaapi)
-        {
-            p.PadMode = FilterMode.HardwareIfPossible;
         }
 
         p.VideoBitrate = update.VideoBitrate;
@@ -92,8 +78,6 @@ public class UpdateFFmpegProfileHandler(
 
         p.AudioChannels = update.AudioChannels;
         p.AudioSampleRate = update.AudioSampleRate;
-        p.NormalizeFramerate = update.NormalizeFramerate;
-        p.NormalizeColors = update.NormalizeColors;
         p.DeinterlaceVideo = update.DeinterlaceVideo;
         p.FrameRate = update.FrameRate;
         p.GopSize = update.GopSize;

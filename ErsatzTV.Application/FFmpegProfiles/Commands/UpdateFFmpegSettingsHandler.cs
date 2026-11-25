@@ -72,14 +72,6 @@ public class UpdateFFmpegSettingsHandler(
             ConfigElementKey.FFmpegSaveReports,
             request.Settings.SaveReports.ToString(),
             cancellationToken);
-        await configElementRepository.Upsert(
-            ConfigElementKey.FFmpegHlsDirectOutputFormat,
-            request.Settings.HlsDirectOutputFormat,
-            cancellationToken);
-        await configElementRepository.Upsert(
-            ConfigElementKey.FFmpegDefaultMpegTsScript,
-            request.Settings.DefaultMpegTsScript,
-            cancellationToken);
 
         if (request.Settings.SaveReports && !Directory.Exists(FileSystemLayout.FFmpegReportsFolder))
         {
@@ -121,11 +113,6 @@ public class UpdateFFmpegSettingsHandler(
         await configElementRepository.Upsert(
             ConfigElementKey.FFmpegSegmenterTimeout,
             request.Settings.HlsSegmenterIdleTimeout,
-            cancellationToken);
-
-        await configElementRepository.Upsert(
-            ConfigElementKey.FFmpegWorkAheadSegmenters,
-            request.Settings.WorkAheadSegmenterLimit,
             cancellationToken);
 
         await configElementRepository.Upsert(

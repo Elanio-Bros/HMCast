@@ -51,7 +51,6 @@ public class UpdateChannelHandler(
                                 c.PreferredAudioLanguageCode != update.PreferredAudioLanguageCode ||
                                 c.PreferredAudioTitle != update.PreferredAudioTitle ||
                                 c.PreferredSubtitleLanguageCode != update.PreferredSubtitleLanguageCode ||
-                                c.MusicVideoCreditsMode != update.MusicVideoCreditsMode ||
                                 c.SubtitleMode != update.SubtitleMode;
 
         c.Name = update.Name;
@@ -68,10 +67,6 @@ public class UpdateChannelHandler(
         c.PreferredSubtitleLanguageCode = update.PreferredSubtitleLanguageCode;
         c.SubtitleMode = update.Mode == ChannelMode.Radio ? ChannelSubtitleMode.None : update.SubtitleMode;
         c.ScreenLayoutId = update.Mode == ChannelMode.Radio ? null : update.ScreenLayoutId;
-        c.MusicVideoCreditsMode = update.Mode == ChannelMode.Radio ? ChannelMusicVideoCreditsMode.None : update.MusicVideoCreditsMode;
-        c.MusicVideoCreditsTemplate = update.Mode == ChannelMode.Radio ? null : update.MusicVideoCreditsTemplate;
-        c.SongVideoMode = update.Mode == ChannelMode.Radio ? ChannelSongVideoMode.Default : update.SongVideoMode;
-        c.TranscodeMode = update.TranscodeMode;
         c.IdleBehavior = update.IdleBehavior;
         c.IsEnabled = update.IsEnabled;
         c.ShowInEpg = update.IsEnabled && update.ShowInEpg;

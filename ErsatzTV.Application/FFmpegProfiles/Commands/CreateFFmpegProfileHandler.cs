@@ -62,17 +62,8 @@ public class CreateFFmpegProfileHandler :
                 HardwareAcceleration = hwAccel,
                 VaapiDriver = request.VaapiDriver,
                 VaapiDevice = request.VaapiDevice,
-                QsvExtraHardwareFrames = request.QsvExtraHardwareFrames,
                 ResolutionId = resolutionId,
                 ScalingBehavior = request.ScalingBehavior,
-
-                // only allow customization with VAAPI accel
-                PadMode = hwAccel switch
-                {
-                    HardwareAccelerationKind.None => FilterMode.Software,
-                    HardwareAccelerationKind.Vaapi => request.PadMode,
-                    _ => FilterMode.HardwareIfPossible
-                },
 
                 // av1 encoding requires fmp4 segments, which are no longer produced
                 VideoFormat = request.NormalizeVideo
@@ -80,11 +71,9 @@ public class CreateFFmpegProfileHandler :
                         ? FFmpegProfileVideoFormat.Hevc
                         : request.VideoFormat
                     : FFmpegProfileVideoFormat.Copy,
-                VideoProfile = request.VideoProfile,
                 VideoPreset = request.EncoderPreset ?? request.VideoPreset,
                 FrameRate = request.FrameRate,
                 GopSize = request.GopSize,
-                AllowBFrames = request.AllowBFrames,
 
                 // mpeg2video only supports 8-bit content
                 BitDepth = request.VideoFormat is FFmpegProfileVideoFormat.Mpeg2Video
@@ -105,8 +94,6 @@ public class CreateFFmpegProfileHandler :
 
                 AudioChannels = request.AudioChannels,
                 AudioSampleRate = request.AudioSampleRate,
-                NormalizeFramerate = request.NormalizeFramerate,
-                NormalizeColors = request.NormalizeColors,
                 DeinterlaceVideo = request.DeinterlaceVideo
             };
         });

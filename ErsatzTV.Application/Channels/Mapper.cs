@@ -28,10 +28,6 @@ internal static class Mapper
             playoutCount,
             channel.PreferredSubtitleLanguageCode,
             channel.SubtitleMode,
-            channel.MusicVideoCreditsMode,
-            channel.MusicVideoCreditsTemplate,
-            channel.SongVideoMode,
-            channel.TranscodeMode,
             channel.IdleBehavior,
             channel.IsEnabled,
             channel.ShowInEpg,
@@ -61,7 +57,6 @@ internal static class Mapper
             channel.FFmpegProfile.Resolution.Width,
             (int)((channel.FFmpegProfile.VideoBitrate * 1000 + channel.FFmpegProfile.AudioBitrate * 1000) * 1.2),
             channel.FFmpegProfile.VideoFormat,
-            channel.FFmpegProfile.VideoProfile,
             channel.FFmpegProfile.AudioFormat,
             channel.NextEngineTextSubtitleMode);
 

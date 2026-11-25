@@ -14,13 +14,10 @@ public record FFmpegProfile
     public string VaapiDisplay { get; set; }
     public VaapiDriver VaapiDriver { get; set; }
     public string VaapiDevice { get; set; }
-    public int? QsvExtraHardwareFrames { get; set; }
     public int ResolutionId { get; set; }
     public Resolution Resolution { get; set; }
     public ScalingBehavior ScalingBehavior { get; set; }
-    public FilterMode PadMode { get; set; }
     public FFmpegProfileVideoFormat VideoFormat { get; set; }
-    public string VideoProfile { get; set; }
     public string VideoPreset { get; set; }
     public string EncoderPreset
     {
@@ -29,7 +26,6 @@ public record FFmpegProfile
     }
     public string FrameRate { get; set; }
     public int? GopSize { get; set; }
-    public bool AllowBFrames { get; set; }
     public FFmpegProfileBitDepth BitDepth { get; set; }
     public int VideoBitrate { get; set; }
     public int VideoBufferSize { get; set; }
@@ -41,8 +37,6 @@ public record FFmpegProfile
     public double? TargetLoudness { get; set; }
     public int AudioChannels { get; set; }
     public int AudioSampleRate { get; set; }
-    public bool NormalizeFramerate { get; set; }
-    public bool NormalizeColors { get; set; }
     public bool? DeinterlaceVideo { get; set; }
 
     public static FFmpegProfile New(string name, Resolution resolution) =>
@@ -53,11 +47,8 @@ public record FFmpegProfile
             ResolutionId = resolution.Id,
             Resolution = resolution,
             ScalingBehavior = ScalingBehavior.ScaleAndPad,
-            PadMode = FilterMode.Software,
             VideoFormat = FFmpegProfileVideoFormat.H264,
-            VideoProfile = "high",
             VideoPreset = ErsatzTV.Core.FFmpeg.Engine.Preset.VideoPreset.Unset,
-            AllowBFrames = false,
             AudioFormat = FFmpegProfileAudioFormat.Aac,
             VideoBitrate = 2000,
             VideoBufferSize = 4000,
@@ -68,11 +59,8 @@ public record FFmpegProfile
             AudioChannels = 2,
             AudioSampleRate = 48,
             DeinterlaceVideo = true,
-            NormalizeFramerate = false,
             HardwareAcceleration = HardwareAccelerationKind.None,
-            QsvExtraHardwareFrames = 64,
             NormalizeAudio = true,
-            NormalizeVideo = true,
-            NormalizeColors = true
+            NormalizeVideo = true
         };
 }

@@ -244,7 +244,6 @@ public class SettingsTests
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegPreferredLanguageCode, "por", CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegUseEmbeddedSubtitles, true, CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegExtractEmbeddedSubtitles, false, CancellationToken.None);
-        await _configElementRepository.Upsert(ConfigElementKey.FFmpegHlsDirectOutputFormat, OutputFormatKind.Mp4, CancellationToken.None);
 
         var getHandler = new GetFFmpegSettingsHandler(_configElementRepository);
         FFmpegSettingsViewModel settings = await getHandler.Handle(new GetFFmpegSettings(), CancellationToken.None);
@@ -256,7 +255,6 @@ public class SettingsTests
         settings.PreferredAudioLanguageCode.ShouldBe("por");
         settings.UseEmbeddedSubtitles.ShouldBeTrue();
         settings.ExtractEmbeddedSubtitles.ShouldBeFalse();
-        settings.HlsDirectOutputFormat.ShouldBe(OutputFormatKind.Mp4);
     }
 
     [Test]

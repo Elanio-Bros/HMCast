@@ -230,8 +230,6 @@ public class PrepareTroubleshootingPlaybackHandler(
 
             if (mediaItem is MusicVideo && !string.IsNullOrWhiteSpace(request.MusicVideoCreditsTemplate))
             {
-                channel.MusicVideoCreditsMode = ChannelMusicVideoCreditsMode.GenerateSubtitles;
-                channel.MusicVideoCreditsTemplate = request.MusicVideoCreditsTemplate;
             }
 
             var durationForPlayout = mediaItem.GetDurationForPlayout();
@@ -506,9 +504,8 @@ public class PrepareTroubleshootingPlaybackHandler(
             $"{start.ToUnixTimeMilliseconds()}_{finish.ToUnixTimeMilliseconds()}.json");
         await _fileSystem.File.WriteAllTextAsync(fileName, Core.Next.Serialize.ToJson(playout), cancellationToken);
 
-        Option<FrameRate> targetFramerate = ffmpegProfile.NormalizeFramerate
-            ? await mediator.Send(new Channels.GetChannelFramerate(channel.Number, IgnoreProfile: true), cancellationToken)
-            : Option<FrameRate>.None;
+        Option<FrameRate> targetFramerate =
+            await mediator.Send(new Channels.GetChannelFramerate(channel.Number, IgnoreProfile: true), cancellationToken);
 
         ChannelConfig config = await channelConfigConverter.ToNext(
             Channels.Mapper.ProjectToViewModel(fullChannel, playoutCount: 0),
@@ -556,12 +553,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         PrepareTroubleshootingPlayback request,
         TimeSpan inPoint)
     {
-        if (mediaItem is MusicVideo && channel.MusicVideoCreditsMode is ChannelMusicVideoCreditsMode.GenerateSubtitles)
-        {
-            // next fetches the credits over http; the endpoint resolves the troubleshooting playout item from the store
-            return [MusicVideoCreditsSubtitle.ForPlayoutItem(MusicVideoCreditsSubtitle.TroubleshootingPlayoutItemId, inPoint)];
-        }
-
         return await GetSubtitles(mediaItem, request);
     }
 

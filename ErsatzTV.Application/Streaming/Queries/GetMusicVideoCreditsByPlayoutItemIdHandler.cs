@@ -92,31 +92,10 @@ public class GetMusicVideoCreditsByPlayoutItemIdHandler(
 
     private async Task<Option<string>> Generate(MusicVideo musicVideo, Channel channel, Option<long> seekToMs)
     {
-        if (channel.MusicVideoCreditsMode is not ChannelMusicVideoCreditsMode.GenerateSubtitles)
-        {
-            return None;
-        }
-
-        Option<Subtitle> maybeSubtitle;
-
-        string templateName = channel.MusicVideoCreditsTemplate;
-        if (!string.IsNullOrWhiteSpace(templateName))
-        {
-            var fileWithExtension = $"{templateName}.sbntxt";
-            maybeSubtitle = await musicVideoCreditsGenerator.GenerateCreditsSubtitleFromTemplate(
-                musicVideo,
-                channel.FFmpegProfile,
-                seekToMs.Map(TimeSpan.FromMilliseconds),
-                Path.Combine(FileSystemLayout.MusicVideoCreditsTemplatesFolder, fileWithExtension));
-        }
-        else
-        {
-            logger.LogWarning("Music video credits template name is missing; falling back to built-in template");
-            maybeSubtitle = await musicVideoCreditsGenerator.GenerateCreditsSubtitle(
-                musicVideo,
-                channel.FFmpegProfile);
-        }
-
+        logger.LogDebug("Generating default music video credits for {Title}", musicVideo.MusicVideoMetadata?.HeadOrNone().Map(m => m.Title).IfNone(string.Empty));
+        Option<Subtitle> maybeSubtitle = await musicVideoCreditsGenerator.GenerateCreditsSubtitle(
+            musicVideo,
+            channel.FFmpegProfile);
         return maybeSubtitle.Map(s => s.Path);
     }
 }

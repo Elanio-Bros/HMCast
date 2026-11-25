@@ -7,6 +7,5 @@ public record ChannelStreamingSpecsViewModel(
     int Width,
     int Bitrate,
     FFmpegProfileVideoFormat VideoFormat,
-    string VideoProfile,
     FFmpegProfileAudioFormat AudioFormat,
     NextEngineTextSubtitleMode NextEngineTextSubtitleMode);

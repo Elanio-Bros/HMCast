@@ -25,12 +25,7 @@ public class GetChannelFramerateHandler(
                 .Map(c => c.FFmpegProfile)
                 .SingleAsync(cancellationToken);
 
-            if (!request.IgnoreProfile && !ffmpegProfile.NormalizeFramerate)
-            {
-                return Option<FrameRate>.None;
-            }
-
-            // TODO: expand to check everything in collection rather than what's scheduled?
+            // NormalizeFramerate column removed; always calculate channel framerate
             logger.LogDebug("Checking frame rates for channel {ChannelNumber}", request.ChannelNumber);
 
             List<Playout> playouts = await dbContext.Playouts

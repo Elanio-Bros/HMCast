@@ -23,12 +23,9 @@ public class FFmpegProfileEditViewModel
         TargetLoudness = viewModel.TargetLoudness;
         Id = viewModel.Id;
         Name = viewModel.Name;
-        NormalizeFramerate = viewModel.NormalizeFramerate;
-        NormalizeColors = viewModel.NormalizeColors;
         DeinterlaceVideo = viewModel.DeinterlaceVideo;
         Resolution = viewModel.Resolution;
         ScalingBehavior = viewModel.ScalingBehavior;
-        PadMode = viewModel.PadMode;
         ThreadCount = viewModel.ThreadCount;
         NormalizeAudio = viewModel.NormalizeAudio;
         NormalizeVideo = viewModel.NormalizeVideo;
@@ -36,13 +33,10 @@ public class FFmpegProfileEditViewModel
         VaapiDisplay = viewModel.VaapiDisplay;
         VaapiDriver = viewModel.VaapiDriver;
         VaapiDevice = viewModel.VaapiDevice;
-        QsvExtraHardwareFrames = viewModel.QsvExtraHardwareFrames;
         VideoBitrate = viewModel.VideoBitrate;
         VideoBufferSize = viewModel.VideoBufferSize;
         VideoFormat = viewModel.VideoFormat;
-        VideoProfile = viewModel.VideoProfile;
         VideoPreset = viewModel.VideoPreset;
-        AllowBFrames = viewModel.AllowBFrames;
         BitDepth = viewModel.BitDepth;
         TonemapAlgorithm = viewModel.TonemapAlgorithm;
         FrameRate = viewModel.FrameRate;
@@ -95,24 +89,9 @@ public class FFmpegProfileEditViewModel
     public double? TargetLoudness { get; set; }
     public int Id { get; set; }
     public string Name { get; set; }
-    public bool NormalizeFramerate { get; set; }
-    public bool NormalizeColors { get; set; }
     public bool DeinterlaceVideo { get; set; }
     public ResolutionViewModel Resolution { get; set; }
     public ScalingBehavior ScalingBehavior { get; set; }
-
-    public FilterMode PadMode
-    {
-        // only allow customization with VAAPI accel
-        get => HardwareAcceleration switch
-        {
-            HardwareAccelerationKind.None => FilterMode.Software,
-            HardwareAccelerationKind.Vaapi => field,
-            _ => FilterMode.HardwareIfPossible
-        };
-
-        set;
-    }
 
     public int ThreadCount { get; set; }
     public bool NormalizeAudio { get; set; }
@@ -121,7 +100,6 @@ public class FFmpegProfileEditViewModel
     public string VaapiDisplay { get; set; }
     public VaapiDriver VaapiDriver { get; set; }
     public string VaapiDevice { get; set; }
-    public int? QsvExtraHardwareFrames { get; set; }
     public int VideoBitrate { get; set; }
     public int VideoBufferSize { get; set; }
 
@@ -140,20 +118,6 @@ public class FFmpegProfileEditViewModel
         set;
     }
 
-    public string VideoProfile
-    {
-        get =>
-            (HardwareAcceleration, VideoFormat, BitDepth) switch
-            {
-                (HardwareAccelerationKind.Nvenc, FFmpegProfileVideoFormat.H264, FFmpegProfileBitDepth.TenBit) =>
-                    ErsatzTV.Core.FFmpeg.Engine.Format.VideoProfile.High444p,
-                (_, FFmpegProfileVideoFormat.H264, _) => field,
-                _ => string.Empty
-            };
-
-        set;
-    }
-
     public string VideoPreset { get; set; }
     public string FrameRate { get; set; }
     public int? GopSize { get; set; }
@@ -162,7 +126,6 @@ public class FFmpegProfileEditViewModel
         get => VideoPreset;
         set => VideoPreset = value;
     }
-    public bool AllowBFrames { get; set; }
     public FFmpegProfileBitDepth BitDepth { get; set; }
     public FFmpegProfileTonemapAlgorithm TonemapAlgorithm { get; set; }
 
@@ -176,14 +139,10 @@ public class FFmpegProfileEditViewModel
             VaapiDisplay,
             VaapiDriver,
             VaapiDevice,
-            QsvExtraHardwareFrames,
             Resolution.Id,
             ScalingBehavior,
-            PadMode,
             VideoFormat,
-            VideoProfile,
             VideoPreset,
-            AllowBFrames,
             BitDepth,
             VideoBitrate,
             VideoBufferSize,
@@ -195,8 +154,6 @@ public class FFmpegProfileEditViewModel
             TargetLoudness,
             AudioChannels,
             AudioSampleRate,
-            NormalizeFramerate,
-            NormalizeColors,
             DeinterlaceVideo,
             FrameRate,
             GopSize,
@@ -214,14 +171,10 @@ public class FFmpegProfileEditViewModel
             VaapiDisplay,
             VaapiDriver,
             VaapiDevice,
-            QsvExtraHardwareFrames,
             Resolution.Id,
             ScalingBehavior,
-            PadMode,
             VideoFormat,
-            VideoProfile,
             VideoPreset,
-            AllowBFrames,
             BitDepth,
             VideoBitrate,
             VideoBufferSize,
@@ -233,8 +186,6 @@ public class FFmpegProfileEditViewModel
             TargetLoudness,
             AudioChannels,
             AudioSampleRate,
-            NormalizeFramerate,
-            NormalizeColors,
             DeinterlaceVideo,
             FrameRate,
             GopSize,

@@ -12,9 +12,6 @@ public class FFmpegProfileConfiguration : IEntityTypeConfiguration<FFmpegProfile
 
         builder.Ignore(p => p.EncoderPreset);
 
-        builder.Property(p => p.NormalizeFramerate)
-            .HasDefaultValue(false);
-
         builder.Property(p => p.DeinterlaceVideo)
             .HasDefaultValue(true);
 
@@ -22,9 +19,6 @@ public class FFmpegProfileConfiguration : IEntityTypeConfiguration<FFmpegProfile
             .HasDefaultValue(true);
 
         builder.Property(p => p.NormalizeVideo)
-            .HasDefaultValue(true);
-
-        builder.Property(p => p.NormalizeColors)
             .HasDefaultValue(true);
     }
 }

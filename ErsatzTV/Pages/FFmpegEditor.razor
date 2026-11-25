@@ -85,10 +85,6 @@
                                         <MudSelectItem Value="@FFmpegProfileBitDepth.EightBit">8-bit SDR</MudSelectItem>
                                         <MudSelectItem Value="@FFmpegProfileBitDepth.TenBit">10-bit HDR</MudSelectItem>
                                     </MudSelect>
-                                    <MudSelect T="string" @bind-Value="_model.VideoProfile" For="@(() => _model.VideoProfile)" Label="Perfil H.264" Margin="Margin.Dense" Clearable="true">
-                                        <MudSelectItem T="string" Value="@VideoProfile.Main">Main</MudSelectItem>
-                                        <MudSelectItem T="string" Value="@VideoProfile.High">High</MudSelectItem>
-                                    </MudSelect>
                                 </div>
                             }
                             else
@@ -189,11 +185,6 @@
                                 </div>
                             }
 
-                            @if (_model.HardwareAcceleration == HardwareAccelerationKind.Qsv)
-                            {
-                                <MudNumericField T="int?" @bind-Value="_model.QsvExtraHardwareFrames" Label="QSV Extra Hardware Frames" Margin="Margin.Dense" Class="mb-3" />
-                            }
-
                             <MudSelect T="FFmpegProfileTonemapAlgorithm" @bind-Value="_model.TonemapAlgorithm" For="@(() => _model.TonemapAlgorithm)" Label="Algoritmo de Tonemapping HDR" Margin="Margin.Dense">
                                 @foreach (FFmpegProfileTonemapAlgorithm algorithm in Enum.GetValues<FFmpegProfileTonemapAlgorithm>())
                                 {
@@ -219,10 +210,7 @@
                             <div class="d-flex flex-wrap gap-4 mb-3">
                                 <MudCheckBox T="bool" @bind-Value="_model.NormalizeVideo" Color="Color.Primary" Label="Normalizar Vídeo" Dense="true" />
                                 <MudCheckBox T="bool" @bind-Value="_model.NormalizeAudio" Color="Color.Secondary" Label="Normalizar Áudio" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.NormalizeFramerate" Color="Color.Info" Label="Normalizar FPS" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.NormalizeColors" Color="Color.Warning" Label="Normalizar Cores" Dense="true" />
                                 <MudCheckBox T="bool" @bind-Value="_model.DeinterlaceVideo" Color="Color.Error" Label="Auto-Desentrelaçamento" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.AllowBFrames" Color="Color.Success" Label="Permitir B-Frames" Dense="true" />
                             </div>
 
                             @if (_model.NormalizeVideo)

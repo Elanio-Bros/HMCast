@@ -150,8 +150,7 @@ public class FFmpegStreamSelector : IFFmpegStreamSelector
         bool shouldLogMessages,
         CancellationToken cancellationToken)
     {
-        if (channel.MusicVideoCreditsMode is ChannelMusicVideoCreditsMode.GenerateSubtitles &&
-            subtitles.FirstOrDefault(s => s.SubtitleKind == SubtitleKind.Generated) is { } generatedSubtitle)
+        if (subtitles.FirstOrDefault(s => s.SubtitleKind == SubtitleKind.Generated) is { } generatedSubtitle)
         {
             if (shouldLogMessages)
             {

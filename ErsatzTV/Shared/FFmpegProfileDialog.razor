@@ -46,10 +46,7 @@
                         <div class="pt-4">
                             <div class="d-flex flex-wrap gap-4 mb-3">
                                 <MudCheckBox T="bool" @bind-Value="_model.NormalizeVideo" Color="Color.Primary" Label="@Loc["Checkbox_NormalizeVideo"]" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.NormalizeFramerate" Color="Color.Info" Label="@Loc["Checkbox_NormalizeFramerate"]" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.NormalizeColors" Color="Color.Warning" Label="@Loc["Checkbox_NormalizeColors"]" Dense="true" />
                                 <MudCheckBox T="bool" @bind-Value="_model.DeinterlaceVideo" Color="Color.Error" Label="@Loc["Checkbox_DeinterlaceVideo"]" Dense="true" />
-                                <MudCheckBox T="bool" @bind-Value="_model.AllowBFrames" Color="Color.Success" Label="@Loc["Checkbox_AllowBFrames"]" Dense="true" />
                             </div>
 
                             @if (_model.NormalizeVideo)
@@ -213,19 +210,6 @@
                                                 <MudSelectItem Value="@device">@device</MudSelectItem>
                                             }
                                         </MudSelect>
-                                    </MudItem>
-                                    <MudItem xs="12" sm="6">
-                                        <MudSelect T="FilterMode" @bind-Value="_model.PadMode" Label="@Loc["Label_PadMode"]" Margin="Margin.Dense" Variant="Variant.Outlined">
-                                            <MudSelectItem Value="@FilterMode.Software">@Loc["PadMode_Software"]</MudSelectItem>
-                                            <MudSelectItem Value="@FilterMode.HardwareIfPossible">@Loc["PadMode_HardwareIfPossible"]</MudSelectItem>
-                                        </MudSelect>
-                                    </MudItem>
-                                }
-
-                                @if (_model.HardwareAcceleration == HardwareAccelerationKind.Qsv)
-                                {
-                                    <MudItem xs="12" sm="6">
-                                        <MudNumericField T="int?" @bind-Value="_model.QsvExtraHardwareFrames" Label="@Loc["Label_QsvExtraHardwareFrames"]" Margin="Margin.Dense" Variant="Variant.Outlined" />
                                     </MudItem>
                                 }
                             </MudGrid>

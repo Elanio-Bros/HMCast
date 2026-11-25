@@ -72,14 +72,6 @@
 </MudStack>
 <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
     <div class="d-flex">
-        <MudText>Transcode Mode</MudText>
-    </div>
-    <MudSelect @bind-Value="_model.TranscodeMode" For="@(() => _model.TranscodeMode)" Disabled="true" HelperText="Controls when the transcoding process is active">
-        <MudSelectItem Value="@(ChannelTranscodeMode.OnDemand)">On Demand</MudSelectItem>
-    </MudSelect>
-</MudStack>
-<MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-    <div class="d-flex">
         <MudText>Idle Behavior</MudText>
     </div>
     <MudSelect @bind-Value="_model.IdleBehavior" For="@(() => _model.IdleBehavior)" HelperText="Controls how the transcoding process behaves after all clients have disconnected">
@@ -308,41 +300,6 @@ else
         </MudSelect>
     </MudStack>
 }
-@if (_model.Mode != ChannelMode.Radio)
-{
-    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-        <div class="d-flex">
-            <MudText>Music Video Credits Mode</MudText>
-        </div>
-        <MudSelect @bind-Value="_model.MusicVideoCreditsMode" For="@(() => _model.MusicVideoCreditsMode)">
-            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.None)">None</MudSelectItem>
-            <MudSelectItem Value="@(ChannelMusicVideoCreditsMode.GenerateSubtitles)">Generate Subtitles</MudSelectItem>
-        </MudSelect>
-    </MudStack>
-    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-        <div class="d-flex">
-            <MudText>Music Video Credits Template</MudText>
-        </div>
-        <MudSelect @bind-Value="_model.MusicVideoCreditsTemplate"
-                   For="@(() => _model.MusicVideoCreditsTemplate)"
-                   Disabled="@(_model.MusicVideoCreditsMode != ChannelMusicVideoCreditsMode.GenerateSubtitles)">
-            <MudSelectItem T="string" Value="@((string)null)">(none)</MudSelectItem>
-            @foreach (string template in _musicVideoCreditsTemplates)
-            {
-                <MudSelectItem T="string" Value="@template">@template</MudSelectItem>
-            }
-        </MudSelect>
-    </MudStack>
-    <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
-        <div class="d-flex">
-            <MudText>Song Video Mode</MudText>
-        </div>
-        <MudSelect @bind-Value="_model.SongVideoMode" For="@(() => _model.SongVideoMode)">
-            <MudSelectItem Value="@(ChannelSongVideoMode.Default)">Default</MudSelectItem>
-            <MudSelectItem Value="@(ChannelSongVideoMode.WithProgress)">With Progress</MudSelectItem>
-        </MudSelect>
-    </MudStack>
-}
 <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
     <div class="d-flex">
         <MudText>Logo</MudText>
@@ -388,7 +345,6 @@ else
     private List<ChannelViewModel> _channels = [];
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private List<LanguageCodeViewModel> _availableCultures = [];
-    private List<string> _musicVideoCreditsTemplates = [];
     private List<string> _streamSelectors = [];
     private List<MediaCollectionViewModel> _mediaCollections = [];
     private List<PlaylistViewModel> _playlists = [];
@@ -426,7 +382,6 @@ else
                 LoadDataAsync(() => Mediator.Send(new GetAllChannels(), token), r => _channels = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllFFmpegProfiles(), token), r => _ffmpegProfiles = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllLanguageCodes(), token), r => _availableCultures = r),
-                LoadDataAsync(() => Mediator.Send(new GetMusicVideoCreditTemplates(), token), r => _musicVideoCreditsTemplates = r),
                 LoadDataAsync(() => Mediator.Send(new GetChannelStreamSelectors(), token), r => _streamSelectors = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllCollections(), token), r => _mediaCollections = r),
                 LoadDataAsync(() => Mediator.Send(new GetAllPlaylists(), token), r => _playlists = r),
@@ -468,10 +423,6 @@ else
                         _model.PreferredAudioTitle = channelViewModel.PreferredAudioTitle;
                         _model.PreferredSubtitleLanguageCode = channelViewModel.PreferredSubtitleLanguageCode;
                         _model.SubtitleMode = channelViewModel.SubtitleMode;
-                        _model.MusicVideoCreditsMode = channelViewModel.MusicVideoCreditsMode;
-                        _model.MusicVideoCreditsTemplate = channelViewModel.MusicVideoCreditsTemplate;
-                        _model.SongVideoMode = channelViewModel.SongVideoMode;
-                        _model.TranscodeMode = channelViewModel.TranscodeMode;
                         _model.IdleBehavior = channelViewModel.IdleBehavior;
                         _model.IsEnabled = channelViewModel.IsEnabled;
                         _model.ShowInEpg = channelViewModel.ShowInEpg;

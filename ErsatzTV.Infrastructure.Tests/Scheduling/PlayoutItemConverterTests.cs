@@ -216,18 +216,6 @@ public class PlayoutItemConverterTests
     }
 
     [Test]
-    public async Task Generated_credits_do_not_apply_in_point_twice()
-    {
-        _channel.MusicVideoCreditsMode = ChannelMusicVideoCreditsMode.GenerateSubtitles;
-        Next.PlayoutItem result = await Convert(new MusicVideo(), []);
-        Next.Source source = result.Tracks!.Subtitle!.Source!;
-        source.SourceType.ShouldBe(Next.SourceType.Http);
-        source.Uri.ShouldEndWith("/internal/ffmpeg/music-video-credits/42?seekToMs=10000");
-        source.InPointMs.ShouldBeNull();
-        source.OutPointMs.ShouldBeNull();
-    }
-
-    [Test]
     public async Task Filtering_does_not_mutate_metadata_or_supplied_subtitles()
     {
         List<Subtitle> subtitles =

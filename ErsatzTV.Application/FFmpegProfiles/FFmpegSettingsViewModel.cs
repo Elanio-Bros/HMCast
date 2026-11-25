@@ -13,8 +13,5 @@ public class FFmpegSettingsViewModel
     public bool ProbeForInterlacedFrames { get; set; }
     public bool SaveReports { get; set; }
     public int HlsSegmenterIdleTimeout { get; set; }
-    public int WorkAheadSegmenterLimit { get; set; }
     public int InitialSegmentCount { get; set; }
-    public OutputFormatKind HlsDirectOutputFormat { get; set; }
-    public string DefaultMpegTsScript { get; set; }
 }

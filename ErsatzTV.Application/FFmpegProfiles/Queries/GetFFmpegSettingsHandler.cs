@@ -39,18 +39,8 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
                 cancellationToken);
         Option<int> hlsSegmenterIdleTimeout =
             await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegSegmenterTimeout, cancellationToken);
-        Option<int> workAheadSegmenterLimit =
-            await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegWorkAheadSegmenters, cancellationToken);
         Option<int> initialSegmentCount =
             await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegInitialSegmentCount, cancellationToken);
-        Option<OutputFormatKind> outputFormatKind =
-            await configElementRepository.GetValue<OutputFormatKind>(
-                ConfigElementKey.FFmpegHlsDirectOutputFormat,
-                cancellationToken);
-        Option<string> defaultMpegTsScript =
-            await configElementRepository.GetValue<string>(
-                ConfigElementKey.FFmpegDefaultMpegTsScript,
-                cancellationToken);
 
         var result = new FFmpegSettingsViewModel
         {
@@ -63,10 +53,7 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
             ProbeForInterlacedFrames = await probeForInterlacedFrames.IfNoneAsync(false),
             PreferredAudioLanguageCode = await preferredAudioLanguageCode.IfNoneAsync("eng"),
             HlsSegmenterIdleTimeout = await hlsSegmenterIdleTimeout.IfNoneAsync(60),
-            WorkAheadSegmenterLimit = await workAheadSegmenterLimit.IfNoneAsync(1),
             InitialSegmentCount = await initialSegmentCount.IfNoneAsync(1),
-            HlsDirectOutputFormat = await outputFormatKind.IfNoneAsync(OutputFormatKind.MpegTs),
-            DefaultMpegTsScript = await defaultMpegTsScript.IfNoneAsync("default"),
         };
 
         return result;

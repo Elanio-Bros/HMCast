@@ -149,10 +149,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Television,
             _ffmpegVideoProfileId,
             ChannelSubtitleMode.Forced,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "template1",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, CreateChannelResult> result = await handler.Handle(request, CancellationToken.None);
 
@@ -166,9 +163,6 @@ public class ChannelModeBehaviorTests
         savedChannel.Mode.ShouldBe(ChannelMode.Television);
         savedChannel.SubtitleMode.ShouldBe(ChannelSubtitleMode.Forced);
         savedChannel.ScreenLayoutId.ShouldBe(_screenLayoutId);
-        savedChannel.MusicVideoCreditsMode.ShouldBe(ChannelMusicVideoCreditsMode.GenerateSubtitles);
-        savedChannel.MusicVideoCreditsTemplate.ShouldBe("template1");
-        savedChannel.SongVideoMode.ShouldBe(ChannelSongVideoMode.WithProgress);
     }
 
     [Test]
@@ -181,10 +175,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Radio,
             _ffmpegRadioProfileId,
             ChannelSubtitleMode.Forced,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "template1",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, CreateChannelResult> result = await handler.Handle(request, CancellationToken.None);
 
@@ -198,9 +189,6 @@ public class ChannelModeBehaviorTests
         savedChannel.Mode.ShouldBe(ChannelMode.Radio);
         savedChannel.SubtitleMode.ShouldBe(ChannelSubtitleMode.None);
         savedChannel.ScreenLayoutId.ShouldBeNull();
-        savedChannel.MusicVideoCreditsMode.ShouldBe(ChannelMusicVideoCreditsMode.None);
-        savedChannel.MusicVideoCreditsTemplate.ShouldBeNull();
-        savedChannel.SongVideoMode.ShouldBe(ChannelSongVideoMode.Default);
     }
 
     [Test]
@@ -213,10 +201,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Television,
             _ffmpegVideoProfileId,
             ChannelSubtitleMode.Default,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "template_tv",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, CreateChannelResult> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         int channelId = createResult.Match(s => s.ChannelId, _ => 0);
@@ -229,10 +214,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Radio,
             _ffmpegRadioProfileId,
             ChannelSubtitleMode.Default,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "template_tv",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, ChannelViewModel> updateResult = await updateHandler.Handle(updateRequest, CancellationToken.None);
         updateResult.IsRight.ShouldBeTrue();
@@ -243,9 +225,6 @@ public class ChannelModeBehaviorTests
         updatedChannel.Mode.ShouldBe(ChannelMode.Radio);
         updatedChannel.SubtitleMode.ShouldBe(ChannelSubtitleMode.None);
         updatedChannel.ScreenLayoutId.ShouldBeNull();
-        updatedChannel.MusicVideoCreditsMode.ShouldBe(ChannelMusicVideoCreditsMode.None);
-        updatedChannel.MusicVideoCreditsTemplate.ShouldBeNull();
-        updatedChannel.SongVideoMode.ShouldBe(ChannelSongVideoMode.Default);
     }
 
     [Test]
@@ -258,10 +237,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Radio,
             _ffmpegRadioProfileId,
             ChannelSubtitleMode.None,
-            null,
-            ChannelMusicVideoCreditsMode.None,
-            null,
-            ChannelSongVideoMode.Default);
+            null);
 
         Either<BaseError, CreateChannelResult> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         int channelId = createResult.Match(s => s.ChannelId, _ => 0);
@@ -274,10 +250,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Television,
             _ffmpegVideoProfileId,
             ChannelSubtitleMode.Forced,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "template_new",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, ChannelViewModel> updateResult = await updateHandler.Handle(updateRequest, CancellationToken.None);
         updateResult.IsRight.ShouldBeTrue();
@@ -288,9 +261,6 @@ public class ChannelModeBehaviorTests
         updatedChannel.Mode.ShouldBe(ChannelMode.Television);
         updatedChannel.SubtitleMode.ShouldBe(ChannelSubtitleMode.Forced);
         updatedChannel.ScreenLayoutId.ShouldBe(_screenLayoutId);
-        updatedChannel.MusicVideoCreditsMode.ShouldBe(ChannelMusicVideoCreditsMode.GenerateSubtitles);
-        updatedChannel.MusicVideoCreditsTemplate.ShouldBe("template_new");
-        updatedChannel.SongVideoMode.ShouldBe(ChannelSongVideoMode.WithProgress);
     }
 
     [Test]
@@ -303,10 +273,7 @@ public class ChannelModeBehaviorTests
             ChannelMode.Television,
             _ffmpegVideoProfileId,
             ChannelSubtitleMode.Forced,
-            _screenLayoutId,
-            ChannelMusicVideoCreditsMode.GenerateSubtitles,
-            "tpl",
-            ChannelSongVideoMode.WithProgress);
+            _screenLayoutId);
 
         Either<BaseError, CreateChannelResult> result = await createHandler.Handle(request, CancellationToken.None);
         int channelId = result.Match(s => s.ChannelId, _ => 0);
@@ -320,8 +287,6 @@ public class ChannelModeBehaviorTests
             channel.Mode.ShouldBe(ChannelMode.Television);
             channel.ScreenLayoutId.ShouldBe(_screenLayoutId);
             channel.SubtitleMode.ShouldBe(ChannelSubtitleMode.Forced);
-            channel.MusicVideoCreditsMode.ShouldBe(ChannelMusicVideoCreditsMode.GenerateSubtitles);
-            channel.SongVideoMode.ShouldBe(ChannelSongVideoMode.WithProgress);
         }
 
         List<DomainChannel> allChannels = await repository.GetAll(CancellationToken.None);
@@ -340,13 +305,9 @@ public class ChannelModeBehaviorTests
             VaapiDriver.Default,
             null,
             null,
-            null,
             ScalingBehavior.ScaleAndPad,
-            FilterMode.HardwareIfPossible,
             normalizeVideo ? FFmpegProfileVideoFormat.H264 : FFmpegProfileVideoFormat.None,
-            null,
             string.Empty,
-            false,
             FFmpegProfileBitDepth.EightBit,
             normalizeVideo ? 2000 : 0,
             normalizeVideo ? 4000 : 0,
@@ -358,8 +319,6 @@ public class ChannelModeBehaviorTests
             null,
             2,
             48000,
-            false,
-            false,
             false);
 
     private static IEnumerable<FFmpegProfileViewModel> FilterProfiles(IEnumerable<FFmpegProfileViewModel> profiles, ChannelMode mode)
@@ -386,10 +345,7 @@ public class ChannelModeBehaviorTests
         ChannelMode mode,
         int ffmpegProfileId,
         ChannelSubtitleMode subtitleMode = ChannelSubtitleMode.None,
-        int? screenLayoutId = null,
-        ChannelMusicVideoCreditsMode musicVideoCreditsMode = ChannelMusicVideoCreditsMode.None,
-        string? musicVideoCreditsTemplate = null,
-        ChannelSongVideoMode songVideoMode = ChannelSongVideoMode.Default) =>
+        int? screenLayoutId = null) =>
         new(
             Name: name,
             Number: number,
@@ -409,10 +365,6 @@ public class ChannelModeBehaviorTests
             NextEngineTextSubtitleMode: NextEngineTextSubtitleMode.Burn,
             PreferredSubtitleLanguageCode: null,
             SubtitleMode: subtitleMode,
-            MusicVideoCreditsMode: musicVideoCreditsMode,
-            MusicVideoCreditsTemplate: musicVideoCreditsTemplate,
-            SongVideoMode: songVideoMode,
-            TranscodeMode: ChannelTranscodeMode.OnDemand,
             IdleBehavior: ChannelIdleBehavior.StopOnDisconnect,
             IsEnabled: true,
             ShowInEpg: true,
@@ -431,10 +383,7 @@ public class ChannelModeBehaviorTests
         ChannelMode mode,
         int ffmpegProfileId,
         ChannelSubtitleMode subtitleMode = ChannelSubtitleMode.None,
-        int? screenLayoutId = null,
-        ChannelMusicVideoCreditsMode musicVideoCreditsMode = ChannelMusicVideoCreditsMode.None,
-        string? musicVideoCreditsTemplate = null,
-        ChannelSongVideoMode songVideoMode = ChannelSongVideoMode.Default) =>
+        int? screenLayoutId = null) =>
         new(
             ChannelId: channelId,
             Name: name,
@@ -455,10 +404,6 @@ public class ChannelModeBehaviorTests
             NextEngineTextSubtitleMode: NextEngineTextSubtitleMode.Burn,
             PreferredSubtitleLanguageCode: null,
             SubtitleMode: subtitleMode,
-            MusicVideoCreditsMode: musicVideoCreditsMode,
-            MusicVideoCreditsTemplate: musicVideoCreditsTemplate,
-            SongVideoMode: songVideoMode,
-            TranscodeMode: ChannelTranscodeMode.OnDemand,
             IdleBehavior: ChannelIdleBehavior.StopOnDisconnect,
             IsEnabled: true,
             ShowInEpg: true,
