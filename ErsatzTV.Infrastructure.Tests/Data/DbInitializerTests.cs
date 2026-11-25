@@ -113,13 +113,16 @@ public class DbInitializerTests
         sd.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.H264);
         sd.AudioFormat.ShouldBe(FFmpegProfileAudioFormat.Aac);
 
-        // Rádio Web (áudio puro)
+        // Rádio Web (vídeo sintético de baixo custo para compatibilidade com Next - T12.20)
         var radio = profiles.FirstOrDefault(p => p.Name == "Rádio Web");
         radio.ShouldNotBeNull();
-        radio.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.None);
-        radio.VideoBitrate.ShouldBe(0);
-        radio.VideoBufferSize.ShouldBe(0);
-        radio.NormalizeVideo.ShouldBeFalse();
+        radio.Resolution.Width.ShouldBe(320);
+        radio.Resolution.Height.ShouldBe(180);
+        radio.FrameRate.ShouldBe("10");
+        radio.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.H264);
+        radio.VideoBitrate.ShouldBe(64);
+        radio.VideoBufferSize.ShouldBe(128);
+        radio.NormalizeVideo.ShouldBeTrue();
         radio.AudioBitrate.ShouldBe(192);
         radio.AudioBufferSize.ShouldBe(384);
         radio.AudioFormat.ShouldBe(FFmpegProfileAudioFormat.Aac);
@@ -187,5 +190,67 @@ public class DbInitializerTests
 
         var channel = await context.Channels.FirstOrDefaultAsync(c => c.Name == "HMCast");
         channel.ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task DbInitializer_RadioWebProfile_D14_MutationProof_ShouldEnforceLowCostBudget()
+    {
+        // D14 Mutation Proof:
+        // O perfil de Rádio no Next exige vídeo sintético (lavfi), mas DEVE ter consumo mínimo de recursos.
+        // Orçamento máximo de baixo custo: Resolução <= 320x180, FPS <= 10, Bitrate <= 100 kbps.
+        await using TvContext context = CreateContext();
+        await context.Database.MigrateAsync();
+        await DbInitializer.Initialize(context, CancellationToken.None);
+
+        var radio = await context.FFmpegProfiles
+            .Include(p => p.Resolution)
+            .FirstOrDefaultAsync(p => p.Name == "Rádio Web");
+
+        radio.ShouldNotBeNull();
+        radio.Resolution.Width.ShouldBeLessThanOrEqualTo(320);
+        radio.Resolution.Height.ShouldBeLessThanOrEqualTo(180);
+        int.TryParse(radio.FrameRate, out int fps).ShouldBeTrue();
+        fps.ShouldBeLessThanOrEqualTo(10);
+        radio.VideoBitrate.ShouldBeLessThanOrEqualTo(100);
+        radio.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.H264);
+        radio.NormalizeVideo.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task DbInitializer_WhenPreExistingLegacyRadioProfile_ShouldUpgradeToLowCostNextProfile()
+    {
+        await using TvContext context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        // 1. Simula banco legado com perfil "Rádio Web" antigo (sem vídeo / 0 bitrate / 640x360)
+        var res360 = new Resolution { Name = "640x360", Width = 640, Height = 360 };
+        await context.Resolutions.AddAsync(res360);
+        await context.SaveChangesAsync();
+
+        var legacyRadio = FFmpegProfile.New("Rádio Web", res360);
+        legacyRadio.VideoFormat = FFmpegProfileVideoFormat.None;
+        legacyRadio.VideoBitrate = 0;
+        legacyRadio.VideoBufferSize = 0;
+        legacyRadio.NormalizeVideo = false;
+        legacyRadio.FrameRate = null;
+        await context.FFmpegProfiles.AddAsync(legacyRadio);
+        await context.SaveChangesAsync();
+
+        // 2. Executa DbInitializer (atualização idempotente)
+        await DbInitializer.Initialize(context, CancellationToken.None);
+
+        // 3. Verifica que foi atualizado para os parâmetros mínimos da T12.20
+        var updatedRadio = await context.FFmpegProfiles
+            .Include(p => p.Resolution)
+            .FirstOrDefaultAsync(p => p.Name == "Rádio Web");
+
+        updatedRadio.ShouldNotBeNull();
+        updatedRadio.Resolution.Width.ShouldBe(320);
+        updatedRadio.Resolution.Height.ShouldBe(180);
+        updatedRadio.FrameRate.ShouldBe("10");
+        updatedRadio.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.H264);
+        updatedRadio.VideoBitrate.ShouldBe(64);
+        updatedRadio.VideoBufferSize.ShouldBe(128);
+        updatedRadio.NormalizeVideo.ShouldBeTrue();
     }
 }

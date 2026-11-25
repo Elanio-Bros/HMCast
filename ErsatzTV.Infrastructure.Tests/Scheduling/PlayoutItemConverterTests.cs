@@ -347,6 +347,28 @@ public class PlayoutItemConverterTests
     }
 
     [Test]
+    public async Task Radio_channel_with_low_cost_profile_uses_320x180_and_10fps()
+    {
+        _channel.Mode = ChannelMode.Radio;
+        _channel.FFmpegProfile.Resolution = new Resolution { Width = 320, Height = 180 };
+        _channel.FFmpegProfile.FrameRate = "10";
+
+        Next.PlayoutItem result = await Convert(new Song(), [], hasVideo: false);
+
+        result.Source.ShouldBeNull();
+        result.Tracks.ShouldNotBeNull();
+        result.Tracks.Video.ShouldNotBeNull();
+        result.Tracks.Video.Source.ShouldNotBeNull();
+        result.Tracks.Video.Source.SourceType.ShouldBe(Next.SourceType.Lavfi);
+        result.Tracks.Video.Source.Params.ShouldBe("color=c=black:s=320x180:r=10");
+        result.Tracks.Video.Source.ProbeHint.ShouldNotBeNull();
+        result.Tracks.Video.Source.ProbeHint!.Video.ShouldHaveSingleItem();
+        result.Tracks!.Video!.Source!.ProbeHint!.Video[0].Width.ShouldBe(320);
+        result.Tracks!.Video!.Source!.ProbeHint!.Video[0].Height.ShouldBe(180);
+        result.Tracks.Audio.ShouldNotBeNull();
+    }
+
+    [Test]
     public async Task Radio_channel_synthetic_black_video_D14_mutation_proof()
     {
         // D14 Mutation Proof:

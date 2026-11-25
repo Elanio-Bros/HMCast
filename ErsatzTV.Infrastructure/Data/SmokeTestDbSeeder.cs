@@ -94,11 +94,13 @@ public static class SmokeTestDbSeeder
             await context.FFmpegProfiles.AddAsync(fhdProfile, cancellationToken);
         }
 
-        // Resolução mínima para Rádio (640x360 ou menor)
-        Resolution minRes = await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 640 && r.Height == 360, cancellationToken)
+        // Resolução mínima para Rádio (320x180 ou menor)
+        Resolution minRes = await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 320 && r.Height == 180, cancellationToken)
+            ?? await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 640 && r.Height == 360, cancellationToken)
             ?? await context.Resolutions.OrderBy(r => r.Width * r.Height).FirstAsync(cancellationToken);
 
-        FFmpegProfile radioProfile = await context.FFmpegProfiles.FirstOrDefaultAsync(p => p.Name == "Rádio Web Mínima", cancellationToken);
+        FFmpegProfile radioProfile = await context.FFmpegProfiles.FirstOrDefaultAsync(p => p.Name == "Rádio Web Mínima", cancellationToken)
+            ?? await context.FFmpegProfiles.FirstOrDefaultAsync(p => p.Name == "Rádio Web", cancellationToken);
         if (radioProfile == null)
         {
             radioProfile = CreateRadioProfile(minRes);
@@ -108,9 +110,11 @@ public static class SmokeTestDbSeeder
         {
             radioProfile.ResolutionId = minRes.Id;
             radioProfile.Resolution = minRes;
+            radioProfile.FrameRate = "10";
             radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
-            radioProfile.VideoBitrate = 500;
-            radioProfile.VideoBufferSize = 1000;
+            radioProfile.VideoBitrate = 64;
+            radioProfile.VideoBufferSize = 128;
+            radioProfile.NormalizeVideo = true;
             radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
             radioProfile.AudioBitrate = 192;
             radioProfile.AudioBufferSize = 384;
@@ -459,7 +463,7 @@ public static class SmokeTestDbSeeder
             channel2.IdleBehavior = ChannelIdleBehavior.KeepRunning;
         }
 
-        // Canal 3: Fallback (IdleBehavior = PreCache)
+        // Canal 3: Fallback (IdleBehavior = KeepRunning)
         Channel channel3 = await context.Channels
             .Include(c => c.FallbackSlate)
             .FirstOrDefaultAsync(c => c.Number == "3", cancellationToken);
@@ -472,7 +476,7 @@ public static class SmokeTestDbSeeder
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
                 IsEnabled = true,
-                IdleBehavior = ChannelIdleBehavior.PreCache,
+                IdleBehavior = ChannelIdleBehavior.KeepRunning,
                 FallbackSlate = new ChannelFallbackSlate
                 {
                     Mode = FallbackSlateMode.Collection,
@@ -488,7 +492,7 @@ public static class SmokeTestDbSeeder
             channel3.Mode = ChannelMode.Television;
             channel3.FFmpegProfileId = fhdProfile.Id;
             channel3.IsEnabled = true;
-            channel3.IdleBehavior = ChannelIdleBehavior.PreCache;
+            channel3.IdleBehavior = ChannelIdleBehavior.KeepRunning;
             if (channel3.FallbackSlate == null)
             {
                 channel3.FallbackSlate = new ChannelFallbackSlate
@@ -560,7 +564,7 @@ public static class SmokeTestDbSeeder
         // Playout Canal 4 (ScreenLayout): itens cobrindo agora
         await EnsurePlayoutItems(context, channel4.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
 
-        // Canal 5: Timeline Consolidada com virada de 2 playouts concorrentes (T12.15) (IdleBehavior = PreCache)
+        // Canal 5: Timeline Consolidada com virada de 2 playouts concorrentes (T12.15) (IdleBehavior = KeepRunning)
         Channel channel5 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "5", cancellationToken);
         if (channel5 == null)
         {
@@ -571,7 +575,7 @@ public static class SmokeTestDbSeeder
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
                 IsEnabled = true,
-                IdleBehavior = ChannelIdleBehavior.PreCache
+                IdleBehavior = ChannelIdleBehavior.KeepRunning
             };
             await context.Channels.AddAsync(channel5, cancellationToken);
         }
@@ -581,7 +585,7 @@ public static class SmokeTestDbSeeder
             channel5.Mode = ChannelMode.Television;
             channel5.FFmpegProfileId = fhdProfile.Id;
             channel5.IsEnabled = true;
-            channel5.IdleBehavior = ChannelIdleBehavior.PreCache;
+            channel5.IdleBehavior = ChannelIdleBehavior.KeepRunning;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -763,9 +767,11 @@ public static class SmokeTestDbSeeder
     public static FFmpegProfile CreateRadioProfile(Resolution minRes)
     {
         var radioProfile = FFmpegProfile.New("Rádio Web Mínima", minRes);
+        radioProfile.FrameRate = "10";
         radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
-        radioProfile.VideoBitrate = 500;
-        radioProfile.VideoBufferSize = 1000;
+        radioProfile.VideoBitrate = 64;
+        radioProfile.VideoBufferSize = 128;
+        radioProfile.NormalizeVideo = true;
         radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
         radioProfile.AudioBitrate = 192;
         radioProfile.AudioBufferSize = 384;

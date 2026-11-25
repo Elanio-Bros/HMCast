@@ -146,17 +146,18 @@ public class SmokeProtectionEngineTests
     }
 
     [Test]
-    public void Radio_FFmpegProfile_Has_Minimum_Resolution_Less_Or_Equal_To_640x360()
+    public void Radio_FFmpegProfile_Has_Minimum_Resolution_Less_Or_Equal_To_320x180_And_Low_Bitrate()
     {
-        var minRes = new Resolution { Width = 640, Height = 360, Name = "360p" };
+        var minRes = new Resolution { Width = 320, Height = 180, Name = "180p" };
         FFmpegProfile radioProfile = SmokeTestDbSeeder.CreateRadioProfile(minRes);
 
         radioProfile.ShouldNotBeNull();
-        radioProfile.Resolution.Width.ShouldBeLessThanOrEqualTo(640);
-        radioProfile.Resolution.Height.ShouldBeLessThanOrEqualTo(360);
+        radioProfile.Resolution.Width.ShouldBeLessThanOrEqualTo(320);
+        radioProfile.Resolution.Height.ShouldBeLessThanOrEqualTo(180);
+        radioProfile.FrameRate.ShouldBe("10");
         radioProfile.VideoFormat.ShouldBe(FFmpegProfileVideoFormat.H264);
         radioProfile.AudioFormat.ShouldBe(FFmpegProfileAudioFormat.Aac);
-        radioProfile.VideoBitrate.ShouldBe(500);
+        radioProfile.VideoBitrate.ShouldBe(64);
         radioProfile.AudioBitrate.ShouldBe(192);
     }
 

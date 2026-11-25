@@ -204,7 +204,7 @@ try {
                 $lineupResp = Invoke-WebRequest -Uri "$baseUrl/lineup.json" -TimeoutSec 2 -UseBasicParsing -ErrorAction SilentlyContinue
                 if ($lineupResp.StatusCode -eq 200) {
                     $chans = $lineupResp.Content | ConvertFrom-Json
-                    if ($chans -and $chans.Count -ge 5) {
+                    if ($chans -and $chans.Count -ge 6) {
                         $started = $true
                         break
                     }
@@ -217,7 +217,7 @@ try {
         Start-Sleep -Milliseconds 500
     }
 
-    Record-Result "Inicialização HMCast em banco limpo" $started "App respondendo na porta $Port e 5 canais cadastrados em $([math]::Round($startTime.Elapsed.TotalSeconds, 1))s"
+    Record-Result "Inicialização HMCast em banco limpo" $started "App respondendo na porta $Port e 6 canais cadastrados em $([math]::Round($startTime.Elapsed.TotalSeconds, 1))s"
     if ($started) {
         # Aguarda sincronização completa dos playouts dos 5 canais (evita condição de corrida no Next)
         Write-Host "Aguardando geração dos playouts JSON para os canais 1, 2, 3, 4 e 5..."
@@ -384,7 +384,7 @@ try {
         $bmp2.Dispose()
 
         $isBlack = ($p1.R -lt 15) -and ($p1.G -lt 15) -and ($p1.B -lt 15)
-        $isMinRes = ($vStream.width -le 640) -and ($vStream.height -le 360)
+        $isMinRes = ($vStream.width -eq 320) -and ($vStream.height -eq 180)
 
         # Validação de volume: tom de 440 Hz do MP3 NÃO deve ser silencioso (max_volume > -40 dB)
         $vol2Out = Invoke-FfmpegCmd "-nostdin -i `"$seg2`" -af volumedetect -vn -sn -dn -f null NUL"
@@ -395,10 +395,27 @@ try {
         # Ausência de fallback.ass de erro
         $hasFallbackAss2 = Test-Path (Join-Path $transcodeDir "2\fallback.ass")
 
+        # Medição de Recursos de Rádio (T12.20)
+        $escapedTranscode = [regex]::Escape($transcodeDir)
+        $proc2 = Get-CimInstance Win32_Process -Filter "Name = 'ersatztv-channel.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -match "--number\s+2(\s+|$)" -and $_.CommandLine -match $escapedTranscode } |
+            Select-Object -First 1
+        $radioResourceInfo = ""
+        if ($proc2) {
+            $p2 = Get-Process -Id $proc2.ProcessId -ErrorAction SilentlyContinue
+            if ($p2) {
+                $ws2_MB = [math]::Round($p2.WorkingSet64 / 1MB, 2)
+                $pm2_MB = [math]::Round($p2.PrivateMemorySize64 / 1MB, 2)
+                $cpu2 = [math]::Round($p2.CPU, 2)
+                $radioResourceInfo = " | PID=$($p2.Id) RAM=$ws2_MB MB Private=$pm2_MB MB CPU=$cpu2 s"
+                Write-Host "Consumo de Recursos Canal 2 (Rádio 320x180 @ 10fps): PID=$($p2.Id) | WorkingSet=$ws2_MB MB | PrivateBytes=$pm2_MB MB | CPU Time=$cpu2 s"
+            }
+        }
+
         $radioOk = ($vStream.codec_name -eq "h264") -and ($aStream.codec_name -eq "aac") -and $isBlack -and $isMinRes -and $hasSound2 -and (-not $hasFallbackAss2)
-        Record-Result "Canal 2 (Rádio): Vídeo preto (res mínima) + AAC (Áudio 440Hz)" $radioOk "Pixel central R=$($p1.R) G=$($p1.G) B=$($p1.B) | Res=$($vStream.width)x$($vStream.height) | MaxVol=$maxVol2 dB | FallbackAss=$hasFallbackAss2"
+        Record-Result "Canal 2 (Rádio): Vídeo preto (320x180) + AAC (Áudio 440Hz)" $radioOk "Pixel central R=$($p1.R) G=$($p1.G) B=$($p1.B) | Res=$($vStream.width)x$($vStream.height) | MaxVol=$maxVol2 dB | FallbackAss=$hasFallbackAss2$radioResourceInfo"
     } else {
-        Record-Result "Canal 2 (Rádio): Vídeo preto (res mínima) + AAC (Áudio 440Hz)" $false "Timeout: nenhum segmento .ts gerado"
+        Record-Result "Canal 2 (Rádio): Vídeo preto (320x180) + AAC (Áudio 440Hz)" $false "Timeout: nenhum segmento .ts gerado"
     }
 
     # --- Canal 3: Fallback (playout vazio / lacuna, preenchido com vídeo verde) ---
@@ -462,6 +479,33 @@ try {
         Record-Result "Canal 4 (ScreenLayout): Imagem, Vídeo, Texto, CustomPage" $false "Timeout: nenhum segmento .ts gerado"
     }
 
+    # --- Canal 6: Fallback sem Playout / Sem Fallback Slate (Tela Preta Limpa, T12.18) ---
+    Write-Host "`n--- Canal 6: Fallback sem Playout / Sem Fallback Slate (Tela Preta Limpa, T12.18) ---"
+    $seg6 = Wait-For-Segment "6"
+    if ($seg6) {
+        $frame6 = Join-Path $validationDir "frame_clean_black.png"
+        Invoke-FfmpegCmd "-nostdin -loglevel error -y -i `"$seg6`" -vframes 1 `"$frame6`"" | Out-Null
+
+        $bmp6 = [System.Drawing.Bitmap]::FromFile($frame6)
+        $p6 = $bmp6.GetPixel([math]::Floor($bmp6.Width / 2), [math]::Floor($bmp6.Height / 2))
+        $bmp6.Dispose()
+
+        $isBlack6 = ($p6.R -eq 0) -and ($p6.G -eq 0) -and ($p6.B -eq 0)
+
+        # Ausência de fallback.ass de erro
+        $hasFallbackAss6 = Test-Path (Join-Path $transcodeDir "6\fallback.ass")
+
+        $blackOk = $isBlack6 -and (-not $hasFallbackAss6)
+        Record-Result "Canal 6 (Sem Playout / Fallback): Tela preta limpa (show_error=false)" $blackOk "Pixel central R=$($p6.R) G=$($p6.G) B=$($p6.B) | FallbackAss=$hasFallbackAss6"
+
+        # Copia frame para pasta relatorios para evidência
+        if (Test-Path $frame6) {
+            Copy-Item -Path $frame6 -Destination (Join-Path $reportDir "frame_t12_18_no_playout_clean_black.png") -Force
+        }
+    } else {
+        Record-Result "Canal 6 (Sem Playout / Fallback): Tela preta limpa (show_error=false)" $false "Timeout: nenhum segmento .ts gerado"
+    }
+
     # ---------------------------------------------------------
     # 4. Validação de Endpoints do Sistema
     # ---------------------------------------------------------
@@ -507,7 +551,7 @@ try {
     try {
         $lineupResp = Invoke-WebRequest -Uri "$baseUrl/lineup.json" -UseBasicParsing -TimeoutSec 5
         $lineup = $lineupResp.Content | ConvertFrom-Json
-        $hasChannels = ($lineup -and $lineup.Count -ge 5)
+        $hasChannels = ($lineup -and $lineup.Count -ge 6)
         Record-Result "Endpoint GET /lineup.json (HDHomeRun)" $hasChannels "Canais retornados: $($lineup.Count)"
     } catch {
         Record-Result "Endpoint GET /lineup.json (HDHomeRun)" $false "Exceção: $($_.Exception.Message)"

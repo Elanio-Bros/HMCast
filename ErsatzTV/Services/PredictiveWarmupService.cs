@@ -136,6 +136,20 @@ public class PredictiveWarmupService(
             return;
         }
 
+        // Em ambiente de teste de fumaça inicializando em banco limpo, aguarda até o playout estar sincronizado
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ETV_SMOKE_MEDIA_DIR")))
+        {
+            string playoutFolder = Path.Combine(FileSystemLayout.NextPlayoutsFolder, channel.Number, "current");
+            if (!Directory.Exists(playoutFolder))
+            {
+                logger.LogDebug(
+                    "Channel {ChannelNumber} playout folder does not exist yet ({Folder}), skipping warmup for now",
+                    channel.Number,
+                    playoutFolder);
+                return;
+            }
+        }
+
         logger.LogInformation(
             "Starting warmup session for channel {ChannelNumber} ({ChannelName})",
             channel.Number,

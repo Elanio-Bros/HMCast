@@ -79,7 +79,8 @@ public static class DbInitializer
             ("1280x720", 1280, 720),
             ("1920x1080", 1920, 1080),
             ("3840x2160", 3840, 2160),
-            ("640x360", 640, 360)
+            ("640x360", 640, 360),
+            ("320x180", 320, 180)
         };
 
         foreach (var (name, width, height) in standardResolutions)
@@ -100,6 +101,8 @@ public static class DbInitializer
             ?? res1080;
         Resolution res360 = context.Resolutions.FirstOrDefault(r => r.Width == 640 && r.Height == 360)
             ?? res480;
+        Resolution res180 = context.Resolutions.FirstOrDefault(r => r.Width == 320 && r.Height == 180)
+            ?? res360;
 
         if (!context.ConfigElements.Any(c => c.Key == ConfigElementKey.FFmpegDefaultResolutionId.Key))
         {
@@ -181,21 +184,27 @@ public static class DbInitializer
         var radioProfile = context.FFmpegProfiles.FirstOrDefault(p => p.Name == "Rádio Web");
         if (radioProfile == null)
         {
-            radioProfile = FFmpegProfile.New("Rádio Web", res360);
-            radioProfile.VideoFormat = FFmpegProfileVideoFormat.None;
-            radioProfile.VideoBitrate = 0;
-            radioProfile.VideoBufferSize = 0;
-            radioProfile.NormalizeVideo = false;
+            radioProfile = FFmpegProfile.New("Rádio Web", res180);
+            radioProfile.FrameRate = "10";
+            radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
+            radioProfile.VideoBitrate = 64;
+            radioProfile.VideoBufferSize = 128;
+            radioProfile.NormalizeVideo = true;
+            radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
             radioProfile.AudioBitrate = 192;
             radioProfile.AudioBufferSize = 384;
             await context.FFmpegProfiles.AddAsync(radioProfile, cancellationToken);
         }
         else
         {
-            radioProfile.VideoFormat = FFmpegProfileVideoFormat.None;
-            radioProfile.VideoBitrate = 0;
-            radioProfile.VideoBufferSize = 0;
-            radioProfile.NormalizeVideo = false;
+            radioProfile.ResolutionId = res180.Id;
+            radioProfile.Resolution = res180;
+            radioProfile.FrameRate = "10";
+            radioProfile.VideoFormat = FFmpegProfileVideoFormat.H264;
+            radioProfile.VideoBitrate = 64;
+            radioProfile.VideoBufferSize = 128;
+            radioProfile.NormalizeVideo = true;
+            radioProfile.AudioFormat = FFmpegProfileAudioFormat.Aac;
             radioProfile.AudioBitrate = 192;
             radioProfile.AudioBufferSize = 384;
         }
