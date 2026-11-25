@@ -94,7 +94,7 @@ public class StartFFmpegNextSessionHandler(
         FFmpegProfileViewModel ffmpegProfile = maybeFFmpegProfile.Head();
 
         // only load timeout when needed
-        if (channel.IdleBehavior is not ChannelIdleBehavior.KeepRunning)
+        if (channel.IdleBehavior is ChannelIdleBehavior.StopOnDisconnect)
         {
             idleTimeout = await configElementRepository
                 .GetValue<int>(ConfigElementKey.FFmpegSegmenterTimeout, cancellationToken)

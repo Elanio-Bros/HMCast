@@ -1,4 +1,5 @@
 using ErsatzTV.Application.Streaming;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Repositories;
@@ -17,13 +18,21 @@ namespace ErsatzTV.Services;
 public class PredictiveWarmupService(
     IServiceScopeFactory serviceScopeFactory,
     IFFmpegSegmenterService ffmpegSegmenterService,
-    ILogger<PredictiveWarmupService> logger) : BackgroundService
+    ILogger<PredictiveWarmupService> logger,
+    SystemStartup systemStartup = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
 
         logger.LogInformation("Predictive Warmup Service started");
+
+        if (systemStartup != null)
+        {
+            await systemStartup.WaitForDatabase(stoppingToken);
+            await systemStartup.WaitForDatabaseCleaned(stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+        }
 
         try
         {
@@ -35,8 +44,8 @@ public class PredictiveWarmupService(
             logger.LogWarning(ex, "Error during initial pre-cache warmup");
         }
 
-        // Aguarda o sistema inicializar antes de começar a varrer periodicamente
-        await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+        // Aguarda antes de começar a varrer periodicamente
+        await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -53,8 +62,8 @@ public class PredictiveWarmupService(
                 logger.LogWarning(ex, "Error during predictive warmup cycle");
             }
 
-            // Loop de 10 segundos para verificação periódica
-            await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+            // Loop de 5 segundos para verificação periódica
+            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
         }
 
         logger.LogInformation("Predictive Warmup Service shutting down");

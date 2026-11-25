@@ -23,6 +23,7 @@ public class NextSessionWorker(
     ILogger<NextSessionWorker> logger)
     : INextSessionWorker
 {
+    private readonly object _sync = new();
     private readonly TimeSpan _checkpointThreshold = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim _slim = new(1, 1);
@@ -40,6 +41,7 @@ public class NextSessionWorker(
 
     public int? ProcessId => _processId;
     public ChannelAirState CurrentAirState { get; set; }
+    public bool IsCancellationRequested => _cancellationTokenSource?.IsCancellationRequested ?? false;
 
     private IMediator Mediator => _serviceScope.ServiceProvider.GetRequiredService<IMediator>();
 
@@ -70,7 +72,10 @@ public class NextSessionWorker(
         await _slim.WaitAsync(cancellationToken);
         try
         {
-            await _cancellationTokenSource.CancelAsync();
+            if (_cancellationTokenSource != null)
+            {
+                await _cancellationTokenSource.CancelAsync();
+            }
         }
         finally
         {
@@ -80,15 +85,21 @@ public class NextSessionWorker(
 
     public void Touch(Option<string> fileName)
     {
-        _lastTouch = DateTimeOffset.Now;
-
-        if (!fileSystem.File.Exists(_heartbeatFileName))
+        lock (_sync)
         {
-            fileSystem.File.WriteAllBytes(_heartbeatFileName, []);
+            _lastTouch = DateTimeOffset.Now;
         }
-        else
+
+        if (!string.IsNullOrEmpty(_heartbeatFileName))
         {
-            fileSystem.File.SetLastWriteTimeUtc(_heartbeatFileName, DateTime.UtcNow);
+            if (!fileSystem.File.Exists(_heartbeatFileName))
+            {
+                fileSystem.File.WriteAllBytes(_heartbeatFileName, []);
+            }
+            else
+            {
+                fileSystem.File.SetLastWriteTimeUtc(_heartbeatFileName, DateTime.UtcNow);
+            }
         }
     }
 
@@ -97,24 +108,43 @@ public class NextSessionWorker(
         // nothing to do here; channel binary should detect that by itself
     }
 
-    public HlsSessionModel GetModel() => new(_channelNumber, "next", null, _lastTouch, _sessionStart, _processId);
+    public HlsSessionModel GetModel()
+    {
+        DateTimeOffset lastTouch;
+        lock (_sync)
+        {
+            lastTouch = _lastTouch;
+        }
+
+        return new(_channelNumber, "next", null, lastTouch, _sessionStart, _processId);
+    }
 
     public async Task Run(
         string channelNumber,
         Option<TimeSpan> idleTimeout,
         CancellationToken incomingCancellationToken)
     {
+        _channelNumber = channelNumber;
         _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(incomingCancellationToken);
         using var checkpointCts = CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource.Token);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource.Token);
         Task checkpointLoop = Task.CompletedTask;
+        Task timeoutLoop = Task.CompletedTask;
 
         _sessionStart = DateTimeOffset.Now;
-        _lastTouch = _sessionStart;
-        _lastCheckpoint = _lastTouch;
+        lock (_sync)
+        {
+            _lastTouch = _sessionStart;
+        }
+        _lastCheckpoint = _sessionStart;
+
+        foreach (TimeSpan timeout in idleTimeout)
+        {
+            timeoutLoop = TimeoutLoop(timeout, timeoutCts.Token);
+        }
 
         try
         {
-            _channelNumber = channelNumber;
             _workingDirectory = fileSystem.Path.Combine(FileSystemLayout.TranscodeFolder, _channelNumber);
             _heartbeatFileName = fileSystem.Path.Combine(_workingDirectory, ".heartbeat");
 
@@ -198,6 +228,16 @@ public class NextSessionWorker(
         }
         finally
         {
+            await timeoutCts.CancelAsync();
+            try
+            {
+                await timeoutLoop;
+            }
+            catch (OperationCanceledException)
+            {
+                // do nothing
+            }
+
             await checkpointCts.CancelAsync();
             try
             {
@@ -239,6 +279,53 @@ public class NextSessionWorker(
         }
     }
 
+    internal async Task TimeoutLoop(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        TimeSpan pollInterval = TimeSpan.FromMilliseconds(Math.Clamp(timeout.TotalMilliseconds / 4, 100, 1000));
+        using var timer = new PeriodicTimer(pollInterval);
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            try
+            {
+                DateTimeOffset lastTouch;
+                lock (_sync)
+                {
+                    lastTouch = _lastTouch;
+                }
+
+                if (DateTimeOffset.Now - lastTouch > timeout)
+                {
+                    logger.LogInformation(
+                        "Idle timeout reached for channel {ChannelNumber} after {Timeout}",
+                        _channelNumber,
+                        timeout);
+
+                    if (_cancellationTokenSource != null)
+                    {
+                        await _cancellationTokenSource.CancelAsync();
+                    }
+
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Failed in timeout loop for channel {Channel}", _channelNumber);
+            }
+        }
+    }
+
+    internal void InitForTest(string channelNumber, CancellationTokenSource cts = null)
+    {
+        _channelNumber = channelNumber;
+        _cancellationTokenSource = cts ?? new CancellationTokenSource();
+        _sessionStart = DateTimeOffset.Now;
+        lock (_sync)
+        {
+            _lastTouch = _sessionStart;
+        }
+    }
+
     private async Task CheckpointLoop(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(_checkpointThreshold);
@@ -246,7 +333,13 @@ public class NextSessionWorker(
         {
             try
             {
-                if (_lastTouch > _lastCheckpoint)
+                DateTimeOffset lastTouch;
+                lock (_sync)
+                {
+                    lastTouch = _lastTouch;
+                }
+
+                if (lastTouch > _lastCheckpoint)
                 {
                     await UpdateOnDemandCheckpoint(cancellationToken);
                 }
@@ -260,13 +353,19 @@ public class NextSessionWorker(
 
     private async Task UpdateOnDemandCheckpoint(CancellationToken cancellationToken)
     {
+        DateTimeOffset lastTouch;
+        lock (_sync)
+        {
+            lastTouch = _lastTouch;
+        }
+
         if (_channelPlayoutMode is ChannelPlayoutMode.OnDemand)
         {
             await Mediator.Send(
-                new UpdateOnDemandCheckpoint(_channelNumber, _lastTouch),
+                new UpdateOnDemandCheckpoint(_channelNumber, lastTouch),
                 cancellationToken);
         }
 
-        _lastCheckpoint = _lastTouch;
+        _lastCheckpoint = lastTouch;
     }
 }

@@ -60,6 +60,25 @@ public static class SmokeTestDbSeeder
             }
         }
 
+        string timeoutSecStr = Environment.GetEnvironmentVariable("ETV_SMOKE_SEGMENTER_TIMEOUT_SECONDS");
+        if (int.TryParse(timeoutSecStr, out int timeoutSec) && timeoutSec > 0)
+        {
+            ConfigElement timeoutConfig = await context.ConfigElements
+                .FirstOrDefaultAsync(c => c.Key == ConfigElementKey.FFmpegSegmenterTimeout.Key, cancellationToken);
+            if (timeoutConfig == null)
+            {
+                await context.ConfigElements.AddAsync(new ConfigElement
+                {
+                    Key = ConfigElementKey.FFmpegSegmenterTimeout.Key,
+                    Value = timeoutSec.ToString(CultureInfo.InvariantCulture)
+                }, cancellationToken);
+            }
+            else
+            {
+                timeoutConfig.Value = timeoutSec.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
         // Resolução FHD para TV
         Resolution res1080 = await context.Resolutions.FirstOrDefaultAsync(r => r.Width == 1920 && r.Height == 1080, cancellationToken)
             ?? await context.Resolutions.FirstAsync(cancellationToken);
@@ -392,7 +411,7 @@ public static class SmokeTestDbSeeder
         }
 
         // 6. Canais 1, 2, 3, 4
-        // Canal 1: TV
+        // Canal 1: TV (IdleBehavior = PreCache para teste de aquecimento preditivo zero-delay)
         Channel channel1 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "1", cancellationToken);
         if (channel1 == null)
         {
@@ -402,7 +421,8 @@ public static class SmokeTestDbSeeder
                 Name = "TV Test",
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
-                IsEnabled = true
+                IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.PreCache
             };
             await context.Channels.AddAsync(channel1, cancellationToken);
         }
@@ -412,6 +432,7 @@ public static class SmokeTestDbSeeder
             channel1.Mode = ChannelMode.Television;
             channel1.FFmpegProfileId = fhdProfile.Id;
             channel1.IsEnabled = true;
+            channel1.IdleBehavior = ChannelIdleBehavior.PreCache;
         }
 
         // Canal 2: Rádio (com perfil de resolução mínima)
@@ -424,7 +445,8 @@ public static class SmokeTestDbSeeder
                 Name = "Radio Test",
                 Mode = ChannelMode.Radio,
                 FFmpegProfileId = radioProfile.Id,
-                IsEnabled = true
+                IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.KeepRunning
             };
             await context.Channels.AddAsync(channel2, cancellationToken);
         }
@@ -434,9 +456,10 @@ public static class SmokeTestDbSeeder
             channel2.Mode = ChannelMode.Radio;
             channel2.FFmpegProfileId = radioProfile.Id;
             channel2.IsEnabled = true;
+            channel2.IdleBehavior = ChannelIdleBehavior.KeepRunning;
         }
 
-        // Canal 3: Fallback (playout vazio / lacuna, com Fallback Slate de Coleção apontando para o vídeo verde)
+        // Canal 3: Fallback (IdleBehavior = PreCache)
         Channel channel3 = await context.Channels
             .Include(c => c.FallbackSlate)
             .FirstOrDefaultAsync(c => c.Number == "3", cancellationToken);
@@ -449,6 +472,7 @@ public static class SmokeTestDbSeeder
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
                 IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.PreCache,
                 FallbackSlate = new ChannelFallbackSlate
                 {
                     Mode = FallbackSlateMode.Collection,
@@ -464,6 +488,7 @@ public static class SmokeTestDbSeeder
             channel3.Mode = ChannelMode.Television;
             channel3.FFmpegProfileId = fhdProfile.Id;
             channel3.IsEnabled = true;
+            channel3.IdleBehavior = ChannelIdleBehavior.PreCache;
             if (channel3.FallbackSlate == null)
             {
                 channel3.FallbackSlate = new ChannelFallbackSlate
@@ -482,7 +507,7 @@ public static class SmokeTestDbSeeder
             }
         }
 
-        // Canal 4: ScreenLayout
+        // Canal 4: ScreenLayout (IdleBehavior = KeepRunning)
         Channel channel4 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "4", cancellationToken);
         if (channel4 == null)
         {
@@ -493,6 +518,7 @@ public static class SmokeTestDbSeeder
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
                 IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.KeepRunning,
                 ScreenLayoutId = screenLayout.Id
             };
             await context.Channels.AddAsync(channel4, cancellationToken);
@@ -503,6 +529,7 @@ public static class SmokeTestDbSeeder
             channel4.Mode = ChannelMode.Television;
             channel4.FFmpegProfileId = fhdProfile.Id;
             channel4.IsEnabled = true;
+            channel4.IdleBehavior = ChannelIdleBehavior.KeepRunning;
             channel4.ScreenLayoutId = screenLayout.Id;
         }
 
@@ -533,7 +560,7 @@ public static class SmokeTestDbSeeder
         // Playout Canal 4 (ScreenLayout): itens cobrindo agora
         await EnsurePlayoutItems(context, channel4.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
 
-        // Canal 5: Timeline Consolidada com virada de 2 playouts concorrentes (T12.15)
+        // Canal 5: Timeline Consolidada com virada de 2 playouts concorrentes (T12.15) (IdleBehavior = PreCache)
         Channel channel5 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "5", cancellationToken);
         if (channel5 == null)
         {
@@ -543,7 +570,8 @@ public static class SmokeTestDbSeeder
                 Name = "Transition Test",
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
-                IsEnabled = true
+                IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.PreCache
             };
             await context.Channels.AddAsync(channel5, cancellationToken);
         }
@@ -553,6 +581,7 @@ public static class SmokeTestDbSeeder
             channel5.Mode = ChannelMode.Television;
             channel5.FFmpegProfileId = fhdProfile.Id;
             channel5.IsEnabled = true;
+            channel5.IdleBehavior = ChannelIdleBehavior.PreCache;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -673,7 +702,7 @@ public static class SmokeTestDbSeeder
         }
         await context.PlayoutItems.AddRangeAsync(items5B, cancellationToken);
 
-        // Canal 6: Sem playout e sem Fallback Slate (T12.18 - tela preta limpa nativa do Next sem texto de erro)
+        // Canal 6: Sem playout e sem Fallback Slate (IdleBehavior = StopOnDisconnect)
         Channel channel6 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "6", cancellationToken);
         if (channel6 == null)
         {
@@ -684,6 +713,7 @@ public static class SmokeTestDbSeeder
                 Mode = ChannelMode.Television,
                 FFmpegProfileId = fhdProfile.Id,
                 IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.StopOnDisconnect,
                 FallbackSlate = null
             };
             await context.Channels.AddAsync(channel6, cancellationToken);
@@ -694,8 +724,38 @@ public static class SmokeTestDbSeeder
             channel6.Mode = ChannelMode.Television;
             channel6.FFmpegProfileId = fhdProfile.Id;
             channel6.IsEnabled = true;
+            channel6.IdleBehavior = ChannelIdleBehavior.StopOnDisconnect;
             channel6.FallbackSlate = null;
         }
+
+        // Canal 7: StopOnDisconnect Test (com playout contínuo de vídeo para testar desligamento por inatividade)
+        Channel channel7 = await context.Channels.FirstOrDefaultAsync(c => c.Number == "7", cancellationToken);
+        if (channel7 == null)
+        {
+            channel7 = new Channel(Guid.NewGuid())
+            {
+                Number = "7",
+                Name = "StopOnDisconnect Test",
+                Mode = ChannelMode.Television,
+                FFmpegProfileId = fhdProfile.Id,
+                IsEnabled = true,
+                IdleBehavior = ChannelIdleBehavior.StopOnDisconnect
+            };
+            await context.Channels.AddAsync(channel7, cancellationToken);
+        }
+        else
+        {
+            channel7.Name = "StopOnDisconnect Test";
+            channel7.Mode = ChannelMode.Television;
+            channel7.FFmpegProfileId = fhdProfile.Id;
+            channel7.IsEnabled = true;
+            channel7.IdleBehavior = ChannelIdleBehavior.StopOnDisconnect;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        // Playout Canal 7: itens cobrindo agora em loop contínuo
+        await EnsurePlayoutItems(context, channel7.Id, blueMovie.Id, TimeSpan.FromSeconds(60), cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
     }
