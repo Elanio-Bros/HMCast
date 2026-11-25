@@ -31,7 +31,8 @@ public partial class SyncNextPlayoutHandler(
     IDbContextFactory<TvContext> dbContextFactory,
     IChannelFallbackSlateService fallbackSlateService,
     ILogger<SyncNextPlayoutHandler> logger,
-    IChannelStreamingReevaluator channelStreamingReevaluator = null)
+    IChannelStreamingReevaluator channelStreamingReevaluator = null,
+    ICustomPageRenderer customPageRenderer = null)
     : IRequestHandler<SyncNextPlayout>
 {
     [LibraryImport("libc", EntryPoint = "rename", SetLastError = true)]
@@ -212,6 +213,12 @@ public partial class SyncNextPlayoutHandler(
             .Where(p => p.Channel.Number == (mirrorChannelNumber ?? channelNumber))
             .Where(p => p.IsEnabled)
             .Include(p => p.CalendarRules)
+            .Include(p => p.ScreenLayout)
+                .ThenInclude(sl => sl.Elements)
+            .Include(p => p.ProgramSchedule)
+                .ThenInclude(ps => ps.Items)
+                    .ThenInclude(psi => psi.ScreenLayout)
+                        .ThenInclude(sl => sl.Elements)
             .ToListAsync(cancellationToken);
 
         List<PlayoutItem> rawPlayoutItems = await dbContext.PlayoutItems
@@ -309,7 +316,16 @@ public partial class SyncNextPlayoutHandler(
                 {
                     foreach (Channel channel in maybeChannel)
                     {
-                        var graphics = BuildGraphicsLayers(channel);
+                        Playout itemPlayout = playoutItem.Playout ??
+                            channelPlayouts.FirstOrDefault(p => p.Id == playoutItem.PlayoutId);
+
+                        ProgramScheduleItem scheduleItem = null;
+                        if (itemPlayout?.ProgramSchedule?.Items != null && itemPlayout.ProgramSchedule.Items.Count > 0)
+                        {
+                            scheduleItem = itemPlayout.ProgramSchedule.Items.FirstOrDefault(psi => psi.ScreenLayout != null);
+                        }
+
+                        var graphics = BuildGraphicsLayers(channel, itemPlayout, scheduleItem, customPageRenderer);
                         if (graphics != null && graphics.Count > 0)
                         {
                             nextPlayoutItem.Graphics = graphics;
@@ -324,20 +340,69 @@ public partial class SyncNextPlayoutHandler(
         }
     }
 
-    public static List<GraphicsLayer> BuildGraphicsLayers(Channel channel)
+    public static ScreenLayout ResolveEffectiveLayout(
+        ProgramScheduleItem scheduleItem,
+        Playout playout,
+        Channel channel)
     {
-        if (channel.Mode == ChannelMode.Radio || channel.ScreenLayout?.Elements == null || channel.ScreenLayout.Elements.Count == 0)
+        if (channel?.Mode == ChannelMode.Radio)
+        {
+            return null;
+        }
+
+        if (scheduleItem?.ScreenLayout != null)
+        {
+            return scheduleItem.ScreenLayout;
+        }
+
+        if (playout?.ScreenLayout != null)
+        {
+            return playout.ScreenLayout;
+        }
+
+        if (channel?.ScreenLayout != null)
+        {
+            return channel.ScreenLayout;
+        }
+
+        return null;
+    }
+
+    public static List<GraphicsLayer> BuildGraphicsLayers(
+        ScreenLayout layout,
+        ICustomPageRenderer customPageRenderer = null)
+    {
+        if (layout?.Elements == null || layout.Elements.Count == 0)
         {
             return null;
         }
 
         var list = new List<GraphicsLayer>();
-        foreach (ScreenLayoutElement el in channel.ScreenLayout.Elements.OrderBy(e => e.ZIndex))
+        foreach (ScreenLayoutElement el in layout.Elements.OrderBy(e => e.ZIndex))
         {
-            list.Add(ChannelConfigConverter.ToGraphicsLayerStatic(el));
+            GraphicsLayer layer = ChannelConfigConverter.ToGraphicsLayerStatic(el, customPageRenderer: customPageRenderer);
+            if (layer != null)
+            {
+                list.Add(layer);
+            }
         }
 
-        return list;
+        return list.Count > 0 ? list : null;
+    }
+
+    public static List<GraphicsLayer> BuildGraphicsLayers(
+        Channel channel,
+        Playout playout = null,
+        ProgramScheduleItem scheduleItem = null,
+        ICustomPageRenderer customPageRenderer = null)
+    {
+        if (channel?.Mode == ChannelMode.Radio)
+        {
+            return null;
+        }
+
+        ScreenLayout layout = ResolveEffectiveLayout(scheduleItem, playout, channel);
+        return BuildGraphicsLayers(layout, customPageRenderer);
     }
 
     public static List<PlayoutItem> ConsolidateChannelTimeline(

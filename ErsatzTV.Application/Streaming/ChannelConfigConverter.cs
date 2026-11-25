@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.IO.Abstractions;
+using System.Security.Cryptography;
+using System.Text;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Next;
 using ErsatzTV.Core.Next.Config;
 using Subtitle = ErsatzTV.Core.Next.Config.Subtitle;
@@ -230,32 +233,110 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
         return $"{(long)Math.Round(rate * 1000)}/1000";
     }
 
-    public GraphicsLayer ToGraphicsLayer(ScreenLayoutElement element, string pngPath = null) =>
-        ToGraphicsLayerStatic(element, pngPath);
+    public GraphicsLayer ToGraphicsLayer(ScreenLayoutElement element, string pngPath = null, ICustomPageRenderer customPageRenderer = null) =>
+        ToGraphicsLayerStatic(element, pngPath, customPageRenderer);
 
-    public static GraphicsLayer ToGraphicsLayerStatic(ScreenLayoutElement element, string pngPath = null)
+    public static GraphicsLayer ToGraphicsLayerStatic(
+        ScreenLayoutElement element,
+        string pngPath = null,
+        ICustomPageRenderer customPageRenderer = null)
     {
+        if (element == null)
+        {
+            return null;
+        }
+
         string uri = pngPath;
         if (string.IsNullOrWhiteSpace(uri))
         {
-            if (element.ElementType == ScreenLayoutElementType.Text)
+            switch (element.ElementType)
             {
-                uri = !string.IsNullOrWhiteSpace(element.ContentPath) && File.Exists(element.ContentPath)
-                    ? element.ContentPath
-                    : Path.Combine(
-                        FileSystemLayout.NextChannelConfigOverlaysFolder,
-                        element.ScreenLayoutId.ToString(CultureInfo.InvariantCulture),
-                        $"{element.Id.ToString(CultureInfo.InvariantCulture)}.png");
+                case ScreenLayoutElementType.Image:
+                case ScreenLayoutElementType.Video:
+                    uri = element.ContentPath;
+                    break;
+
+                case ScreenLayoutElementType.Text:
+                    uri = !string.IsNullOrWhiteSpace(element.ContentPath) && File.Exists(element.ContentPath)
+                        ? element.ContentPath
+                        : Path.Combine(
+                            FileSystemLayout.NextChannelConfigOverlaysFolder,
+                            element.ScreenLayoutId.ToString(CultureInfo.InvariantCulture),
+                            $"{element.Id.ToString(CultureInfo.InvariantCulture)}.png");
+                    break;
+
+                case ScreenLayoutElementType.CustomPage:
+                    if (!string.IsNullOrWhiteSpace(element.ContentPath) && File.Exists(element.ContentPath))
+                    {
+                        uri = element.ContentPath;
+                    }
+                    else
+                    {
+                        int w = element.Width > 1.0 ? (int)Math.Round(element.Width) : 1920;
+                        int h = element.Height > 1.0 ? (int)Math.Round(element.Height) : 1080;
+                        int fps = element.AnimationFps > 0 ? element.AnimationFps : 30;
+
+                        var req = new CustomPageRenderRequest(
+                            element.HtmlContent,
+                            element.CssContent,
+                            element.AnimationDurationSeconds,
+                            fps,
+                            w,
+                            h);
+
+                        if (customPageRenderer != null)
+                        {
+                            CustomPageRenderResult cached = customPageRenderer.GetCachedResult(req);
+                            if (cached?.Status == CustomPageRenderStatus.Ready && !string.IsNullOrWhiteSpace(cached.ContentPath) && File.Exists(cached.ContentPath))
+                            {
+                                uri = cached.ContentPath;
+                            }
+                        }
+
+                        if (string.IsNullOrWhiteSpace(uri) && (!string.IsNullOrWhiteSpace(element.HtmlContent) || !string.IsNullOrWhiteSpace(element.CssContent)))
+                        {
+                            string raw = $"html:{element.HtmlContent}|css:{element.CssContent}|dur:{element.AnimationDurationSeconds}|fps:{fps}|w:{w}|h:{h}";
+                            byte[] hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
+                            string hash = Convert.ToHexString(hashBytes).ToLowerInvariant();
+
+                            string movPath = Path.Combine(FileSystemLayout.ScreenLayoutCacheFolder, $"{hash}.mov");
+                            string pngCached = Path.Combine(FileSystemLayout.ScreenLayoutCacheFolder, $"{hash}.png");
+
+                            if (File.Exists(movPath) && new FileInfo(movPath).Length > 0)
+                            {
+                                uri = movPath;
+                            }
+                            else if (File.Exists(pngCached) && new FileInfo(pngCached).Length > 0)
+                            {
+                                uri = pngCached;
+                            }
+                        }
+                    }
+
+                    // Se CustomPage ainda não estiver pronto/gerado, ignorar defensivamente
+                    if (string.IsNullOrWhiteSpace(uri) || !File.Exists(uri))
+                    {
+                        return null;
+                    }
+                    break;
             }
-            else
-            {
-                uri = element.ContentPath;
-            }
+        }
+
+        if (string.IsNullOrWhiteSpace(uri))
+        {
+            return null;
         }
 
         double hMargin = (element.X <= 1.0 ? element.X : element.X / 1920.0) * 100.0;
         double vMargin = (element.Y <= 1.0 ? element.Y : element.Y / 1080.0) * 100.0;
         double opacity = Math.Clamp(element.Opacity * 100.0, 0.0, 100.0);
+
+        double? widthPercent = null;
+        if (element.Width > 0)
+        {
+            double w = (element.Width <= 1.0 ? element.Width : element.Width / 1920.0) * 100.0;
+            widthPercent = Math.Round(Math.Clamp(w, 0.0, 100.0), 2);
+        }
 
         return new GraphicsLayer
         {
@@ -264,6 +345,7 @@ public class ChannelConfigConverter(IConfigElementRepository configElementReposi
             HorizontalMarginPercent = Math.Round(hMargin, 2),
             VerticalMarginPercent = Math.Round(vMargin, 2),
             OpacityPercent = Math.Round(opacity, 2),
+            WidthPercent = widthPercent,
             Source = new PlayoutItemSource
             {
                 SourceType = SourceType.Local,

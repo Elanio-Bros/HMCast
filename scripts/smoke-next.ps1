@@ -48,8 +48,16 @@ if (Test-Path "$PSScriptRoot\HMCast\ErsatzTV\bin\Debug\net10.0\ErsatzTV.dll") {
     $repoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
 }
 
-$appDll = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Debug\net10.0\ErsatzTV.dll"
-$nextFolder = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Debug\net10.0"
+# Determina o binário (Debug ou Release mais recente)
+$debugDll = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Debug\net10.0\ErsatzTV.dll"
+$releaseDll = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Release\net10.0\ErsatzTV.dll"
+if ((Test-Path $releaseDll) -and ((!(Test-Path $debugDll)) -or ((Get-Item $releaseDll).LastWriteTime -gt (Get-Item $debugDll).LastWriteTime))) {
+    $appDll = $releaseDll
+    $nextFolder = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Release\net10.0"
+} else {
+    $appDll = $debugDll
+    $nextFolder = Join-Path $repoRoot "HMCast\ErsatzTV\bin\Debug\net10.0"
+}
 $reportDir = Join-Path $repoRoot "relatorios"
 
 # Localiza porta livre se não fornecida
@@ -135,6 +143,8 @@ try {
     $radioAudio = Join-Path $mediaDir "test_radio.mp3"
     $greenVideo = Join-Path $mediaDir "test_fallback_green.mp4"
     $redPng = Join-Path $mediaDir "test_overlay_red.png"
+    $yellowVideo = Join-Path $mediaDir "yellow_overlay.mp4"
+    $customPagePng = Join-Path $mediaDir "custompage_overlay.png"
 
     # Vídeo azul 1080p 60s + áudio senoidal 1000 Hz
     Invoke-FfmpegCmd "-nostdin -loglevel error -y -f lavfi -i `"color=c=blue:s=1920x1080:r=30`" -f lavfi -i `"sine=frequency=1000:sample_rate=48000`" -c:v libx264 -pix_fmt yuv420p -c:a aac -t 60 `"$blueVideo`"" | Out-Null
@@ -148,8 +158,14 @@ try {
     # PNG vermelho 200x200 com alfa
     Invoke-FfmpegCmd "-nostdin -loglevel error -y -f lavfi -i `"color=c=red:s=200x200:r=1`" -vframes 1 `"$redPng`"" | Out-Null
 
-    $mediaFilesOk = (Test-Path $blueVideo) -and (Test-Path $radioAudio) -and (Test-Path $greenVideo) -and (Test-Path $redPng)
-    Record-Result "Mídias de teste sintéticas (lavfi)" $mediaFilesOk "4 arquivos gerados em $mediaDir"
+    # Vídeo amarelo 200x200 60s para overlay de vídeo
+    Invoke-FfmpegCmd "-nostdin -loglevel error -y -f lavfi -i `"color=c=yellow:s=200x200:r=30`" -f lavfi -i `"sine=frequency=800:sample_rate=48000`" -c:v libx264 -pix_fmt yuv420p -c:a aac -t 60 `"$yellowVideo`"" | Out-Null
+
+    # CustomPage magenta 200x200
+    Invoke-FfmpegCmd "-nostdin -loglevel error -y -f lavfi -i `"color=c=magenta:s=200x200:r=1`" -vframes 1 `"$customPagePng`"" | Out-Null
+
+    $mediaFilesOk = (Test-Path $blueVideo) -and (Test-Path $radioAudio) -and (Test-Path $greenVideo) -and (Test-Path $redPng) -and (Test-Path $yellowVideo) -and (Test-Path $customPagePng)
+    Record-Result "Mídias de teste sintéticas (lavfi)" $mediaFilesOk "6 arquivos gerados em $mediaDir"
 
     # ---------------------------------------------------------
     # 2. Inicialização do App HMCast
@@ -188,7 +204,7 @@ try {
                 $lineupResp = Invoke-WebRequest -Uri "$baseUrl/lineup.json" -TimeoutSec 2 -UseBasicParsing -ErrorAction SilentlyContinue
                 if ($lineupResp.StatusCode -eq 200) {
                     $chans = $lineupResp.Content | ConvertFrom-Json
-                    if ($chans -and $chans.Count -ge 4) {
+                    if ($chans -and $chans.Count -ge 5) {
                         $started = $true
                         break
                     }
@@ -201,17 +217,17 @@ try {
         Start-Sleep -Milliseconds 500
     }
 
-    Record-Result "Inicialização HMCast em banco limpo" $started "App respondendo na porta $Port e 4 canais cadastrados em $([math]::Round($startTime.Elapsed.TotalSeconds, 1))s"
+    Record-Result "Inicialização HMCast em banco limpo" $started "App respondendo na porta $Port e 5 canais cadastrados em $([math]::Round($startTime.Elapsed.TotalSeconds, 1))s"
     if ($started) {
-        # Aguarda sincronização completa dos playouts dos 4 canais (evita condição de corrida no Next)
-        Write-Host "Aguardando geração dos playouts JSON para os canais 1, 2, 3 e 4..."
+        # Aguarda sincronização completa dos playouts dos 5 canais (evita condição de corrida no Next)
+        Write-Host "Aguardando geração dos playouts JSON para os canais 1, 2, 3, 4 e 5..."
         $swPlayout = [System.Diagnostics.Stopwatch]::StartNew()
         $playoutsReady = $false
         $missingChannels = @()
         while ($swPlayout.Elapsed.TotalSeconds -lt 30) {
             $allReady = $true
             $missingChannels = @()
-            foreach ($ch in 1..4) {
+            foreach ($ch in 1..5) {
                 $chFolder = Join-Path $configDir "next\playouts\$ch\current"
                 if (-not (Test-Path $chFolder)) {
                     $allReady = $false
@@ -232,13 +248,13 @@ try {
             Start-Sleep -Milliseconds 500
         }
         $missingDesc = if ($playoutsReady) { "" } else { " | Pendentes: " + ($missingChannels -join ", ") }
-        Record-Result "Sincronização dos playouts Next (canais 1 a 4)" $playoutsReady "Arquivos JSON consolidados em $([math]::Round($swPlayout.Elapsed.TotalSeconds, 1))s$missingDesc"
+        Record-Result "Sincronização dos playouts Next (canais 1 a 5)" $playoutsReady "Arquivos JSON consolidados em $([math]::Round($swPlayout.Elapsed.TotalSeconds, 1))s$missingDesc"
     }
 
     # ---------------------------------------------------------
     # 3. Validação dos 4 Canais via /iptv/channel/{n}.m3u8
     # ---------------------------------------------------------
-    Write-Host "`n=== [3/5] Validando Canais HLS (TV, Rádio, Fallback, ScreenLayout) ==="
+    Write-Host "`n=== [3/5] Validando Canais HLS (Timeline Consolidada, TV, Rádio, Fallback, ScreenLayout) ==="
 
     function Wait-For-Segment {
         param([string]$ChannelNumber, [int]$TimeoutSeconds = 30)
@@ -268,6 +284,57 @@ try {
     }
 
     Add-Type -AssemblyName System.Drawing
+
+    # --- Canal 5: Timeline Consolidada / Precedência (Transição Azul -> Verde) ---
+    Write-Host "`n--- Canal 5: Timeline Consolidada / Precedência (Transição Azul -> Verde) ---"
+    $seg5 = Wait-For-Segment "5"
+    if ($seg5) {
+        # 1. Primeiro segmento (0..4s): deve ser Playout 5A (Dias da Semana - Vídeo Azul)
+        $frame5Init = Join-Path $validationDir "frame_transition_init.png"
+        Invoke-FfmpegCmd "-nostdin -loglevel error -y -i `"$seg5`" -vframes 1 `"$frame5Init`"" | Out-Null
+        $bmp5Init = [System.Drawing.Bitmap]::FromFile($frame5Init)
+        $pInit = $bmp5Init.GetPixel([math]::Floor($bmp5Init.Width / 2), [math]::Floor($bmp5Init.Height / 2))
+        $bmp5Init.Dispose()
+        $isInitBlue = ($pInit.B -gt 150) -and ($pInit.R -lt 60) -and ($pInit.G -lt 60)
+
+        # 2. Aguarda até o segmento após a transição (+20s de vigência do Playout 5B - Vídeo Verde, nível 4)
+        $channel5TranscodeDir = Join-Path $transcodeDir "5"
+        $swTrans = [System.Diagnostics.Stopwatch]::StartNew()
+        $transSeg = $null
+        while ($swTrans.Elapsed.TotalSeconds -lt 30) {
+            $tsLater = Get-ChildItem -Path $channel5TranscodeDir -Filter "live*.ts" -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match "live00000[4-9]\.ts|live0000[1-9]\d\.ts" } |
+                Sort-Object Name | Select-Object -First 1
+            if ($tsLater -and $tsLater.Length -gt 10000) {
+                $transSeg = $tsLater.FullName
+                break
+            }
+            Start-Sleep -Milliseconds 500
+        }
+
+        $isTransGreen = $false
+        $pTrans = $null
+        $codecs5Ok = $false
+        if ($transSeg) {
+            # Validação com ffprobe do segmento da transição
+            $probe5Json = Invoke-FfprobeCmd "-v error -show_entries stream=codec_name,codec_type,width,height -of json `"$transSeg`"" | ConvertFrom-Json
+            $v5 = $probe5Json.streams | Where-Object { $_.codec_type -eq "video" } | Select-Object -First 1
+            $a5 = $probe5Json.streams | Where-Object { $_.codec_type -eq "audio" } | Select-Object -First 1
+            $codecs5Ok = ($v5 -and $v5.codec_name -eq "h264") -and ($a5 -and $a5.codec_name -eq "aac")
+
+            $frame5Trans = Join-Path $validationDir "frame_transition_after.png"
+            Invoke-FfmpegCmd "-nostdin -loglevel error -y -i `"$transSeg`" -vframes 1 `"$frame5Trans`"" | Out-Null
+            $bmp5Trans = [System.Drawing.Bitmap]::FromFile($frame5Trans)
+            $pTrans = $bmp5Trans.GetPixel([math]::Floor($bmp5Trans.Width / 2), [math]::Floor($bmp5Trans.Height / 2))
+            $bmp5Trans.Dispose()
+            $isTransGreen = ($pTrans.G -gt 100) -and ($pTrans.R -lt 60) -and ($pTrans.B -lt 60)
+        }
+
+        $transOk = $isInitBlue -and $isTransGreen -and $codecs5Ok
+        Record-Result "Canal 5 (Timeline Consolidada): Transição Azul -> Verde por Precedência" $transOk "Inicial (Azul): B=$($pInit.B) R=$($pInit.R) G=$($pInit.G) | Transição (Verde): R=$($pTrans.R) G=$($pTrans.G) B=$($pTrans.B) | Codecs OK: $codecs5Ok"
+    } else {
+        Record-Result "Canal 5 (Timeline Consolidada): Transição Azul -> Verde por Precedência" $false "Timeout: nenhum segmento .ts gerado"
+    }
 
     # --- Canal 1: TV (Library + Loop) ---
     Write-Host "`n--- Canal 1: TV (Library + Loop) ---"
@@ -351,8 +418,8 @@ try {
         Record-Result "Canal 3 (Fallback): Quadro verde" $false "Timeout: nenhum segmento .ts gerado"
     }
 
-    # --- Canal 4: ScreenLayout (Overlay Imagem Vermelha e Texto) ---
-    Write-Host "`n--- Canal 4: ScreenLayout (Overlay Vermelho + Texto) ---"
+    # --- Canal 4: ScreenLayout (Imagem, Vídeo, Texto, CustomPage) ---
+    Write-Host "`n--- Canal 4: ScreenLayout (Imagem, Vídeo, Texto, CustomPage) ---"
     $seg4 = Wait-For-Segment "4"
     if ($seg4) {
         $frame4 = Join-Path $validationDir "frame_screenlayout.png"
@@ -360,15 +427,15 @@ try {
 
         $bmp4 = [System.Drawing.Bitmap]::FromFile($frame4)
 
-        # Região do overlay vermelho (posicionado em x=100, y=100, w=200, h=200) -> amostra em x=150, y=150
+        # 1. Região do overlay vermelho (Imagem: posicionado em x=100, y=100, w=200, h=200) -> amostra em x=150, y=150
         $pOverlay = $bmp4.GetPixel(150, 150)
         $isRedInOverlay = ($pOverlay.R -gt 150) -and ($pOverlay.G -lt 60) -and ($pOverlay.B -lt 60)
 
-        # Fora do overlay (canto direito x=1800, y=900) -> deve ser o azul original do vídeo
+        # 2. Fora do overlay (canto direito x=1800, y=900) -> deve ser o azul original do vídeo
         $pOutside = $bmp4.GetPixel(1800, 900)
         $isBlueOutside = ($pOutside.B -gt 140) -and ($pOutside.R -lt 60)
 
-        # Região do texto em x=500..800, y=100..160
+        # 3. Região do texto em x=500..800, y=100..160
         $textPixels = 0
         for ($x = 510; $x -lt 790; $x += 4) {
             for ($y = 110; $y -lt 150; $y += 2) {
@@ -378,12 +445,21 @@ try {
                 }
             }
         }
+
+        # 4. Região do overlay de vídeo amarelo (Vídeo: posicionado em x=100, y=500, w=200, h=200) -> amostra em x=150, y=550
+        $pYellow = $bmp4.GetPixel(150, 550)
+        $isYellowVideo = ($pYellow.R -gt 150) -and ($pYellow.G -gt 150) -and ($pYellow.B -lt 60)
+
+        # 5. Região do CustomPage magenta (CustomPage: posicionado em x=500, y=500, w=200, h=200) -> amostra em x=550, y=550
+        $pMagenta = $bmp4.GetPixel(550, 550)
+        $isMagentaCustomPage = ($pMagenta.R -gt 150) -and ($pMagenta.G -lt 60) -and ($pMagenta.B -gt 150)
+
         $bmp4.Dispose()
 
-        $slOk = $isRedInOverlay -and $isBlueOutside -and ($textPixels -gt 5)
-        Record-Result "Canal 4 (ScreenLayout): Overlay vermelho e texto" $slOk "Overlay: R=$($pOverlay.R) G=$($pOverlay.G) B=$($pOverlay.B) | Fundo: R=$($pOutside.R) G=$($pOutside.G) B=$($pOutside.B) | Pixels texto=$textPixels"
+        $slOk = $isRedInOverlay -and $isBlueOutside -and ($textPixels -gt 5) -and $isYellowVideo -and $isMagentaCustomPage
+        Record-Result "Canal 4 (ScreenLayout): Imagem, Vídeo, Texto, CustomPage" $slOk "Imagem (Vermelho): R=$($pOverlay.R) G=$($pOverlay.G) B=$($pOverlay.B) | Fundo (Azul): R=$($pOutside.R) G=$($pOutside.G) B=$($pOutside.B) | Texto (Pixels)=$textPixels | Vídeo (Amarelo): R=$($pYellow.R) G=$($pYellow.G) B=$($pYellow.B) | CustomPage (Magenta): R=$($pMagenta.R) G=$($pMagenta.G) B=$($pMagenta.B)"
     } else {
-        Record-Result "Canal 4 (ScreenLayout): Overlay vermelho e texto" $false "Timeout: nenhum segmento .ts gerado"
+        Record-Result "Canal 4 (ScreenLayout): Imagem, Vídeo, Texto, CustomPage" $false "Timeout: nenhum segmento .ts gerado"
     }
 
     # ---------------------------------------------------------
@@ -431,7 +507,7 @@ try {
     try {
         $lineupResp = Invoke-WebRequest -Uri "$baseUrl/lineup.json" -UseBasicParsing -TimeoutSec 5
         $lineup = $lineupResp.Content | ConvertFrom-Json
-        $hasChannels = ($lineup -and $lineup.Count -ge 4)
+        $hasChannels = ($lineup -and $lineup.Count -ge 5)
         Record-Result "Endpoint GET /lineup.json (HDHomeRun)" $hasChannels "Canais retornados: $($lineup.Count)"
     } catch {
         Record-Result "Endpoint GET /lineup.json (HDHomeRun)" $false "Exceção: $($_.Exception.Message)"

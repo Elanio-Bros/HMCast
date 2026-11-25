@@ -148,6 +148,8 @@ public static class SmokeTestDbSeeder
         string greenVideoPath = Path.Combine(smokeMediaDir, "test_fallback_green.mp4");
         string radioAudioPath = Path.Combine(smokeMediaDir, "test_radio.mp3");
         string redOverlayPath = Path.Combine(smokeMediaDir, "test_overlay_red.png");
+        string yellowVideoOverlayPath = Path.Combine(smokeMediaDir, "yellow_overlay.mp4");
+        string customPageOverlayPath = Path.Combine(smokeMediaDir, "custompage_overlay.png");
 
         Movie blueMovie = await context.Movies
             .Include(m => m.MediaVersions)
@@ -256,7 +258,7 @@ public static class SmokeTestDbSeeder
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        // 5. ScreenLayout com Imagem Vermelha e Texto
+        // 5. ScreenLayout com Imagem, Vídeo, Texto e CustomPage
         ScreenLayout screenLayout = await context.ScreenLayouts
             .Include(s => s.Elements)
             .FirstOrDefaultAsync(s => s.Name == "Smoke ScreenLayout", cancellationToken);
@@ -292,11 +294,79 @@ public static class SmokeTestDbSeeder
                         Height = 60,
                         Opacity = 1.0,
                         ZIndex = 2
+                    },
+                    new ScreenLayoutElement
+                    {
+                        Name = "Yellow Video Overlay",
+                        ElementType = ScreenLayoutElementType.Video,
+                        ContentPath = yellowVideoOverlayPath,
+                        X = 100,
+                        Y = 500,
+                        Width = 200,
+                        Height = 200,
+                        Opacity = 1.0,
+                        ZIndex = 3
+                    },
+                    new ScreenLayoutElement
+                    {
+                        Name = "CustomPage Overlay",
+                        ElementType = ScreenLayoutElementType.CustomPage,
+                        ContentPath = customPageOverlayPath,
+                        HtmlContent = "<html><body><div style='background:magenta;width:100%;height:100%;'></div></body></html>",
+                        X = 500,
+                        Y = 500,
+                        Width = 200,
+                        Height = 200,
+                        Opacity = 1.0,
+                        ZIndex = 4
                     }
                 ]
             };
             await context.ScreenLayouts.AddAsync(screenLayout, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            bool elementsAdded = false;
+            if (!screenLayout.Elements.Any(e => e.ElementType == ScreenLayoutElementType.Video))
+            {
+                screenLayout.Elements.Add(new ScreenLayoutElement
+                {
+                    Name = "Yellow Video Overlay",
+                    ElementType = ScreenLayoutElementType.Video,
+                    ContentPath = yellowVideoOverlayPath,
+                    X = 100,
+                    Y = 500,
+                    Width = 200,
+                    Height = 200,
+                    Opacity = 1.0,
+                    ZIndex = 3
+                });
+                elementsAdded = true;
+            }
+
+            if (!screenLayout.Elements.Any(e => e.ElementType == ScreenLayoutElementType.CustomPage))
+            {
+                screenLayout.Elements.Add(new ScreenLayoutElement
+                {
+                    Name = "CustomPage Overlay",
+                    ElementType = ScreenLayoutElementType.CustomPage,
+                    ContentPath = customPageOverlayPath,
+                    HtmlContent = "<html><body><div style='background:magenta;width:100%;height:100%;'></div></body></html>",
+                    X = 500,
+                    Y = 500,
+                    Width = 200,
+                    Height = 200,
+                    Opacity = 1.0,
+                    ZIndex = 4
+                });
+                elementsAdded = true;
+            }
+
+            if (elementsAdded)
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
         }
 
         // Pré-renderiza PNG do elemento de texto do ScreenLayout

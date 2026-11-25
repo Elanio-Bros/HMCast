@@ -1,6 +1,7 @@
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Next;
 using ErsatzTV.Core.FFmpeg.Engine;
 
@@ -14,5 +15,5 @@ public interface IChannelConfigConverter
         Option<FrameRate> targetFramerate,
         CancellationToken cancellationToken);
 
-    GraphicsLayer ToGraphicsLayer(ScreenLayoutElement element, string pngPath = null);
+    GraphicsLayer ToGraphicsLayer(ScreenLayoutElement element, string pngPath = null, ICustomPageRenderer customPageRenderer = null);
 }

@@ -200,6 +200,7 @@ public class SaveScreenLayoutHandler(
         {
             int layoutW = request.AspectRatio == "4:3" ? 1440 : 1920;
             int layoutH = 1080;
+            bool elementsUpdated = false;
 
             foreach (var el in layout.Elements)
             {
@@ -210,13 +211,23 @@ public class SaveScreenLayoutHandler(
                         int elW = el.Width > 1.0 ? (int)Math.Round(el.Width) : (int)Math.Round((el.Width > 0 ? el.Width : 0.2) * layoutW);
                         int elH = el.Height > 1.0 ? (int)Math.Round(el.Height) : (int)Math.Round((el.Height > 0 ? el.Height : 0.05) * layoutH);
 
-                        await screenLayoutPngRenderer.RenderTextElement(el, elW, elH);
+                        string renderedPath = await screenLayoutPngRenderer.RenderTextElement(el, elW, elH);
+                        if (!string.IsNullOrWhiteSpace(renderedPath) && el.ContentPath != renderedPath)
+                        {
+                            el.ContentPath = renderedPath;
+                            elementsUpdated = true;
+                        }
                     }
                     catch (Exception)
                     {
                         // Defensivo: falha na renderização de texto não impede o salvamento do layout no banco
                     }
                 }
+            }
+
+            if (elementsUpdated)
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
             }
         }
 
