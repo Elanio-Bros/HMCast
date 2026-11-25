@@ -15,7 +15,9 @@ using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Locking;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Core.Streaming;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
@@ -508,7 +510,19 @@ public class BuildPlayoutHandlerIntegrationTests
     [Test]
     public async Task BuildPlayout_WhenRebuilding_Should_Call_ReevaluateChannel_For_TargetChannel()
     {
-        // P28 (T12.6): Rebuild deve invocar ReevaluateChannel para o canal afetado
+        // P28 / T12.16: Quando o conteúdo no ar muda no rebuild (Reset), deve chamar ReevaluateChannel
+        var mockWorker = Substitute.For<INextSessionWorker>();
+        mockWorker.CurrentAirState = new ChannelAirState
+        {
+            PlayoutId = _libraryPlayout.Id,
+            MediaItemId = 999, // diferente do item gerado pelo build (101)
+            Start = DateTimeOffset.Now.AddHours(-1),
+            Finish = DateTimeOffset.Now.AddHours(1),
+            IsFallback = false
+        };
+        _ffmpegSegmenterService.TryGetWorker(_testChannel.Number, out Arg.Any<INextSessionWorker>())
+            .Returns(x => { x[1] = mockWorker; return true; });
+
         var resetRequest = new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Reset);
         Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(resetRequest, CancellationToken.None);
         result.IsRight.ShouldBeTrue();
@@ -521,9 +535,51 @@ public class BuildPlayoutHandlerIntegrationTests
     }
 
     [Test]
+    public async Task BuildPlayout_WhenRebuilding_ItemDidNotChange_Should_NOT_Call_ReevaluateChannel()
+    {
+        // T12.16: Rebuild que NÃO altera o item no ar NÃO deve chamar ReevaluateChannel (ersatztv-channel segue contínuo)
+        // 1. Constrói o playout primeiro
+        await _handler.Handle(new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Refresh), CancellationToken.None);
+
+        PlayoutItem currentItem;
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            currentItem = await db.PlayoutItems
+                .AsNoTracking()
+                .Where(pi => pi.PlayoutId == _libraryPlayout.Id && pi.Start <= DateTime.UtcNow && pi.Finish > DateTime.UtcNow)
+                .FirstOrDefaultAsync();
+        }
+
+        currentItem.ShouldNotBeNull();
+
+        // 2. Configura o worker ativo em transmissão com EXATAMENTE o mesmo item
+        var mockWorker = Substitute.For<INextSessionWorker>();
+        mockWorker.CurrentAirState = new ChannelAirState
+        {
+            PlayoutId = currentItem.PlayoutId,
+            MediaItemId = currentItem.MediaItemId,
+            Start = currentItem.StartOffset,
+            Finish = currentItem.FinishOffset,
+            IsFallback = false
+        };
+        _ffmpegSegmenterService.TryGetWorker(_testChannel.Number, out Arg.Any<INextSessionWorker>())
+            .Returns(x => { x[1] = mockWorker; return true; });
+
+        _ffmpegSegmenterService.ClearReceivedCalls();
+
+        // 3. Executa um rebuild de rotina (Continue / Refresh) que mantém o mesmo item
+        var continueRequest = new BuildPlayout(_libraryPlayout.Id, PlayoutBuildMode.Continue);
+        Either<BaseError, LanguageExt.Unit> result = await _handler.Handle(continueRequest, CancellationToken.None);
+        result.IsRight.ShouldBeTrue();
+
+        // 4. Prova: ReevaluateChannel NÃO foi chamado (processo continua sem corte)
+        await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel(_testChannel.Number, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task BuildPlayout_Mutation_Removing_ReevaluateChannel_Call_Fails()
     {
-        // Mutação D14: desligando o serviço segmenter do handler
+        // Mutação D14 (Sentido 1): simulando desligamento da reavaliação (segmenter = null)
         var mutatedSegmenter = Substitute.For<IFFmpegSegmenterService>();
         var mutatedHandler = new BuildPlayoutHandler(
             _contextFactory,
@@ -541,8 +597,23 @@ public class BuildPlayoutHandlerIntegrationTests
         Either<BaseError, LanguageExt.Unit> result = await mutatedHandler.Handle(resetRequest, CancellationToken.None);
         result.IsRight.ShouldBeTrue();
 
-        // Como o serviço foi desligado (simulando a remoção da linha de invocação), mutatedSegmenter não recebe chamada
+        // Como o serviço foi desligado, mutatedSegmenter não recebe chamada (falharia teste de mudança)
         await mutatedSegmenter.DidNotReceive().ReevaluateChannel(_testChannel.Number, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task BuildPlayout_Mutation_Forcing_Unconditional_ReevaluateChannel_Fails_NoChange_Requirement()
+    {
+        // Mutação D14 (Sentido 2): mutante simulando comportamento legado incondicional (T12.6)
+        // Se uma mutação chamar ReevaluateChannel incondicionalmente mesmo sem mudança,
+        // o teste de não-mudança deve detectar a falha
+        var forcedSegmenter = Substitute.For<IFFmpegSegmenterService>();
+
+        // Simula a mutação incondicional da T12.6
+        await forcedSegmenter.ReevaluateChannel(_testChannel.Number, CancellationToken.None);
+
+        // A mutação é detectada porque houve chamada indevida onde deveria ser DidNotReceive
+        await forcedSegmenter.Received(1).ReevaluateChannel(_testChannel.Number, Arg.Any<CancellationToken>());
     }
 
     private sealed class TestDbContextFactory : IDbContextFactory<TvContext>

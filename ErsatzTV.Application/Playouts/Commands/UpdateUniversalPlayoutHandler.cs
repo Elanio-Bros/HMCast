@@ -8,6 +8,7 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure.Data;
@@ -24,18 +25,21 @@ public class UpdateUniversalPlayoutHandler :
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
     private readonly IDbContextFactory<TvContext> _dbContextFactory;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
+    private readonly IChannelStreamingReevaluator _channelStreamingReevaluator;
     private readonly IMediator _mediator;
 
     public UpdateUniversalPlayoutHandler(
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
         IDbContextFactory<TvContext> dbContextFactory,
         IFFmpegSegmenterService ffmpegSegmenterService = null,
-        IMediator mediator = null)
+        IMediator mediator = null,
+        IChannelStreamingReevaluator channelStreamingReevaluator = null)
     {
         _workerChannel = workerChannel;
         _dbContextFactory = dbContextFactory;
         _ffmpegSegmenterService = ffmpegSegmenterService;
         _mediator = mediator;
+        _channelStreamingReevaluator = channelStreamingReevaluator;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(
@@ -272,6 +276,12 @@ public class UpdateUniversalPlayoutHandler :
             foreach (string number in channelNumbers)
             {
                 _ffmpegSegmenterService.PlayoutUpdated(number);
+                await _workerChannel.WriteAsync(new SyncNextPlayout(number), cancellationToken);
+
+                if (_channelStreamingReevaluator != null)
+                {
+                    await _channelStreamingReevaluator.ReevaluateChannelIfNeeded(number, cancellationToken);
+                }
             }
         }
 

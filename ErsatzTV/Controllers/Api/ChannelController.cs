@@ -3,15 +3,21 @@ using ErsatzTV.Application;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core.Api.Channels;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Filters;
+using ErsatzTV.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Controllers.Api;
 
 [ApiController]
-public class ChannelController(ChannelWriter<IBackgroundServiceRequest> workerChannel, IMediator mediator)
+public class ChannelController(
+    ChannelWriter<IBackgroundServiceRequest> workerChannel,
+    IMediator mediator,
+    IDbContextFactory<TvContext> dbContextFactory)
 {
     [HttpGet("/api/channels")]
     [EndpointGroupName("general")]
@@ -49,23 +55,88 @@ public class ChannelController(ChannelWriter<IBackgroundServiceRequest> workerCh
         return new NotFoundResult();
     }
 
-    // for debugging by fast-forwarding a playout
-    // [HttpPost("/api/channels/{channelNumber}/playout/continue")]
-    // public async Task<IActionResult> ContinuePlayout(string channelNumber, [FromQuery] int days = 1)
-    // {
-    //     Option<int> maybePlayoutId = await mediator.Send(new GetPlayoutIdByChannelNumber(channelNumber));
-    //     foreach (int playoutId in maybePlayoutId)
-    //     {
-    //         DateTimeOffset start = DateTimeOffset.Now;
-    //         for (int i = 0; i < 24 * days; i++)
-    //         {
-    //             await workerChannel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Continue, start));
-    //             start += TimeSpan.FromHours(1);
-    //         }
-    //
-    //         return new OkResult();
-    //     }
-    //
-    //     return new NotFoundResult();
-    // }
+    [HttpPost("/api/channels/{channelNumber}/playout/refresh")]
+    [Tags("Channels")]
+    [EndpointSummary("Refresh channel playout")]
+    [EndpointGroupName("general")]
+    public async Task<IActionResult> RefreshPlayout(string channelNumber)
+    {
+        Option<int> maybePlayoutId = await mediator.Send(new GetPlayoutIdByChannelNumber(channelNumber));
+        foreach (int playoutId in maybePlayoutId)
+        {
+            await workerChannel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Refresh));
+            return new OkResult();
+        }
+
+        return new NotFoundResult();
+    }
+
+    [HttpPost("/api/channels/{channelNumber}/playout/future/toggle")]
+    [Tags("Channels")]
+    [EndpointSummary("Create or toggle a future playout for channel")]
+    [EndpointGroupName("general")]
+    public async Task<IActionResult> ToggleFuturePlayout(
+        string channelNumber,
+        [FromQuery] bool enabled = true)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync();
+        ErsatzTV.Core.Domain.Channel channel = await dbContext.Channels
+            .Include(c => c.Playouts)
+                .ThenInclude(p => p.CalendarRules)
+            .FirstOrDefaultAsync(c => c.Number == channelNumber);
+
+        if (channel == null)
+        {
+            return new NotFoundResult();
+        }
+
+        // Se houver playouts 24/7 (SempreAtivo), ajusta para DiasDaSemana para permitir coexistência por precedência
+        foreach (Playout p in channel.Playouts.Where(p => p.CalendarMode == PlayoutCalendarMode.SempreAtivo))
+        {
+            p.CalendarMode = PlayoutCalendarMode.DiasDaSemana;
+            p.CalendarRules =
+            [
+                new PlayoutCalendarRule
+                {
+                    DaysOfWeek = CalendarDayOfWeek.All,
+                    DailyStartTime = TimeSpan.Zero,
+                    DailyEndTime = TimeSpan.FromMinutes(23 * 60 + 59)
+                }
+            ];
+        }
+        await dbContext.SaveChangesAsync();
+
+        Playout futurePlayout = channel.Playouts.FirstOrDefault(p =>
+            p.CalendarMode == PlayoutCalendarMode.DatasEspecificas &&
+            p.CalendarRules.Any(r => r.StartDate.HasValue && r.StartDate.Value > DateTimeOffset.Now.AddDays(2)));
+
+        if (futurePlayout == null)
+        {
+            futurePlayout = new Playout
+            {
+                ChannelId = channel.Id,
+                PlayoutMode = ChannelPlayoutMode.Continuous,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                ScheduleKind = PlayoutScheduleKind.Sequential,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+                DaysToBuild = 2,
+                IsEnabled = false,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        StartDate = DateTimeOffset.Now.AddDays(7),
+                        EndDate = DateTimeOffset.Now.AddDays(8)
+                    }
+                ]
+            };
+            await dbContext.Playouts.AddAsync(futurePlayout);
+            await dbContext.SaveChangesAsync();
+        }
+
+        var result = await mediator.Send(new UpdatePlayoutEnabledStatus(futurePlayout.Id, enabled));
+        return result.Match<IActionResult>(
+            _ => new OkObjectResult(new { playoutId = futurePlayout.Id, isEnabled = enabled }),
+            error => new BadRequestObjectResult(error.Value));
+    }
 }

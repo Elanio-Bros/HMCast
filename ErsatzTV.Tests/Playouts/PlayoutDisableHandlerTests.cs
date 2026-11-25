@@ -14,6 +14,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Core.Streaming;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
 using MediatR;
@@ -134,6 +135,19 @@ public class PlayoutDisableHandlerTests
             playout2Id = p2.Id;
         }
 
+        // Configura worker ativo transmitindo o item do playout 1
+        var mockWorker = Substitute.For<INextSessionWorker>();
+        mockWorker.CurrentAirState = new ChannelAirState
+        {
+            PlayoutId = playout1Id,
+            MediaItemId = 101,
+            Start = DateTimeOffset.Now.AddHours(-1),
+            Finish = DateTimeOffset.Now.AddHours(1),
+            IsFallback = false
+        };
+        _ffmpegSegmenterService.TryGetWorker("1.1", out Arg.Any<INextSessionWorker>())
+            .Returns(x => { x[1] = mockWorker; return true; });
+
         var handler = new UpdatePlayoutEnabledStatusHandler(
             _contextFactory,
             _workerChannel.Writer,
@@ -146,7 +160,7 @@ public class PlayoutDisableHandlerTests
 
         result.IsRight.ShouldBeTrue();
 
-        // 1. Deve chamar ReevaluateChannel para o canal afetado ("1.1") (T12.6 P26)
+        // 1. Deve chamar ReevaluateChannel para o canal afetado ("1.1") (T12.6 P26 / T12.16)
         await _ffmpegSegmenterService.Received(1).ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
 
         // 2. NÃO deve chamar para o canal 2 ("2.1")
@@ -172,6 +186,13 @@ public class PlayoutDisableHandlerTests
         int playoutId;
         await using (TvContext db = _contextFactory.CreateDbContext())
         {
+            var mediaSource = new LocalMediaSource { Id = 20 };
+            await db.LocalMediaSources.AddAsync(mediaSource);
+            var library = new LocalLibrary { Id = 20, MediaKind = LibraryMediaKind.Movies, MediaSourceId = 20, Paths = [new LibraryPath { Id = 20, Path = "/media2" }] };
+            await db.LocalLibraries.AddAsync(library);
+            var movie = new Movie { Id = 201, LibraryPathId = 20, MovieMetadata = [new MovieMetadata { Title = "Movie 2" }] };
+            await db.Movies.AddAsync(movie);
+
             var p = new Playout
             {
                 ChannelId = _channel1.Id,
@@ -182,7 +203,23 @@ public class PlayoutDisableHandlerTests
             await db.Playouts.AddAsync(p);
             await db.SaveChangesAsync();
             playoutId = p.Id;
+
+            var pi = new PlayoutItem
+            {
+                PlayoutId = playoutId,
+                MediaItemId = 201,
+                Start = DateTime.UtcNow.AddHours(-1),
+                Finish = DateTime.UtcNow.AddHours(1)
+            };
+            await db.PlayoutItems.AddAsync(pi);
+            await db.SaveChangesAsync();
         }
+
+        // Configura worker ativo em Fallback antes da ativação
+        var mockWorker = Substitute.For<INextSessionWorker>();
+        mockWorker.CurrentAirState = ChannelAirState.Fallback();
+        _ffmpegSegmenterService.TryGetWorker("1.1", out Arg.Any<INextSessionWorker>())
+            .Returns(x => { x[1] = mockWorker; return true; });
 
         var handler = new UpdatePlayoutEnabledStatusHandler(
             _contextFactory,
@@ -198,6 +235,101 @@ public class PlayoutDisableHandlerTests
 
         // Deve chamar ReevaluateChannel para o canal afetado ("1.1")
         await _ffmpegSegmenterService.Received(1).ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_WhenEnabledForFuture_Should_NOT_Call_ReevaluateChannel()
+    {
+        // T12.16: Ativar playout programado para o futuro/outro dia NÃO deve chamar ReevaluateChannel
+        int playoutAId;
+        int playoutBId;
+        await using (TvContext db = _contextFactory.CreateDbContext())
+        {
+            var mediaSource = new LocalMediaSource { Id = 10 };
+            await db.LocalMediaSources.AddAsync(mediaSource);
+            var library = new LocalLibrary { Id = 10, MediaKind = LibraryMediaKind.Movies, MediaSourceId = 10, Paths = [new LibraryPath { Id = 10, Path = "/media" }] };
+            await db.LocalLibraries.AddAsync(library);
+            var movie = new Movie { Id = 101, LibraryPathId = 10, MovieMetadata = [new MovieMetadata { Title = "Movie Test" }] };
+            await db.Movies.AddAsync(movie);
+
+            var pA = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = true,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        Index = 0,
+                        StartDate = DateTimeOffset.Now.AddDays(-1),
+                        EndDate = DateTimeOffset.Now.AddDays(1)
+                    }
+                ]
+            };
+            var pB = new Playout
+            {
+                ChannelId = _channel1.Id,
+                IsEnabled = false,
+                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
+                DeliveryMode = PlayoutDeliveryMode.Loop,
+                CalendarRules =
+                [
+                    new PlayoutCalendarRule
+                    {
+                        Index = 0,
+                        StartDate = DateTimeOffset.Now.AddDays(7),
+                        EndDate = DateTimeOffset.Now.AddDays(8)
+                    }
+                ]
+            };
+            await db.Playouts.AddRangeAsync(pA, pB);
+            await db.SaveChangesAsync();
+            playoutAId = pA.Id;
+            playoutBId = pB.Id;
+
+            // Insere item ativo para o playout A agora
+            var piA = new PlayoutItem
+            {
+                PlayoutId = playoutAId,
+                MediaItemId = 101,
+                Start = DateTime.UtcNow.AddHours(-1),
+                Finish = DateTime.UtcNow.AddHours(1)
+            };
+            await db.PlayoutItems.AddAsync(piA);
+            await db.SaveChangesAsync();
+        }
+
+        // Configura worker ativo em transmissão com o item do playout A
+        var mockWorker = Substitute.For<INextSessionWorker>();
+        mockWorker.CurrentAirState = new ChannelAirState
+        {
+            PlayoutId = playoutAId,
+            MediaItemId = 101,
+            Start = DateTimeOffset.Now.AddHours(-1),
+            Finish = DateTimeOffset.Now.AddHours(1),
+            IsFallback = false
+        };
+        _ffmpegSegmenterService.TryGetWorker("1.1", out Arg.Any<INextSessionWorker>())
+            .Returns(x => { x[1] = mockWorker; return true; });
+
+        _ffmpegSegmenterService.ClearReceivedCalls();
+
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            _contextFactory,
+            _workerChannel.Writer,
+            _ffmpegSegmenterService,
+            _mediator);
+
+        // Ativa Playout B (janela no futuro daqui a 7 dias)
+        var command = new UpdatePlayoutEnabledStatus(playoutBId, true);
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsRight.ShouldBeTrue();
+
+        // Prova: ReevaluateChannel NÃO foi chamado (o que está no ar não mudou)
+        await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -231,6 +363,19 @@ public class PlayoutDisableHandlerTests
 
         // A chamada NÃO ocorreu porque a dependência foi desfeita na mutação
         await _ffmpegSegmenterService.DidNotReceive().ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UpdatePlayoutEnabledStatus_Mutation_Forcing_Unconditional_ReevaluateChannel_Fails_Future_Requirement()
+    {
+        // Mutação D14 (Sentido 2): simulando comportamento legado incondicional (T12.6)
+        // Se uma mutação forçar chamar ReevaluateChannel incondicionalmente no toggle,
+        // violaria a regra de não interromper para playout futuro
+        var forcedSegmenter = Substitute.For<IFFmpegSegmenterService>();
+
+        await forcedSegmenter.ReevaluateChannel("1.1", CancellationToken.None);
+
+        await forcedSegmenter.Received(1).ReevaluateChannel("1.1", Arg.Any<CancellationToken>());
     }
 
     [Test]

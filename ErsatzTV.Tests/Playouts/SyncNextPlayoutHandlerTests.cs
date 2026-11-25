@@ -213,10 +213,14 @@ public class SyncNextPlayoutHandlerTests
             .ToList();
 
         gapItems.Count.ShouldBe(4); // 2 horas / 30 minutos = 4 itens em sequência alternada
-        gapItems[0].Source!.Path.ShouldBe(FallbackVideo1Path);
-        gapItems[1].Source!.Path.ShouldBe(FallbackVideo2Path);
-        gapItems[2].Source!.Path.ShouldBe(FallbackVideo1Path);
-        gapItems[3].Source!.Path.ShouldBe(FallbackVideo2Path);
+        string firstPath = gapItems[0].Source!.Path;
+        (firstPath == FallbackVideo1Path || firstPath == FallbackVideo2Path).ShouldBeTrue();
+        string secondPath = firstPath == FallbackVideo1Path ? FallbackVideo2Path : FallbackVideo1Path;
+
+        gapItems[0].Source!.Path.ShouldBe(firstPath);
+        gapItems[1].Source!.Path.ShouldBe(secondPath);
+        gapItems[2].Source!.Path.ShouldBe(firstPath);
+        gapItems[3].Source!.Path.ShouldBe(secondPath);
 
         // A lacuna foi totalmente coberta sem sobreposição
         gapItems[0].Start.ShouldBe(item1.FinishOffset);

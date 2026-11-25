@@ -688,9 +688,17 @@ public static class SmokeTestDbSeeder
                 ChannelId = channelId,
                 PlayoutMode = ChannelPlayoutMode.Continuous,
                 DeliveryMode = PlayoutDeliveryMode.Loop,
-                ScheduleKind = PlayoutScheduleKind.Sequential
+                ScheduleKind = PlayoutScheduleKind.Sequential,
+                SourceKind = ProgramScheduleSourceKind.MediaItem,
+                SourceId = mediaItemId
             };
             await context.Playouts.AddAsync(playout, cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            playout.SourceKind = ProgramScheduleSourceKind.MediaItem;
+            playout.SourceId = mediaItemId;
             await context.SaveChangesAsync(cancellationToken);
         }
 

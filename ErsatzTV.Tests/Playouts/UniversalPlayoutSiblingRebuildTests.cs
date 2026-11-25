@@ -329,8 +329,8 @@ public class UniversalPlayoutSiblingRebuildTests
             }
         }
 
-        // Deve conter BuildPlayout(10, PlayoutBuildMode.Reset) para reconstruir o irmão
-        messages.OfType<BuildPlayout>().Any(bp => bp.PlayoutId == 10 && bp.Mode == PlayoutBuildMode.Reset).ShouldBeTrue();
+        // Deve conter BuildPlayout(10, PlayoutBuildMode.Refresh) para reconstruir o irmão sem corte (T12.16)
+        messages.OfType<BuildPlayout>().Any(bp => bp.PlayoutId == 10 && bp.Mode == PlayoutBuildMode.Refresh).ShouldBeTrue();
     }
 
     [Test]

@@ -8,6 +8,7 @@ using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Next.Config;
+using ErsatzTV.Core.Streaming;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -35,6 +36,10 @@ public class NextSessionWorker(
     private DateTimeOffset _sessionStart;
     private DateTimeOffset _lastCheckpoint;
     private ChannelPlayoutMode _channelPlayoutMode = ChannelPlayoutMode.Continuous;
+    private int? _processId;
+
+    public int? ProcessId => _processId;
+    public ChannelAirState CurrentAirState { get; set; }
 
     private IMediator Mediator => _serviceScope.ServiceProvider.GetRequiredService<IMediator>();
 
@@ -92,7 +97,7 @@ public class NextSessionWorker(
         // nothing to do here; channel binary should detect that by itself
     }
 
-    public HlsSessionModel GetModel() => new(_channelNumber, "next", null, _lastTouch, _sessionStart);
+    public HlsSessionModel GetModel() => new(_channelNumber, "next", null, _lastTouch, _sessionStart, _processId);
 
     public async Task Run(
         string channelNumber,
@@ -155,7 +160,7 @@ public class NextSessionWorker(
                 arguments.Add(channelOverlayFile);
             }
 
-            CommandResult commandResult = await Cli.Wrap(channelBinary)
+            CommandTask<CommandResult> commandTask = Cli.Wrap(channelBinary)
                 .WithArguments(arguments)
                 .WithJsonLogs()
                 .WithStandardInputPipe(PipeSource.FromString(channelConfig.ToJson()))
@@ -164,6 +169,10 @@ public class NextSessionWorker(
                 //.WithStandardOutputPipe(PipeTarget.ToDelegate(progressParser.ParseLine))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteAsync(_cancellationTokenSource.Token);
+
+            _processId = commandTask.ProcessId;
+
+            CommandResult commandResult = await commandTask;
 
             if (commandResult.ExitCode != 0)
             {

@@ -5,4 +5,5 @@ public record HlsSessionModel(
     string State,
     DateTimeOffset? TranscodedUntil,
     DateTimeOffset LastAccess,
-    DateTimeOffset StartedAt);
+    DateTimeOffset StartedAt,
+    int? ProcessId = null);

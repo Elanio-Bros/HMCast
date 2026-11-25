@@ -14,6 +14,8 @@ using LanguageExt;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ErsatzTV.Core.FFmpeg;
+using ErsatzTV.Core.Interfaces.Streaming;
+using ErsatzTV.Application.Streaming;
 
 namespace ErsatzTV.Application.Playouts;
 
@@ -24,18 +26,21 @@ public class UpdatePlayoutEnabledStatusHandler :
     private readonly IDbContextFactory<TvContext> _dbContextFactory;
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
+    private readonly IChannelStreamingReevaluator _channelStreamingReevaluator;
     private readonly IMediator _mediator;
 
     public UpdatePlayoutEnabledStatusHandler(
         IDbContextFactory<TvContext> dbContextFactory,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
         IFFmpegSegmenterService ffmpegSegmenterService = null,
-        IMediator mediator = null)
+        IMediator mediator = null,
+        IChannelStreamingReevaluator channelStreamingReevaluator = null)
     {
         _dbContextFactory = dbContextFactory;
         _workerChannel = workerChannel;
         _ffmpegSegmenterService = ffmpegSegmenterService;
         _mediator = mediator;
+        _channelStreamingReevaluator = channelStreamingReevaluator;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(
@@ -85,11 +90,6 @@ public class UpdatePlayoutEnabledStatusHandler :
         List<string> mirrorNumbers = [];
         if (!string.IsNullOrWhiteSpace(channelNumber))
         {
-            if (_ffmpegSegmenterService != null)
-            {
-                await _ffmpegSegmenterService.ReevaluateChannel(channelNumber, cancellationToken);
-            }
-
             // Reavaliar canais espelho caso existam
             mirrorNumbers = await dbContext.Channels
                 .AsNoTracking()
@@ -97,11 +97,17 @@ public class UpdatePlayoutEnabledStatusHandler :
                 .Select(c => c.Number)
                 .ToListAsync(cancellationToken);
 
-            foreach (string mirrorNumber in mirrorNumbers)
+            IChannelStreamingReevaluator reevaluator = _channelStreamingReevaluator ??
+                (_ffmpegSegmenterService != null
+                    ? new ChannelStreamingReevaluator(_dbContextFactory, _ffmpegSegmenterService, Microsoft.Extensions.Logging.Abstractions.NullLogger<ChannelStreamingReevaluator>.Instance)
+                    : null);
+
+            if (reevaluator != null)
             {
-                if (_ffmpegSegmenterService != null)
+                await reevaluator.ReevaluateChannelIfNeeded(channelNumber, cancellationToken);
+                foreach (string mirrorNumber in mirrorNumbers)
                 {
-                    await _ffmpegSegmenterService.ReevaluateChannel(mirrorNumber, cancellationToken);
+                    await reevaluator.ReevaluateChannelIfNeeded(mirrorNumber, cancellationToken);
                 }
             }
         }
@@ -126,7 +132,7 @@ public class UpdatePlayoutEnabledStatusHandler :
 
         foreach (int siblingId in siblingIds)
         {
-            await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+            await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Refresh), cancellationToken);
         }
 
         if (!string.IsNullOrWhiteSpace(channelNumber))

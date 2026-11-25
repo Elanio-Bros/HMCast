@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using EFCore.BulkExtensions;
 using ErsatzTV.Application.Channels;
+using ErsatzTV.Application.Streaming;
 using ErsatzTV.Application.Subtitles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -8,6 +9,8 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Locking;
 using ErsatzTV.Core.Interfaces.Scheduling;
+using ErsatzTV.Core.Interfaces.Streaming;
+using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
@@ -30,6 +33,8 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     private readonly ILogger<BuildPlayoutHandler> _logger;
     private readonly IScriptedPlayoutBuilder _scriptedPlayoutBuilder;
     private readonly IUniversalPlayoutRouter _universalPlayoutRouter;
+    private readonly IChannelStreamingReevaluator _channelStreamingReevaluator;
+    private readonly IMediator _mediator;
 
     public BuildPlayoutHandler(
         IDbContextFactory<TvContext> dbContextFactory,
@@ -41,7 +46,9 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         IPlayoutTimeShifter playoutTimeShifter,
         IPlayoutGapInserter playoutGapInserter,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
-        ILogger<BuildPlayoutHandler> logger)
+        ILogger<BuildPlayoutHandler> logger,
+        IChannelStreamingReevaluator channelStreamingReevaluator = null,
+        IMediator mediator = null)
     {
         _dbContextFactory = dbContextFactory;
         _scriptedPlayoutBuilder = scriptedPlayoutBuilder;
@@ -53,39 +60,54 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         _playoutGapInserter = playoutGapInserter;
         _workerChannel = workerChannel;
         _logger = logger;
+        _channelStreamingReevaluator = channelStreamingReevaluator;
+        _mediator = mediator;
     }
 
     public async Task<Either<BaseError, Unit>> Handle(BuildPlayout request, CancellationToken cancellationToken)
     {
-        try
-        {
-            await using (TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
-            {
-                var playoutStatus = await dbContext.Playouts
-                    .AsNoTracking()
-                    .Where(p => p.Id == request.PlayoutId)
-                    .Select(p => new { p.CompletedAt })
-                    .FirstOrDefaultAsync(cancellationToken);
+        string channelNumber = null;
+        List<string> maybeMirrors = [];
 
-                if (playoutStatus != null && playoutStatus.CompletedAt != null && request.Mode is not PlayoutBuildMode.Reset)
-                {
-                    _logger.LogInformation(
-                        "Playout {PlayoutId} is completed at {CompletedAt}; skipping build for mode {Mode}",
-                        request.PlayoutId,
-                        playoutStatus.CompletedAt,
-                        request.Mode);
-                    return Unit.Default;
-                }
+        await using (TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            var playoutInfo = await dbContext.Playouts
+                .AsNoTracking()
+                .Where(p => p.Id == request.PlayoutId)
+                .Select(p => new { p.CompletedAt, ChannelNumber = p.Channel.Number, ChannelId = p.ChannelId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (playoutInfo != null)
+            {
+                channelNumber = playoutInfo.ChannelNumber;
+                maybeMirrors = await dbContext.Channels
+                    .AsNoTracking()
+                    .Where(c => c.MirrorSourceChannelId == playoutInfo.ChannelId)
+                    .Select(c => c.Number)
+                    .ToListAsync(cancellationToken);
             }
 
-            await _entityLocker.LockPlayout(request.PlayoutId);
+            if (playoutInfo != null && playoutInfo.CompletedAt != null && request.Mode is not PlayoutBuildMode.Reset)
+            {
+                _logger.LogInformation(
+                    "Playout {PlayoutId} is completed at {CompletedAt}; skipping build for mode {Mode}",
+                    request.PlayoutId,
+                    playoutInfo.CompletedAt,
+                    request.Mode);
+                return Unit.Default;
+            }
+        }
+
+        await _entityLocker.LockPlayout(request.PlayoutId);
+        Either<BaseError, PlayoutBuildResult> result;
+
+        try
+        {
             if (request.Mode is not PlayoutBuildMode.Reset)
             {
                 // this needs to happen before we load the playout in this handler because it modifies items, etc
                 await _playoutTimeShifter.TimeShift(request.PlayoutId, DateTimeOffset.Now, false, cancellationToken);
             }
-
-            Either<BaseError, PlayoutBuildResult> result;
 
             {
                 await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -107,8 +129,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                 // the ui sees items and gaps from the same build
                 await _playoutGapInserter.InsertGaps(request.PlayoutId, cancellationToken);
 
-
-
                 if (playoutBuildResult.Warnings.DurationFillerSkipped > 0)
                 {
                     _logger.LogDebug(
@@ -117,13 +137,36 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                         playoutBuildResult.Warnings.DurationFillerSkipped);
                 }
             }
-
-            return result.Map(_ => Unit.Default);
         }
         finally
         {
             await _entityLocker.UnlockPlayout(request.PlayoutId);
         }
+
+        // Lock liberado com sucesso. Agora executa reavaliação condicional e notificação de UI
+        if (result.IsRight && !string.IsNullOrWhiteSpace(channelNumber))
+        {
+            IChannelStreamingReevaluator reevaluator = _channelStreamingReevaluator ??
+                (_ffmpegSegmenterService != null
+                    ? new ChannelStreamingReevaluator(_dbContextFactory, _ffmpegSegmenterService, Microsoft.Extensions.Logging.Abstractions.NullLogger<ChannelStreamingReevaluator>.Instance)
+                    : null);
+
+            if (reevaluator != null)
+            {
+                await reevaluator.ReevaluateChannelIfNeeded(channelNumber, cancellationToken);
+                foreach (string mirror in maybeMirrors)
+                {
+                    await reevaluator.ReevaluateChannelIfNeeded(mirror, cancellationToken);
+                }
+            }
+
+            if (_mediator != null)
+            {
+                await _mediator.Publish(new PlayoutUpdatedNotification(request.PlayoutId, false), cancellationToken);
+            }
+        }
+
+        return result.Map(_ => Unit.Default);
     }
 
     private async Task<Either<BaseError, PlayoutBuildResult>> ApplyUpdateRequest(
@@ -284,15 +327,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                     foreach (string mirror in maybeMirrors)
                     {
                         await _workerChannel.WriteAsync(new SyncNextPlayout(mirror), cancellationToken);
-                    }
-
-                    if (_ffmpegSegmenterService != null)
-                    {
-                        await _ffmpegSegmenterService.ReevaluateChannel(channelNumber, cancellationToken);
-                        foreach (string mirror in maybeMirrors)
-                        {
-                            await _ffmpegSegmenterService.ReevaluateChannel(mirror, cancellationToken);
-                        }
                     }
 
                     await _workerChannel.WriteAsync(new ExtractEmbeddedSubtitles(playout.Id), cancellationToken);

@@ -30,7 +30,8 @@ public partial class SyncNextPlayoutHandler(
     ILocalFileSystem localFileSystem,
     IDbContextFactory<TvContext> dbContextFactory,
     IChannelFallbackSlateService fallbackSlateService,
-    ILogger<SyncNextPlayoutHandler> logger)
+    ILogger<SyncNextPlayoutHandler> logger,
+    IChannelStreamingReevaluator channelStreamingReevaluator = null)
     : IRequestHandler<SyncNextPlayout>
 {
     [LibraryImport("libc", EntryPoint = "rename", SetLastError = true)]
@@ -113,6 +114,11 @@ public partial class SyncNextPlayoutHandler(
         {
             // each sync adds a version folder; clean up even if linking fails
             CleanOldVersions(channelFolder, currentFolder);
+        }
+
+        if (channelStreamingReevaluator != null)
+        {
+            await channelStreamingReevaluator.ReevaluateChannelIfNeeded(request.ChannelNumber, cancellationToken);
         }
     }
 

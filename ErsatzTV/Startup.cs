@@ -970,6 +970,7 @@ public class Startup
         services.AddScoped<IUniversalPlayoutRouter, UniversalPlayoutRouter>();
         services.AddScoped<IPlayoutCalendarEvaluator, PlayoutCalendarEvaluator>();
         services.AddScoped<IChannelScheduleResolver, ChannelScheduleResolverService>();
+        services.AddScoped<IChannelStreamingReevaluator, ChannelStreamingReevaluator>();
         services.AddSingleton<ICustomPageRenderer, CustomPageRenderer>();
         services.AddSingleton<IScreenLayoutPngRenderer, ScreenLayoutPngRenderer>();
         services.AddScoped<IScreenLayoutEngine, ScreenLayoutEngine>();
