@@ -17,6 +17,9 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
         Option<string> ffprobePath = await configElementRepository.GetValue<string>(
             ConfigElementKey.FFprobePath,
             cancellationToken);
+        Option<string> channelEnginePath = await configElementRepository.GetValue<string>(
+            ConfigElementKey.ChannelEnginePath,
+            cancellationToken);
         Option<int> defaultFFmpegProfileId =
             await configElementRepository.GetValue<int>(ConfigElementKey.FFmpegDefaultProfileId, cancellationToken);
         Option<bool> saveReports =
@@ -46,6 +49,7 @@ public class GetFFmpegSettingsHandler(IConfigElementRepository configElementRepo
         {
             FFmpegPath = await ffmpegPath.IfNoneAsync(string.Empty),
             FFprobePath = await ffprobePath.IfNoneAsync(string.Empty),
+            ChannelEnginePath = channelEnginePath.IsSome ? channelEnginePath.Head() : null,
             DefaultFFmpegProfileId = await defaultFFmpegProfileId.IfNoneAsync(0),
             SaveReports = await saveReports.IfNoneAsync(false),
             UseEmbeddedSubtitles = await useEmbeddedSubtitles.IfNoneAsync(true),

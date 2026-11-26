@@ -15,6 +15,7 @@ public class ConfigElementKey
     public static ConfigElementKey BrowserPath => new("browser.executable_path");
     public static ConfigElementKey FFmpegPath => new("ffmpeg.ffmpeg_path");
     public static ConfigElementKey FFprobePath => new("ffmpeg.ffprobe_path");
+    public static ConfigElementKey ChannelEnginePath => new("streaming.channel_engine_path");
     public static ConfigElementKey FFmpegMacOSBundledAdopted => new("ffmpeg.macos_bundled_adopted");
     public static ConfigElementKey FFmpegDefaultProfileId => new("ffmpeg.default_profile_id");
     public static ConfigElementKey FFmpegDefaultResolutionId => new("ffmpeg.default_resolution_id");

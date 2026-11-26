@@ -239,6 +239,7 @@ public class SettingsTests
     {
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegPath, "C:\\tools\\ffmpeg.exe", CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFprobePath, "C:\\tools\\ffprobe.exe", CancellationToken.None);
+        await _configElementRepository.Upsert(ConfigElementKey.ChannelEnginePath, "C:\\tools\\ersatztv-channel.exe", CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegDefaultProfileId, 1, CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegSaveReports, true, CancellationToken.None);
         await _configElementRepository.Upsert(ConfigElementKey.FFmpegPreferredLanguageCode, "por", CancellationToken.None);
@@ -250,6 +251,7 @@ public class SettingsTests
 
         settings.FFmpegPath.ShouldBe("C:\\tools\\ffmpeg.exe");
         settings.FFprobePath.ShouldBe("C:\\tools\\ffprobe.exe");
+        settings.ChannelEnginePath.ShouldBe("C:\\tools\\ersatztv-channel.exe");
         settings.DefaultFFmpegProfileId.ShouldBe(1);
         settings.SaveReports.ShouldBeTrue();
         settings.PreferredAudioLanguageCode.ShouldBe("por");
@@ -266,6 +268,111 @@ public class SettingsTests
         var settings = new FFmpegSettingsViewModel { FFmpegPath = "/invalid/ffmpeg", FFprobePath = "/invalid/ffprobe" };
         Either<BaseError, Unit> result = await updateHandler.Handle(new UpdateFFmpegSettings(settings), CancellationToken.None);
         result.IsLeft.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task FFmpeg_UpdateNonExistentChannelEnginePath_ShouldReturnError()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.File.Exists("/invalid/ersatztv-channel").Returns(false);
+        var updateHandler = new UpdateFFmpegSettingsHandler(_configElementRepository, fileSystem, _channel.Writer);
+        var settings = new FFmpegSettingsViewModel
+        {
+            FFmpegPath = "/invalid/ffmpeg",
+            FFprobePath = "/invalid/ffprobe",
+            ChannelEnginePath = "/invalid/ersatztv-channel"
+        };
+
+        Either<BaseError, Unit> result = await updateHandler.Handle(new UpdateFFmpegSettings(settings), CancellationToken.None);
+        result.IsLeft.ShouldBeTrue();
+        result.LeftToSeq().Head().Value.ShouldContain("Channel engine path does not exist");
+    }
+
+    [Test]
+    public async Task FFmpeg_UpdateValidChannelEnginePath_ShouldPersistAndClearWhenEmpty()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"hmcast-settings-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            bool isWindows = OperatingSystem.IsWindows();
+            string ext = isWindows ? ".cmd" : ".sh";
+            string fakeFfmpeg = Path.Combine(tempDir, $"ffmpeg{ext}");
+            string fakeFfprobe = Path.Combine(tempDir, $"ffprobe{ext}");
+            string fakeEngine = Path.Combine(tempDir, isWindows ? "ersatztv-channel.exe" : "ersatztv-channel");
+
+            if (isWindows)
+            {
+                await File.WriteAllTextAsync(fakeFfmpeg, "@echo off\r\necho ffmpeg version 7.0\r\n");
+                await File.WriteAllTextAsync(fakeFfprobe, "@echo off\r\necho ffprobe version 7.0\r\n");
+            }
+            else
+            {
+                await File.WriteAllTextAsync(fakeFfmpeg, "#!/bin/sh\necho 'ffmpeg version 7.0'\n");
+                await File.WriteAllTextAsync(fakeFfprobe, "#!/bin/sh\necho 'ffprobe version 7.0'\n");
+                File.SetUnixFileMode(fakeFfmpeg, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                File.SetUnixFileMode(fakeFfprobe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            await File.WriteAllTextAsync(fakeEngine, "dummy-engine");
+
+            var fileSystem = Substitute.For<IFileSystem>();
+            fileSystem.File.Exists(fakeFfmpeg).Returns(true);
+            fileSystem.File.Exists(fakeFfprobe).Returns(true);
+            fileSystem.File.Exists(fakeEngine).Returns(true);
+
+            var updateHandler = new UpdateFFmpegSettingsHandler(_configElementRepository, fileSystem, _channel.Writer);
+            var getHandler = new GetFFmpegSettingsHandler(_configElementRepository);
+
+            // 1. Persistir caminho válido (com espaços extras para validar Trim)
+            var settingsWithEngine = new FFmpegSettingsViewModel
+            {
+                FFmpegPath = fakeFfmpeg,
+                FFprobePath = fakeFfprobe,
+                ChannelEnginePath = $"  {fakeEngine}  ",
+                PreferredAudioLanguageCode = "eng",
+                HlsSegmenterIdleTimeout = 60,
+                InitialSegmentCount = 1
+            };
+
+            Either<BaseError, Unit> saveResult =
+                await updateHandler.Handle(new UpdateFFmpegSettings(settingsWithEngine), CancellationToken.None);
+            saveResult.IsRight.ShouldBeTrue();
+
+            FFmpegSettingsViewModel loaded =
+                await getHandler.Handle(new GetFFmpegSettings(), CancellationToken.None);
+            loaded.ChannelEnginePath.ShouldBe(fakeEngine);
+
+            // 2. Limpar ChannelEnginePath (vazio/null) -> remove a chave do banco
+            var settingsWithoutEngine = new FFmpegSettingsViewModel
+            {
+                FFmpegPath = fakeFfmpeg,
+                FFprobePath = fakeFfprobe,
+                ChannelEnginePath = string.Empty,
+                PreferredAudioLanguageCode = "eng",
+                HlsSegmenterIdleTimeout = 60,
+                InitialSegmentCount = 1
+            };
+
+            Either<BaseError, Unit> clearResult =
+                await updateHandler.Handle(new UpdateFFmpegSettings(settingsWithoutEngine), CancellationToken.None);
+            clearResult.IsRight.ShouldBeTrue();
+
+            Option<string> persistedAfterClear =
+                await _configElementRepository.GetValue<string>(ConfigElementKey.ChannelEnginePath, CancellationToken.None);
+            persistedAfterClear.IsNone.ShouldBeTrue();
+
+            FFmpegSettingsViewModel loadedAfterClear =
+                await getHandler.Handle(new GetFFmpegSettings(), CancellationToken.None);
+            loadedAfterClear.ChannelEnginePath.ShouldBeNull();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
+        }
     }
 
     [Test]

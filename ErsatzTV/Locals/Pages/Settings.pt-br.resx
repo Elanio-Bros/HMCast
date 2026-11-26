@@ -59,6 +59,15 @@
     <data name="Error_FFprobePathRequired" xml:space="preserve">
         <value>O caminho do FFprobe é obrigatório!</value>
     </data>
+    <data name="Label_ChannelEnginePath" xml:space="preserve">
+        <value>Caminho do Motor de Streaming</value>
+    </data>
+    <data name="Helper_ChannelEnginePath" xml:space="preserve">
+        <value>O caminho completo para o executável do motor de streaming (ex.: ersatztv-channel)</value>
+    </data>
+    <data name="Error_ChannelEnginePathRequired" xml:space="preserve">
+        <value>O caminho do motor de streaming é obrigatório!</value>
+    </data>
     <data name="Label_DefaultFFmpegProfile" xml:space="preserve">
         <value>Perfil FFmpeg Padrão</value>
     </data>

@@ -24,8 +24,20 @@ public class UpdateFFmpegSettingsHandler(
             .Bind(v => v.ToEitherAsync());
 
     private async Task<Validation<BaseError, Unit>> Validate(UpdateFFmpegSettings request) =>
-        (await FFmpegMustExist(request), await FFprobeMustExist(request))
-        .Apply((_, _) => Unit.Default);
+        (await FFmpegMustExist(request), await FFprobeMustExist(request), ChannelEngineMustExistIfSpecified(request))
+        .Apply((_, _, _) => Unit.Default);
+
+    private Validation<BaseError, Unit> ChannelEngineMustExistIfSpecified(UpdateFFmpegSettings request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Settings.ChannelEnginePath))
+        {
+            return Unit.Default;
+        }
+
+        return fileSystem.File.Exists(request.Settings.ChannelEnginePath.Trim())
+            ? Unit.Default
+            : BaseError.New("Channel engine path does not exist");
+    }
 
     private Task<Validation<BaseError, Unit>> FFmpegMustExist(UpdateFFmpegSettings request) =>
         ValidateToolPath(request.Settings.FFmpegPath, "ffmpeg");
@@ -64,6 +76,17 @@ public class UpdateFFmpegSettingsHandler(
     {
         await configElementRepository.Upsert(ConfigElementKey.FFmpegPath, request.Settings.FFmpegPath, cancellationToken);
         await configElementRepository.Upsert(ConfigElementKey.FFprobePath, request.Settings.FFprobePath, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.Settings.ChannelEnginePath))
+        {
+            await configElementRepository.Upsert(
+                ConfigElementKey.ChannelEnginePath,
+                request.Settings.ChannelEnginePath.Trim(),
+                cancellationToken);
+        }
+        else
+        {
+            await configElementRepository.Delete(ConfigElementKey.ChannelEnginePath, cancellationToken);
+        }
         await configElementRepository.Upsert(
             ConfigElementKey.FFmpegDefaultProfileId,
             request.Settings.DefaultFFmpegProfileId.ToString(CultureInfo.InvariantCulture),

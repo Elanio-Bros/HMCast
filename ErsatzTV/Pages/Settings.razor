@@ -11,6 +11,7 @@
 @using ErsatzTV.Application.HDHR
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Resolutions
+@using ErsatzTV.Application.Streaming
 @using ErsatzTV.Application.Troubleshooting
 @using ErsatzTV.Application.Troubleshooting.Queries
 @using ErsatzTV.Core
@@ -52,6 +53,17 @@
                                 <MudText>@Loc["Label_FFprobePath"]</MudText>
                             </div>
                             <MudTextField @bind-Value="_ffmpegSettings.FFprobePath" HelperText="@Loc["Helper_FFprobePath"]" Validation="@(new Func<string, string>(ValidateFFprobePath))" Required="true" RequiredError="@Loc["Error_FFprobePathRequired"]"/>
+                        </MudStack>
+
+                        <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
+                            <div class="d-flex">
+                                <MudText>@Loc["Label_ChannelEnginePath"]</MudText>
+                            </div>
+                            <MudTextField @bind-Value="_ffmpegSettings.ChannelEnginePath"
+                                          HelperText="@Loc["Helper_ChannelEnginePath"]"
+                                          Validation="@(new Func<string, string>(ValidateChannelEnginePath))"
+                                          Adornment="Adornment.End"
+                                          AdornmentText="@_channelEngineVersion"/>
                         </MudStack>
 
                         <MudStack Row="true" Breakpoint="Breakpoint.SmAndDown" Class="form-field-stack gap-md-8 mb-5">
@@ -619,6 +631,7 @@
     // Aba 1: FFmpeg
     private MudForm _ffmpegForm;
     private bool _ffmpegSuccess;
+    private string _channelEngineVersion = "n/a";
     private FFmpegSettingsViewModel _ffmpegSettings = new();
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
     private List<LanguageCodeViewModel> _availableCultures = [];
@@ -677,7 +690,12 @@
             // Aba 1: FFmpeg
             _ffmpegProfiles = await Mediator.Send(new GetAllFFmpegProfiles(), token);
             _ffmpegSettings = await Mediator.Send(new GetFFmpegSettings(), token);
-            _ffmpegSuccess = File.Exists(_ffmpegSettings.FFmpegPath) && File.Exists(_ffmpegSettings.FFprobePath);
+            _channelEngineVersion = await Mediator.Send(new GetNextVersion(), token);
+            NextVersion.Version = _channelEngineVersion;
+            _ffmpegSuccess = File.Exists(_ffmpegSettings.FFmpegPath) &&
+                             File.Exists(_ffmpegSettings.FFprobePath) &&
+                             (string.IsNullOrWhiteSpace(_ffmpegSettings.ChannelEnginePath) ||
+                              File.Exists(_ffmpegSettings.ChannelEnginePath.Trim()));
             _availableCultures = await Mediator.Send(new GetAllLanguageCodes(), token);
 
             _mpegTsScripts.Clear();
@@ -760,6 +778,11 @@
             ? Loc["Error_FFprobePathRequired"]
             : (!File.Exists(path) ? Loc["Error_PathDoesNotExist"] : null);
 
+    private string ValidateChannelEnginePath(string path) =>
+        string.IsNullOrWhiteSpace(path)
+            ? null
+            : (!File.Exists(path.Trim()) ? Loc["Error_PathDoesNotExist"] : null);
+
     private string ValidateHlsSegmenterIdleTimeout(int idleTimeout) =>
         idleTimeout < 30 ? Loc["Error_HlsSegmenterIdleTimeoutMin"] : null;
 
@@ -778,7 +801,16 @@
                     Snackbar.Add(error.Value, Severity.Error);
                     Logger.LogError("Unexpected error saving FFmpeg settings: {Error}", error.Value);
                 },
-                Right: _ => Snackbar.Add(Loc["Success_SaveFFmpeg"], Severity.Success));
+                Right: _ =>
+                {
+                    Snackbar.Add(Loc["Success_SaveFFmpeg"], Severity.Success);
+                });
+
+            if (result.IsRight)
+            {
+                _channelEngineVersion = await Mediator.Send(new GetNextVersion(), _cts.Token);
+                NextVersion.Version = _channelEngineVersion;
+            }
         }
     }
 

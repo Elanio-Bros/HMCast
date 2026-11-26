@@ -8,6 +8,7 @@ using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Emby;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Plex;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Security;
 using ErsatzTV.Infrastructure.Data;
 using ErsatzTV.Infrastructure.Extensions;
@@ -19,8 +20,9 @@ public abstract class TroubleshootingHandlerBase(
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
-    IFileSystem fileSystem)
-    : NextChannelHandlerBase(fileSystem)
+    IFileSystem fileSystem,
+    IConfigElementRepository configElementRepository)
+    : NextChannelHandlerBase(fileSystem, configElementRepository)
 {
     private readonly IFileSystem _fileSystem = fileSystem;
 

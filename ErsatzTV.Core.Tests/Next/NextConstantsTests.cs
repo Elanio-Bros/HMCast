@@ -38,27 +38,6 @@ public class NextConstantsTests
     public void PinnedNextTag_ShouldMatchExpectedPinnedTag()
     {
         NextConstants.PinnedNextTag.ShouldBe(ExpectedPinnedTag);
-
-        // Se o arquivo .github/next-tag estiver acessível (ex: executando a partir do repositório), valida paridade
-        string currentDir = TestContext.CurrentContext.TestDirectory;
-        DirectoryInfo dir = new DirectoryInfo(currentDir);
-        string tagPath = null;
-        while (dir != null)
-        {
-            string candidate = Path.Combine(dir.FullName, ".github", "next-tag");
-            if (File.Exists(candidate))
-            {
-                tagPath = candidate;
-                break;
-            }
-            dir = dir.Parent;
-        }
-
-        if (tagPath != null)
-        {
-            string tagFromFile = File.ReadAllText(tagPath).Trim();
-            NextConstants.PinnedNextTag.ShouldBe(tagFromFile);
-        }
     }
 
     [Test]

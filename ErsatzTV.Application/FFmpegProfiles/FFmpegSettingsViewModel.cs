@@ -6,6 +6,7 @@ public class FFmpegSettingsViewModel
 {
     public string FFmpegPath { get; set; }
     public string FFprobePath { get; set; }
+    public string ChannelEnginePath { get; set; }
     public int DefaultFFmpegProfileId { get; set; }
     public string PreferredAudioLanguageCode { get; set; }
     public bool UseEmbeddedSubtitles { get; set; }

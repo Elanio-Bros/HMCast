@@ -30,7 +30,7 @@ public class StartFFmpegNextSessionHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
     ILogger<StartFFmpegNextSessionHandler> logger,
     ILogger<NextSessionWorker> sessionWorkerLogger)
-    : NextChannelHandlerBase(fileSystem), IRequestHandler<StartFFmpegNextSession, Either<BaseError, string>>
+    : NextChannelHandlerBase(fileSystem, configElementRepository), IRequestHandler<StartFFmpegNextSession, Either<BaseError, string>>
 {
     private static readonly TimeSpan StartDeadline = TimeSpan.FromSeconds(30);
 
@@ -40,7 +40,7 @@ public class StartFFmpegNextSessionHandler(
         StartFFmpegNextSession request,
         CancellationToken cancellationToken)
     {
-        int initialSegmentCount = await configElementRepository
+        int initialSegmentCount = await ConfigElementRepository
             .GetValue<int>(ConfigElementKey.FFmpegInitialSegmentCount, cancellationToken)
             .Map(maybeCount => maybeCount.Match(identity, () => 1));
 
@@ -58,13 +58,18 @@ public class StartFFmpegNextSessionHandler(
         StartFFmpegNextSession request,
         CancellationToken cancellationToken)
     {
-        Validation<BaseError, string> maybeChannelBinary = await ChannelBinaryMustExist();
+        Validation<BaseError, string> maybeChannelBinary = await ChannelBinaryMustExist(cancellationToken);
         if (maybeChannelBinary.IsFail)
         {
             return maybeChannelBinary.FailToSeq().Head();
         }
 
         string channelBinary = maybeChannelBinary.SuccessToSeq().Head();
+
+        logger.LogInformation(
+            "Starting Next channel engine for channel {Channel} using binary {ChannelBinary}",
+            request.ChannelNumber,
+            channelBinary);
 
         Option<TimeSpan> idleTimeout = Option<TimeSpan>.None;
 
@@ -96,7 +101,7 @@ public class StartFFmpegNextSessionHandler(
         // only load timeout when needed
         if (channel.IdleBehavior is ChannelIdleBehavior.StopOnDisconnect)
         {
-            idleTimeout = await configElementRepository
+            idleTimeout = await ConfigElementRepository
                 .GetValue<int>(ConfigElementKey.FFmpegSegmenterTimeout, cancellationToken)
                 .Map(maybeTimeout => maybeTimeout.Match(i => TimeSpan.FromSeconds(i), () => TimeSpan.FromMinutes(1)));
         }

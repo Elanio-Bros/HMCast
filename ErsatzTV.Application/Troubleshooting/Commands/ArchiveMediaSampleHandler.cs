@@ -7,6 +7,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Emby;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Plex;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,12 +20,14 @@ public class ArchiveMediaSampleHandler(
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
     IFileSystem fileSystem,
+    IConfigElementRepository configElementRepository,
     ILogger<ArchiveMediaSampleHandler> logger)
     : TroubleshootingHandlerBase(
         plexPathReplacementService,
         jellyfinPathReplacementService,
         embyPathReplacementService,
-        fileSystem), IRequestHandler<ArchiveMediaSample, Option<string>>
+        fileSystem,
+        configElementRepository), IRequestHandler<ArchiveMediaSample, Option<string>>
 {
     private readonly IFileSystem _fileSystem = fileSystem;
 

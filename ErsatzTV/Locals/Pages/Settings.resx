@@ -59,6 +59,15 @@
     <data name="Error_FFprobePathRequired" xml:space="preserve">
         <value>FFprobe path is required!</value>
     </data>
+    <data name="Label_ChannelEnginePath" xml:space="preserve">
+        <value>Streaming Engine Path</value>
+    </data>
+    <data name="Helper_ChannelEnginePath" xml:space="preserve">
+        <value>The full path to the streaming engine executable (e.g., ersatztv-channel)</value>
+    </data>
+    <data name="Error_ChannelEnginePathRequired" xml:space="preserve">
+        <value>Streaming engine path is required!</value>
+    </data>
     <data name="Label_DefaultFFmpegProfile" xml:space="preserve">
         <value>Default FFmpeg Profile</value>
     </data>

@@ -30,29 +30,11 @@ Documentation is available at [hmcast.tv](https://hmcast.tv/docs/).
 
 ## Development Setup
 
-### Next Streaming Engine Binary (`ersatztv-channel`)
+### Streaming Engine Binary (BYOE — Bring Your Own Engine)
 
-The channel streaming engine requires the `ersatztv-channel` binary. A download script is provided to fetch the pinned release version specified in `.github/next-tag`:
+HMCast defines an open streaming engine contract (compatible with `ersatztv-channel` / ErsatzTV Next). Instead of bundling or downloading a fixed binary, you can provide any compatible engine binary and configure its path in **Settings > FFmpeg** (`ChannelEnginePath`), via the `ETV_NEXT_FOLDER` environment variable, or by placing the binary in the application directory.
 
-- **Windows**:
-  ```powershell
-  .\scripts\download-next.ps1
-  ```
-  Or specify a custom destination directory:
-  ```powershell
-  .\scripts\download-next.ps1 -Destination "path/to/destination"
-  ```
-
-- **Linux / macOS**:
-  ```bash
-  ./scripts/download-next.sh
-  ```
-  Or specify a custom destination directory:
-  ```bash
-  ./scripts/download-next.sh "path/to/destination"
-  ```
-
-By default, the script places the binary in `ErsatzTV/bin/Debug/net10.0`, matching the development execution environment (`AppContext.BaseDirectory`).
+See [docs/engine-contract.md](docs/engine-contract.md) for the full JSON contract specification (`channel_config`, `playout`, and `--version` convention).
 
 ## License
 

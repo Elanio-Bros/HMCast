@@ -2,17 +2,20 @@ using System.IO.Abstractions;
 using System.Text;
 using CliWrap;
 using ErsatzTV.Core;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Streaming;
 
-public class GetNextVersionHandler(IFileSystem fileSystem)
-    : NextChannelHandlerBase(fileSystem), IRequestHandler<GetNextVersion, string>
+public class GetNextVersionHandler(
+    IFileSystem fileSystem,
+    IConfigElementRepository configElementRepository)
+    : NextChannelHandlerBase(fileSystem, configElementRepository), IRequestHandler<GetNextVersion, string>
 {
     public async Task<string> Handle(GetNextVersion request, CancellationToken cancellationToken)
     {
         try
         {
-            Validation<BaseError, string> validation = await ChannelBinaryMustExist();
+            Validation<BaseError, string> validation = await ChannelBinaryMustExist(cancellationToken);
             foreach (string channelBinary in validation.SuccessToSeq())
             {
                 var stdOutBuffer = new StringBuilder();

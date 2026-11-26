@@ -1,14 +1,14 @@
 namespace ErsatzTV.Core.Next;
 
 /// <summary>
-/// Constantes de integração e versionamento de esquema com o motor ErsatzTV Next.
-/// O binário compilado ersatztv-channel (tag pinada em .github/next-tag: v0.2.3-4834f8c3-develop)
+/// Constantes de integração e versionamento de esquema com o motor de streaming (contrato ErsatzTV Next).
+/// O binário externo que implementa este contrato (ex: ersatztv-channel)
 /// exige estritamente esquemas sob o prefixo "https://ersatztv.org/...".
 /// </summary>
 public static class NextConstants
 {
     /// <summary>
-    /// Tag pinada do motor ErsatzTV Next em .github/next-tag.
+    /// Versão de referência do motor ErsatzTV Next compatível com este contrato.
     /// </summary>
     public const string PinnedNextTag = "v0.2.3-4834f8c3-develop";
 

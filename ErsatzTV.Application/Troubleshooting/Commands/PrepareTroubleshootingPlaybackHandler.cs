@@ -14,6 +14,7 @@ using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Locking;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Plex;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Interfaces.Troubleshooting;
@@ -37,6 +38,7 @@ public class PrepareTroubleshootingPlaybackHandler(
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
     IFileSystem fileSystem,
+    IConfigElementRepository configElementRepository,
     ILocalFileSystem localFileSystem,
     IEntityLocker entityLocker,
     IChannelConfigConverter channelConfigConverter,
@@ -49,7 +51,8 @@ public class PrepareTroubleshootingPlaybackHandler(
         plexPathReplacementService,
         jellyfinPathReplacementService,
         embyPathReplacementService,
-        fileSystem: fileSystem), IRequestHandler<PrepareTroubleshootingPlayback, Either<BaseError, PlayoutItemResult>>
+        fileSystem: fileSystem,
+        configElementRepository: configElementRepository), IRequestHandler<PrepareTroubleshootingPlayback, Either<BaseError, PlayoutItemResult>>
 {
     private readonly IFileSystem _fileSystem = fileSystem;
 
@@ -285,7 +288,7 @@ public class PrepareTroubleshootingPlaybackHandler(
         TimeSpan duration,
         CancellationToken cancellationToken)
     {
-        Validation<BaseError, string> channelBinaryResult = await ChannelBinaryMustExist();
+        Validation<BaseError, string> channelBinaryResult = await ChannelBinaryMustExist(cancellationToken);
         foreach (var error in channelBinaryResult.FailToSeq())
         {
             return error;
@@ -396,7 +399,7 @@ public class PrepareTroubleshootingPlaybackHandler(
         DateTimeOffset requestedStart,
         CancellationToken cancellationToken)
     {
-        Validation<BaseError, string> channelBinaryResult = await ChannelBinaryMustExist();
+        Validation<BaseError, string> channelBinaryResult = await ChannelBinaryMustExist(cancellationToken);
         foreach (var error in channelBinaryResult.FailToSeq())
         {
             return error;
