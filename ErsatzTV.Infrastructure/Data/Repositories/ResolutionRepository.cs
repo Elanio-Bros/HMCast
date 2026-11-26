@@ -25,6 +25,14 @@ public class ResolutionRepository(IDbContextFactory<TvContext> dbContextFactory)
             .SelectOneAsync(r => r.Name, r => r.Name == name, cancellationToken);
     }
 
+    public async Task<bool> Exists(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Resolutions
+            .AsNoTracking()
+            .AnyAsync(r => r.Id == id, cancellationToken);
+    }
+
     public async Task<bool> Exists(int width, int height, CancellationToken cancellationToken)
     {
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);

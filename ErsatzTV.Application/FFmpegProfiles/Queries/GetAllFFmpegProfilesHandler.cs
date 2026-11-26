@@ -1,20 +1,14 @@
-﻿using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.FFmpegProfiles.Mapper;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
-public class GetAllFFmpegProfilesHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetAllFFmpegProfilesHandler(IFFmpegProfileRepository ffmpegProfileRepository)
     : IRequestHandler<GetAllFFmpegProfiles, List<FFmpegProfileViewModel>>
 {
-    public async Task<List<FFmpegProfileViewModel>> Handle(
+    public Task<List<FFmpegProfileViewModel>> Handle(
         GetAllFFmpegProfiles request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.FFmpegProfiles
-            .Include(p => p.Resolution)
-            .ToListAsync(cancellationToken)
+        CancellationToken cancellationToken) =>
+        ffmpegProfileRepository.GetAll(cancellationToken)
             .Map(list => list.Map(ProjectToViewModel).ToList());
-    }
 }

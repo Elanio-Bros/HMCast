@@ -2,9 +2,7 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
@@ -12,14 +10,14 @@ public class
     GetSupportedHardwareAccelerationKindsHandler : IRequestHandler<GetSupportedHardwareAccelerationKinds,
     List<HardwareAccelerationKind>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IConfigElementRepository _configElementRepository;
     private readonly IHardwareCapabilitiesFactory _hardwareCapabilitiesFactory;
 
     public GetSupportedHardwareAccelerationKindsHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IConfigElementRepository configElementRepository,
         IHardwareCapabilitiesFactory hardwareCapabilitiesFactory)
     {
-        _dbContextFactory = dbContextFactory;
+        _configElementRepository = configElementRepository;
         _hardwareCapabilitiesFactory = hardwareCapabilitiesFactory;
     }
 
@@ -27,8 +25,7 @@ public class
         GetSupportedHardwareAccelerationKinds request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, string> validation = await Validate(dbContext, cancellationToken);
+        Validation<BaseError, string> validation = await Validate(cancellationToken);
 
         return await validation.Match(
             ffmpegPath => GetHardwareAccelerationKinds(ffmpegPath, cancellationToken),
@@ -83,11 +80,11 @@ public class
         return result;
     }
 
-    private static async Task<Validation<BaseError, string>> Validate(TvContext dbContext, CancellationToken cancellationToken) =>
-            await FFmpegPathMustExist(dbContext, cancellationToken);
+    private Task<Validation<BaseError, string>> Validate(CancellationToken cancellationToken) =>
+        FFmpegPathMustExist(cancellationToken);
 
-    private static Task<Validation<BaseError, string>> FFmpegPathMustExist(TvContext dbContext, CancellationToken cancellationToken) =>
-        dbContext.ConfigElements.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
+    private Task<Validation<BaseError, string>> FFmpegPathMustExist(CancellationToken cancellationToken) =>
+        _configElementRepository.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
             .FilterT(File.Exists)
             .Map(maybePath => maybePath.ToValidation<BaseError>("FFmpeg path does not exist on filesystem"));
 }

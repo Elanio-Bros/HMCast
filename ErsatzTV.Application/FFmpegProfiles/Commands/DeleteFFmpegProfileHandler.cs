@@ -2,14 +2,12 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
 public class DeleteFFmpegProfileHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IFFmpegProfileRepository ffmpegProfileRepository,
+    IChannelRepository channelRepository,
     IConfigElementRepository configElementRepository,
     ISearchTargets searchTargets)
     : IRequestHandler<DeleteFFmpegProfile, Either<BaseError, Unit>>
@@ -18,45 +16,36 @@ public class DeleteFFmpegProfileHandler(
         DeleteFFmpegProfile request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, FFmpegProfile> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(p => DoDeletion(dbContext, p));
+        Validation<BaseError, FFmpegProfile> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(p => DoDeletion(p, cancellationToken));
     }
 
-    private async Task<Unit> DoDeletion(TvContext dbContext, FFmpegProfile ffmpegProfile)
+    private async Task<Unit> DoDeletion(FFmpegProfile ffmpegProfile, CancellationToken cancellationToken)
     {
-        dbContext.FFmpegProfiles.Remove(ffmpegProfile);
-        await dbContext.SaveChangesAsync();
+        await ffmpegProfileRepository.Delete(ffmpegProfile.Id, cancellationToken);
         searchTargets.SearchTargetsChanged();
         return Unit.Default;
     }
 
     private async Task<Validation<BaseError, FFmpegProfile>> Validate(
-        TvContext dbContext,
         DeleteFFmpegProfile request,
         CancellationToken cancellationToken) =>
-        (await FFmpegProfileMustNotBeUsed(dbContext, request, cancellationToken),
+        (await FFmpegProfileMustNotBeUsed(request, cancellationToken),
             await FFmpegProfileMustNotBeDefault(request, cancellationToken),
-            await FFmpegProfileMustExist(dbContext, request, cancellationToken))
+            await FFmpegProfileMustExist(request, cancellationToken))
         .Apply((_, _, ffmpegProfile) => ffmpegProfile);
 
-    private static Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
         DeleteFFmpegProfile request,
         CancellationToken cancellationToken) =>
-        dbContext.FFmpegProfiles
-            .SelectOneAsync(p => p.Id, p => p.Id == request.FFmpegProfileId, cancellationToken)
+        ffmpegProfileRepository.GetById(request.FFmpegProfileId, cancellationToken)
             .Map(o => o.ToValidation(BaseError.NotFound($"FFmpegProfile {request.FFmpegProfileId} does not exist")));
 
-    private static async Task<Validation<BaseError, Unit>> FFmpegProfileMustNotBeUsed(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Unit>> FFmpegProfileMustNotBeUsed(
         DeleteFFmpegProfile request,
         CancellationToken cancellationToken)
     {
-        int count = await dbContext.Channels
-            .AsNoTracking()
-            .Where(c => c.FFmpegProfileId == request.FFmpegProfileId)
-            .CountAsync(cancellationToken);
+        int count = await channelRepository.CountByFFmpegProfileId(request.FFmpegProfileId, cancellationToken);
 
         if (count > 0)
         {

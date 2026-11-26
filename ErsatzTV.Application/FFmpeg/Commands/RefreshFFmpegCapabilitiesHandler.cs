@@ -1,15 +1,13 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Metadata;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.FFmpeg;
 
 public class RefreshFFmpegCapabilitiesHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IConfigElementRepository configElementRepository,
     IHardwareCapabilitiesFactory hardwareCapabilitiesFactory,
     ILocalStatisticsProvider localStatisticsProvider)
     : IRequestHandler<RefreshFFmpegCapabilities>
@@ -18,9 +16,7 @@ public class RefreshFFmpegCapabilitiesHandler(
     {
         hardwareCapabilitiesFactory.ClearCache();
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<string> maybeFFmpegPath = await dbContext.ConfigElements
+        Option<string> maybeFFmpegPath = await configElementRepository
             .GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
             .FilterT(File.Exists);
 
@@ -28,7 +24,7 @@ public class RefreshFFmpegCapabilitiesHandler(
         {
             _ = await hardwareCapabilitiesFactory.GetFFmpegCapabilities(ffmpegPath, cancellationToken);
 
-            Option<string> maybeFFprobePath = await dbContext.ConfigElements
+            Option<string> maybeFFprobePath = await configElementRepository
                 .GetValue<string>(ConfigElementKey.FFprobePath, cancellationToken)
                 .FilterT(File.Exists);
 

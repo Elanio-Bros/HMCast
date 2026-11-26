@@ -78,4 +78,22 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Select(c => c.Number)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<int> CountByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .CountAsync(c => c.FFmpegProfileId == ffmpegProfileId, cancellationToken);
+    }
+
+    public async Task<List<string>> GetNumbersByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Where(c => c.FFmpegProfileId == ffmpegProfileId)
+            .Select(c => c.Number)
+            .ToListAsync(cancellationToken);
+    }
 }

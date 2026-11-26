@@ -8,4 +8,6 @@ public interface IChannelRepository
     Task<Option<Channel>> GetByNumber(string number);
     Task<List<Channel>> GetAll(CancellationToken cancellationToken);
     Task<List<string>> GetAllNumbers(CancellationToken cancellationToken);
+    Task<int> CountByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken);
+    Task<List<string>> GetNumbersByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken);
 }

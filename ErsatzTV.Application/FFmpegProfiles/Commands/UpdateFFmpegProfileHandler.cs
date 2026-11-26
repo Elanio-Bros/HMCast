@@ -3,18 +3,18 @@ using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.FFmpeg.Engine.Preset;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
 public class UpdateFFmpegProfileHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IDbContextFactory<TvContext> dbContextFactory,
+    IFFmpegProfileRepository ffmpegProfileRepository,
+    IResolutionRepository resolutionRepository,
+    IChannelRepository channelRepository,
     ISearchTargets searchTargets)
     : IRequestHandler<UpdateFFmpegProfile, Either<BaseError, UpdateFFmpegProfileResult>>
 {
@@ -22,13 +22,11 @@ public class UpdateFFmpegProfileHandler(
         UpdateFFmpegProfile request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, FFmpegProfile> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(p => ApplyUpdateRequest(dbContext, p, request, cancellationToken));
+        Validation<BaseError, FFmpegProfile> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(p => ApplyUpdateRequest(p, request, cancellationToken));
     }
 
     private async Task<UpdateFFmpegProfileResult> ApplyUpdateRequest(
-        TvContext dbContext,
         FFmpegProfile p,
         UpdateFFmpegProfile update,
         CancellationToken cancellationToken)
@@ -97,17 +95,13 @@ public class UpdateFFmpegProfileHandler(
             p.VideoPreset = VideoPreset.Unset;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await ffmpegProfileRepository.Update(p, cancellationToken);
 
         searchTargets.SearchTargetsChanged();
 
         if (nextPlayoutSettings != (p.VideoFormat is FFmpegProfileVideoFormat.Copy, p.ResolutionId))
         {
-            List<string> channelNumbers = await dbContext.Channels
-                .AsNoTracking()
-                .Where(c => c.FFmpegProfileId == p.Id)
-                .Select(c => c.Number)
-                .ToListAsync(cancellationToken);
+            List<string> channelNumbers = await channelRepository.GetNumbersByFFmpegProfileId(p.Id, cancellationToken);
 
             foreach (string channelNumber in channelNumbers)
             {
@@ -118,40 +112,36 @@ public class UpdateFFmpegProfileHandler(
         return new UpdateFFmpegProfileResult(p.Id);
     }
 
-    private static async Task<Validation<BaseError, FFmpegProfile>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, FFmpegProfile>> Validate(
         UpdateFFmpegProfile request,
         CancellationToken cancellationToken) =>
-        (await FFmpegProfileMustExist(dbContext, request, cancellationToken),
-            await ValidateName(dbContext, request),
+        (await FFmpegProfileMustExist(request, cancellationToken),
+            await ValidateName(request, cancellationToken),
             ValidateThreadCount(request),
-            await ResolutionMustExist(dbContext, request, cancellationToken))
+            await ResolutionMustExist(request, cancellationToken))
         .Apply((ffmpegProfileToUpdate, _, _, _) => ffmpegProfileToUpdate);
 
-    private static Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
         UpdateFFmpegProfile updateFFmpegProfile,
         CancellationToken cancellationToken) =>
-        dbContext.FFmpegProfiles
-            .SelectOneAsync(p => p.Id, p => p.Id == updateFFmpegProfile.FFmpegProfileId, cancellationToken)
+        ffmpegProfileRepository.GetById(updateFFmpegProfile.FFmpegProfileId, cancellationToken)
             .Map(o => o.ToValidation(BaseError.NotFound("FFmpegProfile does not exist.")));
 
-    private static async Task<Validation<BaseError, string>> ValidateName(
-        TvContext dbContext,
-        UpdateFFmpegProfile updateFFmpegProfile)
+    private async Task<Validation<BaseError, string>> ValidateName(
+        UpdateFFmpegProfile updateFFmpegProfile,
+        CancellationToken cancellationToken)
     {
         if (updateFFmpegProfile.Name.Length > 50)
         {
             return BaseError.BadRequest($"FFmpeg profile name \"{updateFFmpegProfile.Name}\" is invalid");
         }
 
-        Option<FFmpegProfile> maybeExisting = await dbContext.FFmpegProfiles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(ff =>
-                ff.Id != updateFFmpegProfile.FFmpegProfileId && ff.Name == updateFFmpegProfile.Name)
-            .Map(Optional);
+        bool exists = await ffmpegProfileRepository.ExistsByName(
+            updateFFmpegProfile.Name,
+            updateFFmpegProfile.FFmpegProfileId,
+            cancellationToken);
 
-        return maybeExisting.IsSome
+        return exists
             ? BaseError.Conflict($"An ffmpeg profile named \"{updateFFmpegProfile.Name}\" already exists in the database")
             : Success<BaseError, string>(updateFFmpegProfile.Name);
     }
@@ -159,13 +149,13 @@ public class UpdateFFmpegProfileHandler(
     private static Validation<BaseError, int> ValidateThreadCount(UpdateFFmpegProfile updateFFmpegProfile) =>
         updateFFmpegProfile.AtLeast(0)(p => p.ThreadCount);
 
-    private static Task<Validation<BaseError, int>> ResolutionMustExist(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, int>> ResolutionMustExist(
         UpdateFFmpegProfile updateFFmpegProfile,
-        CancellationToken cancellationToken) =>
-        dbContext.Resolutions
-            .SelectOneAsync(r => r.Id, r => r.Id == updateFFmpegProfile.ResolutionId, cancellationToken)
-            .MapT(r => r.Id)
-            .Map(o => o.ToValidation(
-                BaseError.BadRequest($"[Resolution] {updateFFmpegProfile.ResolutionId} does not exist")));
+        CancellationToken cancellationToken)
+    {
+        bool exists = await resolutionRepository.Exists(updateFFmpegProfile.ResolutionId, cancellationToken);
+        return exists
+            ? Success<BaseError, int>(updateFFmpegProfile.ResolutionId)
+            : BaseError.BadRequest($"[Resolution] {updateFFmpegProfile.ResolutionId} does not exist");
+    }
 }

@@ -1,28 +1,21 @@
 ﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.FFmpegProfiles.Mapper;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
 
-public class NewFFmpegProfileHandler : IRequestHandler<NewFFmpegProfile, FFmpegProfileViewModel>
+public class NewFFmpegProfileHandler(
+    IConfigElementRepository configElementRepository,
+    IResolutionRepository resolutionRepository)
+    : IRequestHandler<NewFFmpegProfile, FFmpegProfileViewModel>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public NewFFmpegProfileHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<FFmpegProfileViewModel> Handle(NewFFmpegProfile request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        int defaultResolutionId = await dbContext.ConfigElements
+        int defaultResolutionId = await configElementRepository
             .GetValue<int>(ConfigElementKey.FFmpegDefaultResolutionId, cancellationToken)
             .IfNoneAsync(0);
 
-        List<Resolution> allResolutions = await dbContext.Resolutions
-            .ToListAsync(cancellationToken);
+        List<Resolution> allResolutions = await resolutionRepository.GetAll(cancellationToken);
 
         Option<Resolution> maybeDefaultResolution = allResolutions.Find(r => r.Id == defaultResolutionId);
         Resolution defaultResolution = maybeDefaultResolution.Match(identity, () => allResolutions.Head());

@@ -5,10 +5,12 @@ using ErsatzTV.Application.FFmpegProfiles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg.Engine;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.FFmpeg.Engine.Format;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +30,9 @@ public class FFmpegProfileHandlerTests
     private TestDbContextFactory _contextFactory;
     private ChannelWriter<IBackgroundServiceRequest> _channelWriter;
     private ISearchTargets _searchTargets;
+    private IFFmpegProfileRepository _ffmpegProfileRepository;
+    private IResolutionRepository _resolutionRepository;
+    private IChannelRepository _channelRepository;
     private int _resolutionId;
 
     [SetUp]
@@ -56,6 +61,9 @@ public class FFmpegProfileHandlerTests
         _resolutionId = resolution.Id;
         _channelWriter = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>().Writer;
         _searchTargets = Substitute.For<ISearchTargets>();
+        _ffmpegProfileRepository = new FFmpegProfileRepository(_contextFactory);
+        _resolutionRepository = new ResolutionRepository(_contextFactory);
+        _channelRepository = new ChannelRepository(_contextFactory);
     }
 
     [TearDown]
@@ -70,8 +78,8 @@ public class FFmpegProfileHandlerTests
     [Test]
     public async Task Create_And_GetFFmpegProfileById_ShouldPreserve_FrameRate_GopSize_And_EncoderPreset()
     {
-        var createHandler = new CreateFFmpegProfileHandler(_contextFactory, _searchTargets);
-        var getByIdHandler = new GetFFmpegProfileByIdHandler(_contextFactory);
+        var createHandler = new CreateFFmpegProfileHandler(_ffmpegProfileRepository, _resolutionRepository, _searchTargets);
+        var getByIdHandler = new GetFFmpegProfileByIdHandler(_ffmpegProfileRepository);
 
         var createCmd = new CreateFFmpegProfile(
             Name: "Test 1080p Profile",
@@ -125,9 +133,14 @@ public class FFmpegProfileHandlerTests
     [Test]
     public async Task Update_FFmpegProfile_ShouldUpdate_And_Preserve_NewValues()
     {
-        var createHandler = new CreateFFmpegProfileHandler(_contextFactory, _searchTargets);
-        var updateHandler = new UpdateFFmpegProfileHandler(_channelWriter, _contextFactory, _searchTargets);
-        var getByIdHandler = new GetFFmpegProfileByIdHandler(_contextFactory);
+        var createHandler = new CreateFFmpegProfileHandler(_ffmpegProfileRepository, _resolutionRepository, _searchTargets);
+        var updateHandler = new UpdateFFmpegProfileHandler(
+            _channelWriter,
+            _ffmpegProfileRepository,
+            _resolutionRepository,
+            _channelRepository,
+            _searchTargets);
+        var getByIdHandler = new GetFFmpegProfileByIdHandler(_ffmpegProfileRepository);
 
         var createCmd = new CreateFFmpegProfile(
             Name: "Initial Profile",
@@ -219,7 +232,7 @@ public class FFmpegProfileHandlerTests
             await DbInitializer.Initialize(db, CancellationToken.None);
         }
 
-        var getAllHandler = new GetAllFFmpegProfilesHandler(_contextFactory);
+        var getAllHandler = new GetAllFFmpegProfilesHandler(_ffmpegProfileRepository);
         List<FFmpegProfileViewModel> profiles = await getAllHandler.Handle(new GetAllFFmpegProfiles(), CancellationToken.None);
 
         profiles.Count.ShouldBe(4);

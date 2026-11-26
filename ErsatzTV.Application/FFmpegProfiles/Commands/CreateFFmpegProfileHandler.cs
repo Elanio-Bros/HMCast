@@ -1,9 +1,7 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.FFmpegProfiles;
@@ -11,12 +9,17 @@ namespace ErsatzTV.Application.FFmpegProfiles;
 public class CreateFFmpegProfileHandler :
     IRequestHandler<CreateFFmpegProfile, Either<BaseError, CreateFFmpegProfileResult>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IFFmpegProfileRepository _ffmpegProfileRepository;
+    private readonly IResolutionRepository _resolutionRepository;
     private readonly ISearchTargets _searchTargets;
 
-    public CreateFFmpegProfileHandler(IDbContextFactory<TvContext> dbContextFactory, ISearchTargets searchTargets)
+    public CreateFFmpegProfileHandler(
+        IFFmpegProfileRepository ffmpegProfileRepository,
+        IResolutionRepository resolutionRepository,
+        ISearchTargets searchTargets)
     {
-        _dbContextFactory = dbContextFactory;
+        _ffmpegProfileRepository = ffmpegProfileRepository;
+        _resolutionRepository = resolutionRepository;
         _searchTargets = searchTargets;
     }
 
@@ -24,27 +27,24 @@ public class CreateFFmpegProfileHandler :
         CreateFFmpegProfile request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, FFmpegProfile> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(profile => PersistFFmpegProfile(dbContext, profile));
+        Validation<BaseError, FFmpegProfile> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(profile => PersistFFmpegProfile(profile, cancellationToken));
     }
 
     private async Task<CreateFFmpegProfileResult> PersistFFmpegProfile(
-        TvContext dbContext,
-        FFmpegProfile ffmpegProfile)
+        FFmpegProfile ffmpegProfile,
+        CancellationToken cancellationToken)
     {
-        await dbContext.FFmpegProfiles.AddAsync(ffmpegProfile);
-        await dbContext.SaveChangesAsync();
+        int id = await _ffmpegProfileRepository.Create(ffmpegProfile, cancellationToken);
         _searchTargets.SearchTargetsChanged();
-        return new CreateFFmpegProfileResult(ffmpegProfile.Id);
+        return new CreateFFmpegProfileResult(id);
     }
 
-    private static async Task<Validation<BaseError, FFmpegProfile>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, FFmpegProfile>> Validate(
         CreateFFmpegProfile request,
         CancellationToken cancellationToken) =>
-        (await ValidateName(dbContext, request), ValidateThreadCount(request),
-            await ResolutionMustExist(dbContext, request, cancellationToken))
+        (await ValidateName(request, cancellationToken), ValidateThreadCount(request),
+            await ResolutionMustExist(request, cancellationToken))
         .Apply((name, threadCount, resolutionId) =>
         {
             var hwAccel = request.NormalizeVideo
@@ -98,20 +98,18 @@ public class CreateFFmpegProfileHandler :
             };
         });
 
-    private static async Task<Validation<BaseError, string>> ValidateName(
-        TvContext dbContext, CreateFFmpegProfile createFFmpegProfile)
+    private async Task<Validation<BaseError, string>> ValidateName(
+        CreateFFmpegProfile createFFmpegProfile,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(createFFmpegProfile.Name) || createFFmpegProfile.Name.Length > 50)
         {
             return BaseError.BadRequest($"FFmpeg profile name \"{createFFmpegProfile.Name}\" is invalid");
         }
 
-        Option<FFmpegProfile> maybeExisting = await dbContext.FFmpegProfiles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(ff => ff.Name == createFFmpegProfile.Name)
-            .Map(Optional);
+        bool exists = await _ffmpegProfileRepository.ExistsByName(createFFmpegProfile.Name, null, cancellationToken);
 
-        return maybeExisting.IsSome
+        return exists
             ? BaseError.Conflict(
                 $"An ffmpeg profile named \"{createFFmpegProfile.Name}\" already exists in the database")
             : Success<BaseError, string>(createFFmpegProfile.Name);
@@ -120,13 +118,13 @@ public class CreateFFmpegProfileHandler :
     private static Validation<BaseError, int> ValidateThreadCount(CreateFFmpegProfile createFFmpegProfile) =>
         createFFmpegProfile.AtLeast(0)(p => p.ThreadCount);
 
-    private static Task<Validation<BaseError, int>> ResolutionMustExist(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, int>> ResolutionMustExist(
         CreateFFmpegProfile createFFmpegProfile,
-        CancellationToken cancellationToken) =>
-        dbContext.Resolutions
-            .SelectOneAsync(r => r.Id, r => r.Id == createFFmpegProfile.ResolutionId, cancellationToken)
-            .MapT(r => r.Id)
-            .Map(o => o.ToValidation(
-                BaseError.BadRequest($"[Resolution] {createFFmpegProfile.ResolutionId} does not exist")));
+        CancellationToken cancellationToken)
+    {
+        bool exists = await _resolutionRepository.Exists(createFFmpegProfile.ResolutionId, cancellationToken);
+        return exists
+            ? Success<BaseError, int>(createFFmpegProfile.ResolutionId)
+            : BaseError.BadRequest($"[Resolution] {createFFmpegProfile.ResolutionId} does not exist");
+    }
 }
