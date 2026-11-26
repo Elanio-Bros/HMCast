@@ -10,6 +10,7 @@ using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Plex;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Core.Security;
 using ErsatzTV.Infrastructure.Data;
@@ -19,10 +20,11 @@ using Microsoft.EntityFrameworkCore;
 namespace ErsatzTV.Infrastructure.Scheduling;
 
 public class DynamicPlayoutItemService(
+    IDbContextFactory<TvContext> dbContextFactory,
     IFileSystem fileSystem,
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
-    IEmbyPathReplacementService embyPathReplacementService) : IDynamicPlayoutItemService
+    IEmbyPathReplacementService embyPathReplacementService) : IDynamicPlayoutItemService, IFallbackPlayoutService
 {
 #pragma warning disable CA1805
 #if DEBUG_NO_SYNC
@@ -31,6 +33,24 @@ public class DynamicPlayoutItemService(
     private static readonly bool IsDebugNoSync = false;
 #endif
 #pragma warning restore CA1805
+
+    public async Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallback(
+        string channelNumber,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Channel> maybeChannel = await dbContext.Channels
+            .SingleOrDefaultAsync(c => c.Number == channelNumber, cancellationToken)
+            .Map(Optional);
+
+        foreach (Channel channel in maybeChannel)
+        {
+            return await CheckForFallback(dbContext, channel, now, cancellationToken);
+        }
+
+        return new UnableToLocatePlayoutItem();
+    }
 
     public Task<Either<BaseError, PlayoutItemWithPath>> CheckForFallback(
         TvContext dbContext,

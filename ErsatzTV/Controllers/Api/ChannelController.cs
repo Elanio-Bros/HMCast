@@ -3,23 +3,20 @@ using System.Threading.Channels;
 using ErsatzTV.Application;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Playouts;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Api.Channels;
-using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Extensions;
 using ErsatzTV.Filters;
-using ErsatzTV.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Controllers.Api;
 
 [ApiController]
 public class ChannelController(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IMediator mediator,
-    IDbContextFactory<TvContext> dbContextFactory)
+    IMediator mediator)
 {
     [HttpGet("/api/channels")]
     [Tags("Channels")]
@@ -115,64 +112,13 @@ public class ChannelController(
         string channelNumber,
         [FromQuery] bool enabled = true)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync();
-        ErsatzTV.Core.Domain.Channel channel = await dbContext.Channels
-            .Include(c => c.Playouts)
-                .ThenInclude(p => p.CalendarRules)
-            .FirstOrDefaultAsync(c => c.Number == channelNumber);
+        Option<Either<BaseError, ToggleFuturePlayoutResponse>> maybeResult =
+            await mediator.Send(new ToggleFuturePlayoutCommand(channelNumber, enabled));
 
-        if (channel == null)
-        {
-            return new NotFoundResult();
-        }
-
-        // Se houver playouts 24/7 (SempreAtivo), ajusta para DiasDaSemana para permitir coexistência por precedência
-        foreach (Playout p in channel.Playouts.Where(p => p.CalendarMode == PlayoutCalendarMode.SempreAtivo))
-        {
-            p.CalendarMode = PlayoutCalendarMode.DiasDaSemana;
-            p.CalendarRules =
-            [
-                new PlayoutCalendarRule
-                {
-                    DaysOfWeek = CalendarDayOfWeek.All,
-                    DailyStartTime = TimeSpan.Zero,
-                    DailyEndTime = TimeSpan.FromMinutes(23 * 60 + 59)
-                }
-            ];
-        }
-        await dbContext.SaveChangesAsync();
-
-        Playout futurePlayout = channel.Playouts.FirstOrDefault(p =>
-            p.CalendarMode == PlayoutCalendarMode.DatasEspecificas &&
-            p.CalendarRules.Any(r => r.StartDate.HasValue && r.StartDate.Value > DateTimeOffset.Now.AddDays(2)));
-
-        if (futurePlayout == null)
-        {
-            futurePlayout = new Playout
-            {
-                ChannelId = channel.Id,
-                PlayoutMode = ChannelPlayoutMode.Continuous,
-                DeliveryMode = PlayoutDeliveryMode.Loop,
-                ScheduleKind = PlayoutScheduleKind.Sequential,
-                CalendarMode = PlayoutCalendarMode.DatasEspecificas,
-                DaysToBuild = 2,
-                IsEnabled = false,
-                CalendarRules =
-                [
-                    new PlayoutCalendarRule
-                    {
-                        StartDate = DateTimeOffset.Now.AddDays(7),
-                        EndDate = DateTimeOffset.Now.AddDays(8)
-                    }
-                ]
-            };
-            await dbContext.Playouts.AddAsync(futurePlayout);
-            await dbContext.SaveChangesAsync();
-        }
-
-        var result = await mediator.Send(new UpdatePlayoutEnabledStatus(futurePlayout.Id, enabled));
-        return result.Match<IActionResult>(
-            _ => new OkObjectResult(new { playoutId = futurePlayout.Id, isEnabled = enabled }),
-            error => new BadRequestObjectResult(error.Value));
+        return maybeResult.Match<IActionResult>(
+            either => either.Match<IActionResult>(
+                response => new OkObjectResult(new { playoutId = response.PlayoutId, isEnabled = response.IsEnabled }),
+                error => new BadRequestObjectResult(error.Value)),
+            () => new NotFoundResult());
     }
 }

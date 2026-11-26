@@ -550,6 +550,19 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Map(Optional);
     }
 
+    public async Task<Option<Channel>> GetByNumberWithPlayoutsAndCalendarRules(
+        string number,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Include(c => c.Playouts)
+                .ThenInclude(p => p.CalendarRules)
+            .SingleOrDefaultAsync(c => c.Number == number, cancellationToken)
+            .Map(Optional);
+    }
+
     public async Task<List<string>> GetMirrorChannelNumbers(int sourceChannelId, CancellationToken cancellationToken)
     {
         await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);

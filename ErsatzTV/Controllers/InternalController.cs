@@ -16,16 +16,12 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Graphics;
-using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Security;
 using ErsatzTV.Extensions;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Scheduling;
 using Flurl;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Primitives;
 
 namespace ErsatzTV.Controllers;
@@ -37,25 +33,16 @@ public class InternalController : StreamingControllerBase
 {
     private readonly ILogger<InternalController> _logger;
     private readonly IMediator _mediator;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-    private readonly IDynamicPlayoutItemService _dynamicPlayoutItemService;
-    private readonly IPlayoutItemConverter _playoutItemConverter;
     private readonly IFileSystem _fileSystem;
 
     public InternalController(
         IGraphicsEngine graphicsEngine,
         IMediator mediator,
-        IDbContextFactory<TvContext> dbContextFactory,
-        IDynamicPlayoutItemService dynamicPlayoutItemService,
-        IPlayoutItemConverter playoutItemConverter,
         IFileSystem fileSystem,
         ILogger<InternalController> logger)
         : base(graphicsEngine, logger)
     {
         _mediator = mediator;
-        _dbContextFactory = dbContextFactory;
-        _dynamicPlayoutItemService = dynamicPlayoutItemService;
-        _playoutItemConverter = playoutItemConverter;
         _fileSystem = fileSystem;
         _logger = logger;
     }
@@ -429,35 +416,15 @@ public class InternalController : StreamingControllerBase
             return BadRequest();
         }
 
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Option<Channel> maybeChannel = await dbContext.Channels
-            .SingleOrDefaultAsync(c => c.Number == channelNumber[0], cancellationToken)
-            .Map(Optional);
+        Option<Core.Next.PlayoutItem> maybeNextPlayoutItem = await _mediator.Send(
+            new GetFallbackPlayoutJson(channelNumber[0], now),
+            cancellationToken);
 
-        foreach (var channel in maybeChannel)
+        foreach (Core.Next.PlayoutItem nextPlayoutItem in maybeNextPlayoutItem)
         {
-            Either<BaseError, PlayoutItemWithPath> maybePlayoutItem =
-                await _dynamicPlayoutItemService.CheckForFallback(
-                    dbContext,
-                    channel,
-                    now,
-                    cancellationToken);
-
-            foreach (var itemWithPath in maybePlayoutItem.RightToSeq())
-            {
-                Option<Core.Next.PlayoutItem> maybeNextPlayoutItem = await _playoutItemConverter.ToNext(
-                    channelNumber[0],
-                    itemWithPath.PlayoutItem,
-                    cancellationToken);
-
-                foreach (Core.Next.PlayoutItem nextPlayoutItem in maybeNextPlayoutItem)
-                {
-                    return Content(
-                        System.Text.Json.JsonSerializer.Serialize(nextPlayoutItem, Core.Next.Converter.Settings),
-                        "application/json");
-                }
-            }
-
+            return Content(
+                System.Text.Json.JsonSerializer.Serialize(nextPlayoutItem, Core.Next.Converter.Settings),
+                "application/json");
         }
 
         return NotFound();

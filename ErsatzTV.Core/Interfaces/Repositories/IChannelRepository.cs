@@ -53,6 +53,7 @@ public interface IChannelRepository
     Task<string> GetMediaItemTitle(int mediaItemId, CancellationToken cancellationToken);
     Task<Option<Channel>> GetWithPlayouts(int id, CancellationToken cancellationToken);
     Task<Option<Channel>> GetByNumberWithPlayouts(string number, CancellationToken cancellationToken);
+    Task<Option<Channel>> GetByNumberWithPlayoutsAndCalendarRules(string number, CancellationToken cancellationToken);
     Task<List<string>> GetMirrorChannelNumbers(int sourceChannelId, CancellationToken cancellationToken);
     Task<List<string>> GetNumbersByIds(IEnumerable<int> ids, CancellationToken cancellationToken);
     Task<Dictionary<int, string>> GetPlaylistNames(IEnumerable<int> ids, CancellationToken cancellationToken);
