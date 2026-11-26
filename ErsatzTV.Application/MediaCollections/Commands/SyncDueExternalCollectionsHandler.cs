@@ -1,14 +1,13 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.MediaCollections;
 
 public class SyncDueExternalCollectionsHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IMediaCollectionRepository mediaCollectionRepository,
     IMediator mediator,
     ILogger<SyncDueExternalCollectionsHandler> logger)
     : IRequestHandler<SyncDueExternalCollections, Either<BaseError, List<ExternalCollection>>>
@@ -17,10 +16,8 @@ public class SyncDueExternalCollectionsHandler(
         SyncDueExternalCollections request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        List<ExternalCollection> autoSyncCollections = await dbContext.ExternalCollections
-            .Where(e => e.AutoSync)
-            .ToListAsync(cancellationToken);
+        List<ExternalCollection> autoSyncCollections =
+            await mediaCollectionRepository.GetAutoSyncExternalCollections(cancellationToken);
 
         var results = new List<ExternalCollection>();
         DateTimeOffset now = DateTimeOffset.UtcNow;

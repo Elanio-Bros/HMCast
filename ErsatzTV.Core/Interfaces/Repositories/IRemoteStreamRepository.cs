@@ -15,4 +15,5 @@ public interface IRemoteStreamRepository
     Task<List<int>> DeleteByPath(LibraryPath libraryPath, string path, CancellationToken cancellationToken);
     Task<bool> AddTag(RemoteStreamMetadata metadata, Tag tag, CancellationToken cancellationToken);
     Task UpdateDefinition(RemoteStream remoteStream, CancellationToken cancellationToken);
+    Task<Option<RemoteStream>> GetById(int remoteStreamId, CancellationToken cancellationToken);
 }

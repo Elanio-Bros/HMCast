@@ -1,15 +1,14 @@
 ﻿using ErsatzTV.Application.MediaCards;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Search;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Search;
 
 public class QuerySearchIndexArtistsHandler(
     ISearchIndex searchIndex,
-    IDbContextFactory<TvContext> dbContextFactory)
+    ISearchRepository searchRepository)
     : IRequestHandler<QuerySearchIndexArtists, ArtistCardResultsViewModel>
 {
     public async Task<ArtistCardResultsViewModel> Handle(
@@ -23,16 +22,9 @@ public class QuerySearchIndexArtistsHandler(
             request.PageSize,
             cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         var ids = searchResult.Items.Map(i => i.Id).ToHashSet();
-        List<ArtistCardViewModel> items = await dbContext.ArtistMetadata
-            .AsNoTracking()
-            .Filter(am => ids.Contains(am.ArtistId))
-            .Include(am => am.Artist)
-            .Include(am => am.Artwork)
-            .OrderBy(am => am.SortTitle)
-            .ToListAsync(cancellationToken)
+        List<ArtistCardViewModel> items = await searchRepository
+            .GetArtistMetadataByIdsForCards(ids, cancellationToken)
             .Map(list => list.Map(ProjectToViewModel).ToList());
 
         return new ArtistCardResultsViewModel(searchResult.TotalCount, items, searchResult.PageMap);

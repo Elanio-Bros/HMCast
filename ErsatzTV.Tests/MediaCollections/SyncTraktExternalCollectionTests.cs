@@ -165,7 +165,7 @@ public class SyncTraktExternalCollectionTests
 
         var handler = new SyncTraktExternalCollectionHandler(
             _traktApiClient,
-            _contextFactory,
+            new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory),
             NullLogger<SyncTraktExternalCollectionHandler>.Instance);
 
         // 2. Act - Initial import (Create)

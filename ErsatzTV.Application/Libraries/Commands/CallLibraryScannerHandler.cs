@@ -5,8 +5,6 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -17,7 +15,6 @@ using ILogger = Microsoft.Extensions.Logging.ILogger;
 namespace ErsatzTV.Application.Libraries;
 
 public abstract class CallLibraryScannerHandler<TRequest>(
-    IDbContextFactory<TvContext> dbContextFactory,
     IConfigElementRepository configElementRepository,
     IRuntimeInfo runtimeInfo,
     ILogger logger)
@@ -92,7 +89,6 @@ public abstract class CallLibraryScannerHandler<TRequest>(
     }
 
     protected abstract Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         TRequest request,
         CancellationToken cancellationToken);
 
@@ -108,9 +104,7 @@ public abstract class CallLibraryScannerHandler<TRequest>(
 
             libraryRefreshInterval = Math.Clamp(libraryRefreshInterval, 0, 999_999);
 
-            await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-            (string libraryName, DateTimeOffset lastScan) = await GetLastScan(dbContext, request, cancellationToken);
+            (string libraryName, DateTimeOffset lastScan) = await GetLastScan(request, cancellationToken);
             if (!ScanIsRequired(lastScan, libraryRefreshInterval, request))
             {
                 return new ScanIsNotRequired();

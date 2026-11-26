@@ -11,9 +11,11 @@ using ErsatzTV.Application.MediaSources;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,7 @@ public class LibrariesHandlerTests
     private DbConnection _connection;
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
+    private ILibraryRepository _libraryRepository;
     private System.Threading.Channels.Channel<IScannerBackgroundServiceRequest> _scannerChannel;
     private IEntityLocker _entityLocker;
     private ISearchIndex _searchIndex;
@@ -52,6 +55,7 @@ public class LibrariesHandlerTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
+        _libraryRepository = new LibraryRepository(NSubstitute.Substitute.For<System.IO.Abstractions.IFileSystem>(), _contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -76,7 +80,7 @@ public class LibrariesHandlerTests
     [Test]
     public async Task Create_LocalLibrary_Should_Persist_And_Return_ViewModel()
     {
-        var handler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _contextFactory);
+        var handler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _libraryRepository);
         var request = new CreateLocalLibrary("Filmes de Teste", LibraryMediaKind.Movies, new List<string> { TestRootPath });
 
         Either<BaseError, LocalLibraryViewModel> result = await handler.Handle(request, CancellationToken.None);
@@ -102,13 +106,13 @@ public class LibrariesHandlerTests
     [Test]
     public async Task Update_LocalLibrary_Should_Modify_Name_And_Paths()
     {
-        var createHandler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _contextFactory);
+        var createHandler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _libraryRepository);
         var createRequest = new CreateLocalLibrary("Filmes Originais", LibraryMediaKind.Movies, new List<string> { TestRootPath });
         Either<BaseError, LocalLibraryViewModel> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         createResult.IsRight.ShouldBeTrue();
         int libraryId = createResult.RightToSeq().Head().Id;
 
-        var updateHandler = new UpdateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _searchIndex, _contextFactory);
+        var updateHandler = new UpdateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _searchIndex, _libraryRepository);
         var updateRequest = new UpdateLocalLibrary(
             libraryId,
             "Filmes Atualizados",
@@ -134,13 +138,13 @@ public class LibrariesHandlerTests
     [Test]
     public async Task Delete_LocalLibrary_Should_Remove_From_Database()
     {
-        var createHandler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _contextFactory);
+        var createHandler = new CreateLocalLibraryHandler(_scannerChannel.Writer, _entityLocker, _libraryRepository);
         var createRequest = new CreateLocalLibrary("Filmes Para Excluir", LibraryMediaKind.Movies, new List<string> { TestRootPath });
         Either<BaseError, LocalLibraryViewModel> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         createResult.IsRight.ShouldBeTrue();
         int libraryId = createResult.RightToSeq().Head().Id;
 
-        var deleteHandler = new DeleteLocalLibraryHandler(_contextFactory, _searchIndex);
+        var deleteHandler = new DeleteLocalLibraryHandler(_libraryRepository, _searchIndex);
         Either<BaseError, LanguageExt.Unit> deleteResult = await deleteHandler.Handle(new DeleteLocalLibrary(libraryId), CancellationToken.None);
 
         deleteResult.IsRight.ShouldBeTrue();

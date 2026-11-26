@@ -4,9 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Application.ScreenLayouts.Commands;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.ScreenLayouts.Queries;
 
@@ -21,22 +20,14 @@ public class ScreenLayoutDetailViewModel
 
 public record GetScreenLayoutsWithDetails : IRequest<List<ScreenLayoutDetailViewModel>>;
 
-public class GetScreenLayoutsWithDetailsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetScreenLayoutsWithDetailsHandler(IScreenLayoutRepository screenLayoutRepository)
     : IRequestHandler<GetScreenLayoutsWithDetails, List<ScreenLayoutDetailViewModel>>
 {
     public async Task<List<ScreenLayoutDetailViewModel>> Handle(
         GetScreenLayoutsWithDetails request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var layouts = await dbContext.ScreenLayouts
-            .AsNoTracking()
-            .Include(l => l.Elements)
-            .Include(l => l.Rules)
-            .OrderBy(l => l.Name)
-            .ToListAsync(cancellationToken);
-
+        List<ScreenLayout> layouts = await screenLayoutRepository.GetAllWithDetails(cancellationToken);
         return layouts.Select(Mapper.ProjectToViewModel).ToList();
     }
 }

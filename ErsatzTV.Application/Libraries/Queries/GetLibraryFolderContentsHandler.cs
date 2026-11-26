@@ -1,47 +1,40 @@
-using Dapper;
 using ErsatzTV.Application.MediaCards;
-using ErsatzTV.Application.Search;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Libraries;
 
-public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbContextFactory)
-    : QuerySearchIndexHandlerBase, IRequestHandler<GetLibraryFolderContents, LibraryFolderContentsViewModel>
+public class GetLibraryFolderContentsHandler(
+    ILibraryRepository libraryRepository,
+    IMediaSourceRepository mediaSourceRepository)
+    : IRequestHandler<GetLibraryFolderContents, LibraryFolderContentsViewModel>
 {
     public async Task<LibraryFolderContentsViewModel> Handle(
         GetLibraryFolderContents request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Library> maybeLibrary = await libraryRepository.GetLibraryWithPaths(request.LibraryId, cancellationToken);
 
-        Library library = await dbContext.Libraries
-            .AsNoTracking()
-            .Include(l => l.Paths)
-            .FirstOrDefaultAsync(l => l.Id == request.LibraryId, cancellationToken);
-
-        if (library == null)
+        if (maybeLibrary.IsNone)
         {
             return null;
         }
 
+        Library library = maybeLibrary.First();
+
         var libraryPathIds = library.Paths.Select(p => p.Id).ToList();
 
-        List<LibraryFolder> allFolders = await dbContext.LibraryFolders
-            .AsNoTracking()
-            .Where(f => libraryPathIds.Contains(f.LibraryPathId))
-            .ToListAsync(cancellationToken);
+        List<LibraryFolder> allFolders = await libraryRepository.GetLibraryFoldersByPathIds(
+            libraryPathIds,
+            cancellationToken);
 
         int totalItemsInLibrary = 0;
         try
         {
-            totalItemsInLibrary = await dbContext.Connection.QuerySingleAsync<int>(
-                @"SELECT COUNT(*) FROM MediaItem
-                      INNER JOIN LibraryPath LP on MediaItem.LibraryPathId = LP.Id
-                      WHERE LP.LibraryId = @LibraryId",
-                new { request.LibraryId });
+            totalItemsInLibrary = await libraryRepository.CountMediaItemsByLibrary(
+                request.LibraryId,
+                cancellationToken);
         }
         catch
         {
@@ -57,17 +50,9 @@ public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbCont
         {
             try
             {
-                var folderPairs = await dbContext.Connection.QueryAsync<(int LibraryFolderId, int MediaItemId)>(
-                    @"SELECT mf.LibraryFolderId, COALESCE(mv.OtherVideoId, mv.MovieId, mv.EpisodeId, mv.MusicVideoId, mv.SongId, mv.ImageId) AS MediaItemId
-                      FROM MediaFile mf
-                      INNER JOIN MediaVersion mv ON mf.MediaVersionId = mv.Id
-                      WHERE mf.LibraryFolderId IN @allFolderIds",
-                    new { allFolderIds });
-
-                directItemsByFolder = folderPairs
-                    .Where(p => p.MediaItemId > 0)
-                    .GroupBy(p => p.LibraryFolderId)
-                    .ToDictionary(g => g.Key, g => g.Select(p => p.MediaItemId).Distinct().ToList());
+                directItemsByFolder = await libraryRepository.GetDirectMediaItemIdsByFolder(
+                    allFolderIds,
+                    cancellationToken);
 
                 directCounts = directItemsByFolder.ToDictionary(k => k.Key, v => v.Value.Count);
             }
@@ -193,7 +178,12 @@ public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbCont
         if (currentFolderId.HasValue)
         {
             var folderSet = new System.Collections.Generic.HashSet<int> { currentFolderId.Value };
-            items = await LoadMediaItemsForFolders(dbContext, library.MediaKind, folderSet, cancellationToken);
+            items = await LoadMediaItemsForFolders(
+                libraryRepository,
+                mediaSourceRepository,
+                library.MediaKind,
+                folderSet,
+                cancellationToken);
         }
 
         return new LibraryFolderContentsViewModel(
@@ -211,13 +201,18 @@ public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbCont
     }
 
     public static async Task<List<MediaCardViewModel>> LoadMediaItemsForFolders(
-        TvContext dbContext,
+        ILibraryRepository libraryRepository,
+        IMediaSourceRepository mediaSourceRepository,
         LibraryMediaKind mediaKind,
         System.Collections.Generic.HashSet<int> folderIds,
         CancellationToken cancellationToken)
     {
-        Option<JellyfinMediaSource> maybeJellyfin = await GetJellyfin(dbContext, cancellationToken);
-        Option<EmbyMediaSource> maybeEmby = await GetEmby(dbContext, cancellationToken);
+        Option<JellyfinMediaSource> maybeJellyfin = await mediaSourceRepository
+            .GetAllJellyfin(cancellationToken)
+            .Map(list => list.HeadOrNone());
+        Option<EmbyMediaSource> maybeEmby = await mediaSourceRepository
+            .GetAllEmby(cancellationToken)
+            .Map(list => list.HeadOrNone());
 
         List<MediaCardViewModel> items = [];
 
@@ -227,13 +222,7 @@ public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbCont
             return items;
         }
 
-        // Query distinct media item IDs in these folders via Dapper (avoids SQLite APPLY translation error)
-        var itemIds = (await dbContext.Connection.QueryAsync<int>(
-            @"SELECT DISTINCT COALESCE(mv.OtherVideoId, mv.MovieId, mv.EpisodeId, mv.MusicVideoId, mv.SongId, mv.ImageId) AS MediaItemId
-              FROM MediaFile mf
-              INNER JOIN MediaVersion mv ON mf.MediaVersionId = mv.Id
-              WHERE mf.LibraryFolderId IN @folderList",
-            new { folderList })).ToList();
+        List<int> itemIds = await libraryRepository.GetDistinctMediaItemIdsInFolders(folderList, cancellationToken);
 
         if (itemIds.Count == 0)
         {
@@ -244,107 +233,37 @@ public class GetLibraryFolderContentsHandler(IDbContextFactory<TvContext> dbCont
         {
             case LibraryMediaKind.Movies:
             {
-                var movies = await dbContext.MovieMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(mm => itemIds.Contains(mm.MovieId))
-                    .Include(mm => mm.Artwork)
-                    .Include(mm => mm.Movie)
-                        .ThenInclude(m => m.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(mm => mm.SortTitle)
-                    .ToListAsync(cancellationToken);
-
+                List<MovieMetadata> movies = await libraryRepository.GetMoviesForFolderCards(itemIds, cancellationToken);
                 items.AddRange(movies.Select(m => ProjectToViewModel(m, maybeJellyfin, maybeEmby)));
                 break;
             }
             case LibraryMediaKind.Shows:
             {
-                var episodes = await dbContext.EpisodeMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(em => itemIds.Contains(em.EpisodeId))
-                    .Include(em => em.Artwork)
-                    .Include(em => em.Directors)
-                    .Include(em => em.Writers)
-                    .Include(em => em.Episode)
-                        .ThenInclude(e => e.Season)
-                        .ThenInclude(s => s.Show)
-                        .ThenInclude(s => s.ShowMetadata)
-                    .Include(em => em.Episode)
-                        .ThenInclude(e => e.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(em => em.Episode.Season.SeasonNumber)
-                    .ThenBy(em => em.EpisodeNumber)
-                    .ToListAsync(cancellationToken);
-
+                List<EpisodeMetadata> episodes = await libraryRepository.GetEpisodesForFolderCards(itemIds, cancellationToken);
                 items.AddRange(episodes.Select(e => ProjectToViewModel(e, maybeJellyfin, maybeEmby, false, string.Empty)));
                 break;
             }
             case LibraryMediaKind.OtherVideos:
             {
-                var otherVideos = await dbContext.OtherVideoMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(ovm => itemIds.Contains(ovm.OtherVideoId))
-                    .Include(ovm => ovm.Artwork)
-                    .Include(ovm => ovm.OtherVideo)
-                        .ThenInclude(ov => ov.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(ovm => ovm.SortTitle)
-                    .ToListAsync(cancellationToken);
-
+                List<OtherVideoMetadata> otherVideos = await libraryRepository.GetOtherVideosForFolderCards(itemIds, cancellationToken);
                 items.AddRange(otherVideos.Select(ProjectToViewModel));
                 break;
             }
             case LibraryMediaKind.MusicVideos:
             {
-                var musicVideos = await dbContext.MusicVideoMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(mvm => itemIds.Contains(mvm.MusicVideoId))
-                    .Include(mvm => mvm.Artwork)
-                    .Include(mvm => mvm.MusicVideo)
-                        .ThenInclude(mv => mv.Artist)
-                        .ThenInclude(a => a.ArtistMetadata)
-                    .Include(mvm => mvm.MusicVideo)
-                        .ThenInclude(mv => mv.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(mvm => mvm.SortTitle)
-                    .ToListAsync(cancellationToken);
-
+                List<MusicVideoMetadata> musicVideos = await libraryRepository.GetMusicVideosForFolderCards(itemIds, cancellationToken);
                 items.AddRange(musicVideos.Select(mv => ProjectToViewModel(mv, string.Empty)));
                 break;
             }
             case LibraryMediaKind.Songs:
             {
-                var songs = await dbContext.SongMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(sm => itemIds.Contains(sm.SongId))
-                    .Include(sm => sm.Artwork)
-                    .Include(sm => sm.Song)
-                        .ThenInclude(s => s.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(sm => sm.SortTitle)
-                    .ToListAsync(cancellationToken);
-
+                List<SongMetadata> songs = await libraryRepository.GetSongsForFolderCards(itemIds, cancellationToken);
                 items.AddRange(songs.Select(ProjectToViewModel));
                 break;
             }
             case LibraryMediaKind.Images:
             {
-                var images = await dbContext.ImageMetadata
-                    .AsNoTracking()
-                    .AsSplitQuery()
-                    .Where(im => itemIds.Contains(im.ImageId))
-                    .Include(im => im.Artwork)
-                    .Include(im => im.Image)
-                        .ThenInclude(i => i.MediaVersions)
-                        .ThenInclude(mv => mv.MediaFiles)
-                    .OrderBy(im => im.SortTitle)
-                    .ToListAsync(cancellationToken);
-
+                List<ImageMetadata> images = await libraryRepository.GetImagesForFolderCards(itemIds, cancellationToken);
                 items.AddRange(images.Select(ProjectToViewModel));
                 break;
             }

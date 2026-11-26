@@ -2,96 +2,21 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Extensions;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.MediaItems;
 
-public class GetMediaItemInfoHandler : IRequestHandler<GetMediaItemInfo, Either<BaseError, MediaItemInfo>>
+public class GetMediaItemInfoHandler(IMediaItemRepository mediaItemRepository)
+    : IRequestHandler<GetMediaItemInfo, Either<BaseError, MediaItemInfo>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public GetMediaItemInfoHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<Either<BaseError, MediaItemInfo>> Handle(
         GetMediaItemInfo request,
         CancellationToken cancellationToken)
     {
         try
         {
-            await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-            Option<MediaItemInfo> mediaItem = await dbContext.MediaItems
-                .AsNoTracking()
-                .AsSplitQuery()
-                .Include(i => i.LibraryPath)
-                .ThenInclude(lp => lp.Library)
-                .ThenInclude(l => l.MediaSource)
-                // TODO: support all media types here
-                .Include(i => (i as Movie).MovieMetadata)
-                .ThenInclude(mm => mm.Subtitles)
-                .Include(i => (i as Movie).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as Movie).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as Movie).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as Episode).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as Episode).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as Episode).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as Episode).EpisodeMetadata)
-                .ThenInclude(em => em.Subtitles)
-                .Include(i => (i as Episode).Season)
-                .ThenInclude(s => s.Show)
-                .ThenInclude(s => s.ShowMetadata)
-                .Include(i => (i as OtherVideo).OtherVideoMetadata)
-                .ThenInclude(ovm => ovm.Subtitles)
-                .Include(i => (i as OtherVideo).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as OtherVideo).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as OtherVideo).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as Image).ImageMetadata)
-                .ThenInclude(im => im.Subtitles)
-                .Include(i => (i as Image).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as Image).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as Image).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as RemoteStream).RemoteStreamMetadata)
-                .ThenInclude(rsm => rsm.Subtitles)
-                .Include(i => (i as RemoteStream).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as RemoteStream).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as RemoteStream).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as Song).SongMetadata)
-                .ThenInclude(sm => sm.Subtitles)
-                .Include(i => (i as Song).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as Song).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as Song).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as MusicVideo).MusicVideoMetadata)
-                .ThenInclude(mvm => mvm.Subtitles)
-                .Include(i => (i as MusicVideo).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(i => (i as MusicVideo).MediaVersions)
-                .ThenInclude(mv => mv.Chapters)
-                .Include(i => (i as MusicVideo).MediaVersions)
-                .ThenInclude(mv => mv.Streams)
-                .Include(i => (i as MusicVideo).Artist)
-                .ThenInclude(a => a.ArtistMetadata)
-                .SelectOneAsync(i => i.Id, i => i.Id == request.Id, cancellationToken)
+            Option<MediaItemInfo> mediaItem = await mediaItemRepository
+                .GetForInfo(request.Id, cancellationToken)
                 .MapT(Project);
 
             return mediaItem.ToEither<BaseError>(new UnableToLocateMediaItem());

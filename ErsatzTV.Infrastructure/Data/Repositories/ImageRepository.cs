@@ -4,6 +4,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
+using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -153,6 +154,130 @@ public class ImageRepository : IImageRepository
         catch (Exception ex)
         {
             return BaseError.New(ex.Message);
+        }
+    }
+
+    public async Task<List<ImageFolderInfo>> GetImageFolders(int? parentId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        List<LibraryFolder> folders = await dbContext.LibraryFolders
+            .AsNoTracking()
+            .Include(lf => lf.ImageFolderDuration)
+            .Filter(lf => lf.LibraryPath.Library.MediaKind == LibraryMediaKind.Images)
+            .Filter(lf => lf.ParentId == parentId)
+            .ToListAsync(cancellationToken);
+
+        var result = new List<ImageFolderInfo>();
+
+        foreach (LibraryFolder folder in folders)
+        {
+            int childCount = await dbContext.LibraryFolders
+                .AsNoTracking()
+                .CountAsync(lf => lf.ParentId == folder.Id, cancellationToken);
+
+            int imageCount = await dbContext.MediaFiles
+                .AsNoTracking()
+                .CountAsync(mf => mf.Path.StartsWith(folder.Path), cancellationToken);
+
+            result.Add(new ImageFolderInfo(folder, childCount, imageCount));
+        }
+
+        return result;
+    }
+
+    public async Task UpdateImageFolderDuration(
+        int libraryFolderId,
+        double? durationSeconds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        if (durationSeconds is null)
+        {
+            await dbContext.ImageFolderDurations
+                .Filter(ifd => ifd.LibraryFolderId == libraryFolderId)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+        else
+        {
+            Option<ImageFolderDuration> maybeExisting = await dbContext.ImageFolderDurations
+                .SelectOneAsync(ifd => ifd.LibraryFolderId, ifd => ifd.LibraryFolderId == libraryFolderId, cancellationToken);
+
+            if (maybeExisting.IsNone)
+            {
+                var entry = new ImageFolderDuration
+                {
+                    LibraryFolderId = libraryFolderId
+                };
+
+                maybeExisting = entry;
+
+                await dbContext.ImageFolderDurations.AddAsync(entry, cancellationToken);
+            }
+
+            foreach (ImageFolderDuration existing in maybeExisting)
+            {
+                existing.DurationSeconds = durationSeconds.Value;
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        Option<LibraryFolder> maybeFolder = await dbContext.LibraryFolders
+            .AsNoTracking()
+            .Include(lf => lf.ImageFolderDuration)
+            .SelectOneAsync(lf => lf.Id, lf => lf.Id == libraryFolderId, cancellationToken);
+
+        var queue = new Queue<(LibraryFolder LibraryFolder, double? ParentDuration)>();
+        foreach (LibraryFolder libraryFolder in maybeFolder)
+        {
+            LibraryFolder currentFolder = libraryFolder;
+
+            double? resolvedDuration = currentFolder.ImageFolderDuration?.DurationSeconds;
+            while (resolvedDuration is null && currentFolder?.ParentId is not null)
+            {
+                Option<LibraryFolder> maybeParent = await dbContext.LibraryFolders
+                    .AsNoTracking()
+                    .Include(lf => lf.ImageFolderDuration)
+                    .SelectOneAsync(lf => lf.Id, lf => lf.Id == currentFolder.ParentId, cancellationToken);
+
+                if (maybeParent.IsNone)
+                {
+                    currentFolder = null;
+                }
+
+                foreach (LibraryFolder parent in maybeParent)
+                {
+                    currentFolder = parent;
+                    resolvedDuration = currentFolder.ImageFolderDuration?.DurationSeconds;
+                }
+            }
+
+            queue.Enqueue((libraryFolder, resolvedDuration));
+        }
+
+        while (queue.Count > 0)
+        {
+            (LibraryFolder currentFolder, double? parentDuration) = queue.Dequeue();
+            double? effectiveDuration = currentFolder.ImageFolderDuration?.DurationSeconds ?? parentDuration;
+
+            await dbContext.ImageMetadata
+                .Filter(im =>
+                    im.Image.MediaVersions.Any(mv => mv.MediaFiles.Any(mf => mf.LibraryFolderId == currentFolder.Id)))
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(im => im.DurationSeconds, effectiveDuration),
+                    cancellationToken);
+
+            List<LibraryFolder> children = await dbContext.LibraryFolders
+                .AsNoTracking()
+                .Filter(lf => lf.ParentId == currentFolder.Id)
+                .Include(lf => lf.ImageFolderDuration)
+                .ToListAsync(cancellationToken);
+
+            foreach (LibraryFolder child in children)
+            {
+                queue.Enqueue((child, effectiveDuration));
+            }
         }
     }
 }

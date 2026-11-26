@@ -147,4 +147,13 @@ public class ArtistRepository : IArtistRepository
             .Filter(mv => mv.ArtistId == artistId)
             .ToListAsync();
     }
+
+    public async Task<List<Artist>> GetAllArtists(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Artists
+            .AsNoTracking()
+            .Include(a => a.ArtistMetadata)
+            .ToListAsync(cancellationToken);
+    }
 }

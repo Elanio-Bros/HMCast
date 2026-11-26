@@ -6,99 +6,44 @@ using System.Text;
 using CliWrap;
 using CliWrap.Buffered;
 using CliWrap.Builders;
-using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Security;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
 using Humanizer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Subtitles;
 
 [SuppressMessage("Security", "CA5351:Do Not Use Broken Cryptographic Algorithms")]
-public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem, ILogger logger)
+public abstract class ExtractEmbeddedSubtitlesHandlerBase(
+    IConfigElementRepository configElementRepository,
+    ISubtitleRepository subtitleRepository,
+    IFileSystem fileSystem,
+    ILogger logger)
 {
-    protected static Task<Validation<BaseError, string>> FFmpegPathMustExist(
-        TvContext dbContext,
+    protected IConfigElementRepository ConfigElementRepository => configElementRepository;
+    protected ISubtitleRepository SubtitleRepository => subtitleRepository;
+    protected Task<Validation<BaseError, string>> FFmpegPathMustExist(
         CancellationToken cancellationToken) =>
-        dbContext.ConfigElements.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
+        configElementRepository.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
             .FilterT(File.Exists)
             .Map(maybePath => maybePath.ToValidation<BaseError>("FFmpeg path does not exist on filesystem"));
 
-    protected static async Task<List<int>> GetMediaItemIdsWithTextSubtitles(
-        TvContext dbContext,
+    protected Task<List<int>> GetMediaItemIdsWithTextSubtitles(
         List<int> mediaItemIds,
-        CancellationToken cancellationToken)
-    {
-        var result = new List<int>();
-
-        try
-        {
-            List<int> episodeIds = await dbContext.EpisodeMetadata
-                .AsNoTracking()
-                .Filter(em => mediaItemIds.Contains(em.EpisodeId))
-                .Filter(em => em.Subtitles.Any(s => s.SubtitleKind == SubtitleKind.Embedded &&
-                                                    s.Codec != "hdmv_pgs_subtitle" && s.Codec != "dvd_subtitle" &&
-                                                    s.Codec != "dvdsub" &&
-                                                    s.Codec != "vobsub" && s.Codec != "pgssub" && s.Codec != "pgs"))
-                .Map(em => em.EpisodeId)
-                .ToListAsync(cancellationToken);
-            result.AddRange(episodeIds);
-
-            List<int> movieIds = await dbContext.MovieMetadata
-                .AsNoTracking()
-                .Filter(mm => mediaItemIds.Contains(mm.MovieId))
-                .Filter(mm => mm.Subtitles.Any(s => s.SubtitleKind == SubtitleKind.Embedded &&
-                                                    s.Codec != "hdmv_pgs_subtitle" && s.Codec != "dvd_subtitle" &&
-                                                    s.Codec != "dvdsub" &&
-                                                    s.Codec != "vobsub" && s.Codec != "pgssub" && s.Codec != "pgs"))
-                .Map(mm => mm.MovieId)
-                .ToListAsync(cancellationToken);
-            result.AddRange(movieIds);
-
-            List<int> musicVideoIds = await dbContext.MusicVideoMetadata
-                .AsNoTracking()
-                .Filter(mm => mediaItemIds.Contains(mm.MusicVideoId))
-                .Filter(mm => mm.Subtitles.Any(s => s.SubtitleKind == SubtitleKind.Embedded &&
-                                                    s.Codec != "hdmv_pgs_subtitle" && s.Codec != "dvd_subtitle" &&
-                                                    s.Codec != "dvdsub" &&
-                                                    s.Codec != "vobsub" && s.Codec != "pgssub" && s.Codec != "pgs"))
-                .Map(mm => mm.MusicVideoId)
-                .ToListAsync(cancellationToken);
-            result.AddRange(musicVideoIds);
-
-            List<int> otherVideoIds = await dbContext.OtherVideoMetadata
-                .AsNoTracking()
-                .Filter(ovm => mediaItemIds.Contains(ovm.OtherVideoId))
-                .Filter(ovm => ovm.Subtitles.Any(s => s.SubtitleKind == SubtitleKind.Embedded &&
-                                                      s.Codec != "hdmv_pgs_subtitle" && s.Codec != "dvd_subtitle" &&
-                                                      s.Codec != "dvdsub" &&
-                                                      s.Codec != "vobsub" && s.Codec != "pgssub" && s.Codec != "pgs"))
-                .Map(ovm => ovm.OtherVideoId)
-                .ToListAsync(cancellationToken);
-            result.AddRange(otherVideoIds);
-        }
-        catch (Exception ex) when (ex is TaskCanceledException or OperationCanceledException)
-        {
-            // do nothing
-        }
-
-        return result;
-    }
+        CancellationToken cancellationToken) =>
+        subtitleRepository.GetMediaItemIdsWithTextSubtitles(mediaItemIds, cancellationToken);
 
     protected async Task<bool> ExtractSubtitles(
-        TvContext dbContext,
         int mediaItemId,
         string ffmpegPath,
         CancellationToken cancellationToken)
     {
         bool extractedAnything = false;
 
-        foreach (MediaItem mediaItem in await GetMediaItem(dbContext, mediaItemId, cancellationToken))
+        foreach (MediaItem mediaItem in await subtitleRepository.GetMediaItemWithSubtitles(mediaItemId, cancellationToken))
         {
             foreach (List<Subtitle> allSubtitles in GetSubtitles(mediaItem))
             {
@@ -129,7 +74,7 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
                     continue;
                 }
 
-                string mediaItemPath = await GetMediaItemPath(dbContext, mediaItem);
+                string mediaItemPath = await GetMediaItemPath(mediaItem);
 
                 ArgumentsBuilder args = new ArgumentsBuilder()
                     .Add("-nostdin")
@@ -185,9 +130,7 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
                                 break;
                         }
 
-                        await dbContext.Connection.ExecuteAsync(
-                            "UPDATE `Subtitle` SET `IsExtracted` = 1, `Path` = @Path WHERE `Id` = @SubtitleId",
-                            new { SubtitleId = subtitle.Subtitle.Id, Path = subtitle.OutputPath });
+                        await subtitleRepository.MarkSubtitleExtracted(subtitle.Subtitle.Id, subtitle.OutputPath);
                     }
 
                     logger.LogDebug(
@@ -211,14 +154,13 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
     }
 
     protected async Task<bool> ExtractFonts(
-        TvContext dbContext,
         int mediaItemId,
         string ffmpegPath,
         CancellationToken cancellationToken)
     {
         bool extractedAnything = false;
 
-        foreach (MediaItem mediaItem in await GetMediaItem(dbContext, mediaItemId, cancellationToken))
+        foreach (MediaItem mediaItem in await subtitleRepository.GetMediaItemWithSubtitles(mediaItemId, cancellationToken))
         {
             MediaVersion headVersion = mediaItem.GetHeadVersion();
             var attachments = headVersion.Streams
@@ -244,7 +186,7 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
                     continue;
                 }
 
-                string mediaItemPath = await GetMediaItemPath(dbContext, mediaItem);
+                string mediaItemPath = await GetMediaItemPath(mediaItem);
 
                 var arguments =
                     $"-nostdin -hide_banner -dump_attachment:t:{attachmentIndex} \"\" -i \"{mediaItemPath}\" -y";
@@ -276,39 +218,7 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
     }
 
 
-    private static async Task<Option<MediaItem>> GetMediaItem(
-        TvContext dbContext,
-        int mediaItemId,
-        CancellationToken cancellationToken) =>
-        await dbContext.MediaItems
-            .AsNoTracking()
-            .Include(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as Episode).EpisodeMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .Include(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as Movie).MovieMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .Include(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .Include(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as OtherVideo).OtherVideoMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .SelectOneAsync(e => e.Id, e => e.Id == mediaItemId, cancellationToken);
-
-    private static async Task<string> GetMediaItemPath(TvContext dbContext, MediaItem mediaItem)
+    private async Task<string> GetMediaItemPath(MediaItem mediaItem)
     {
         DateTimeOffset exp = DateTimeOffset.Now + TimeSpan.FromHours(1);
 
@@ -318,13 +228,7 @@ public abstract class ExtractEmbeddedSubtitlesHandlerBase(IFileSystem fileSystem
         switch (file)
         {
             case PlexMediaFile pmf:
-                Option<int> maybeId = await dbContext.Connection.QuerySingleOrDefaultAsync<int>(
-                        @"SELECT PMS.Id FROM PlexMediaSource PMS
-                  INNER JOIN Library L on PMS.Id = L.MediaSourceId
-                  INNER JOIN LibraryPath LP on L.Id = LP.LibraryId
-                  WHERE LP.Id = @LibraryPathId",
-                        new { mediaItem.LibraryPathId })
-                    .Map(Optional);
+                Option<int> maybeId = await subtitleRepository.GetPlexMediaSourceIdForLibraryPath(mediaItem.LibraryPathId);
 
                 foreach (int plexMediaSourceId in maybeId)
                 {

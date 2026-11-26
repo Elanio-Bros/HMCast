@@ -1,23 +1,15 @@
-﻿using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.MediaCollections.Mapper;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class GetAllCollectionsHandler : IRequestHandler<GetAllCollections, List<MediaCollectionViewModel>>
+public class GetAllCollectionsHandler(IMediaCollectionRepository mediaCollectionRepository)
+    : IRequestHandler<GetAllCollections, List<MediaCollectionViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public GetAllCollectionsHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<List<MediaCollectionViewModel>> Handle(
         GetAllCollections request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Collections
-            .ToListAsync(cancellationToken)
+        CancellationToken cancellationToken) =>
+        await mediaCollectionRepository
+            .GetAllCollections(cancellationToken)
             .Map(list => list.Map(ProjectToViewModel).ToList());
-    }
 }

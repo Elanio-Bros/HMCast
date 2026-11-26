@@ -1,27 +1,20 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Artworks;
 
-public class GetArtworkHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetArtworkHandler(IArtworkRepository artworkRepository)
     : IRequestHandler<GetArtwork, Either<BaseError, Artwork>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory = dbContextFactory;
-
     public async Task<Either<BaseError, Artwork>> Handle(
         GetArtwork request,
         CancellationToken cancellationToken)
     {
         try
         {
-            await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-            Option<Artwork> artwork = await dbContext.Artwork
-                .AsNoTracking()
-                .SelectOneAsync(a => a.Id, a => a.Id == request.Id, cancellationToken)
+            Option<Artwork> artwork = await artworkRepository
+                .GetArtwork(request.Id, cancellationToken)
                 .MapT(Project);
 
             return artwork.ToEither(BaseError.New("Artwork not found"));

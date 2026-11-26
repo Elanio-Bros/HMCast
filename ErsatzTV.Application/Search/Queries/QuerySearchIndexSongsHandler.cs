@@ -1,13 +1,12 @@
 ﻿using ErsatzTV.Application.MediaCards;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Search;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Search;
 
-public class QuerySearchIndexSongsHandler(ISearchIndex searchIndex, IDbContextFactory<TvContext> dbContextFactory)
+public class QuerySearchIndexSongsHandler(ISearchIndex searchIndex, ISearchRepository searchRepository)
     : IRequestHandler<QuerySearchIndexSongs, SongCardResultsViewModel>
 {
     public async Task<SongCardResultsViewModel> Handle(
@@ -21,19 +20,9 @@ public class QuerySearchIndexSongsHandler(ISearchIndex searchIndex, IDbContextFa
             request.PageSize,
             cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         var ids = searchResult.Items.Map(i => i.Id).ToHashSet();
-        List<SongCardViewModel> items = await dbContext.SongMetadata
-            .AsNoTracking()
-            .Filter(ovm => ids.Contains(ovm.SongId))
-            .Include(ovm => ovm.Song)
-            .Include(ovm => ovm.Artwork)
-            .Include(sm => sm.Song)
-            .ThenInclude(s => s.MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .OrderBy(ovm => ovm.SortTitle)
-            .ToListAsync(cancellationToken)
+        List<SongCardViewModel> items = await searchRepository
+            .GetSongMetadataByIdsForCards(ids, cancellationToken)
             .Map(list => list.Map(ProjectToViewModel).ToList());
 
         return new SongCardResultsViewModel(searchResult.TotalCount, items, searchResult.PageMap);

@@ -8,9 +8,11 @@ using ErsatzTV.Application.ScreenLayouts;
 using ErsatzTV.Application.ScreenLayouts.Commands;
 using ErsatzTV.Application.ScreenLayouts.Queries;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +29,7 @@ public class ScreenLayoutHandlerTests
     private DbConnection _connection;
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
+    private IScreenLayoutRepository _repository;
     private ICustomPageRenderer _customPageRenderer;
 
     [SetUp]
@@ -44,6 +47,7 @@ public class ScreenLayoutHandlerTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
+        _repository = new ScreenLayoutRepository(_contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -101,7 +105,7 @@ public class ScreenLayoutHandlerTests
         };
 
         var command = new SaveScreenLayout(0, "Layout Principal", "16:9", elements, rules);
-        var handler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer);
+        var handler = new SaveScreenLayoutHandler(_repository, _customPageRenderer);
 
         Either<Core.BaseError, int> result = await handler.Handle(command, CancellationToken.None);
 
@@ -156,7 +160,7 @@ public class ScreenLayoutHandlerTests
         };
 
         var command = new SaveScreenLayout(0, "Layout com HTML", "16:9", elements);
-        var handler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer);
+        var handler = new SaveScreenLayoutHandler(_repository, _customPageRenderer);
 
         Either<Core.BaseError, int> result = await handler.Handle(command, CancellationToken.None);
 
@@ -172,7 +176,7 @@ public class ScreenLayoutHandlerTests
     public async Task Create_ScreenLayout_With_Empty_Name_Should_Return_Error()
     {
         var command = new SaveScreenLayout(0, "   ");
-        var handler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer);
+        var handler = new SaveScreenLayoutHandler(_repository, _customPageRenderer);
 
         Either<Core.BaseError, int> result = await handler.Handle(command, CancellationToken.None);
 
@@ -182,11 +186,11 @@ public class ScreenLayoutHandlerTests
     [Test]
     public async Task GetScreenLayouts_Should_Return_All_Layouts()
     {
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         await saveHandler.Handle(new SaveScreenLayout(0, "Layout B", "16:9"), CancellationToken.None);
         await saveHandler.Handle(new SaveScreenLayout(0, "Layout A", "4:3"), CancellationToken.None);
 
-        var queryHandler = new GetScreenLayoutsHandler(_contextFactory);
+        var queryHandler = new GetScreenLayoutsHandler(_repository);
         List<ScreenLayoutViewModel> layouts = await queryHandler.Handle(new GetScreenLayouts(), CancellationToken.None);
 
         layouts.Count.ShouldBe(2);
@@ -213,11 +217,11 @@ public class ScreenLayoutHandlerTests
             }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         var saveResult = await saveHandler.Handle(new SaveScreenLayout(0, "Layout Jornal", "16:9", elements), CancellationToken.None);
         saveResult.IsRight.ShouldBeTrue();
 
-        var queryHandler = new GetScreenLayoutsWithDetailsHandler(_contextFactory);
+        var queryHandler = new GetScreenLayoutsWithDetailsHandler(_repository);
         List<ScreenLayoutDetailViewModel> details = await queryHandler.Handle(new GetScreenLayoutsWithDetails(), CancellationToken.None);
 
         details.Count.ShouldBe(1);
@@ -240,11 +244,11 @@ public class ScreenLayoutHandlerTests
             }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         var saveResult = await saveHandler.Handle(new SaveScreenLayout(0, "Layout Especial", "4:3", elements), CancellationToken.None);
         int layoutId = saveResult.RightToSeq().Head();
 
-        var queryHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var queryHandler = new GetScreenLayoutByIdHandler(_repository);
         Option<ScreenLayoutDetailViewModel> queryResult = await queryHandler.Handle(new GetScreenLayoutById(layoutId), CancellationToken.None);
 
         queryResult.IsSome.ShouldBeTrue();
@@ -260,7 +264,7 @@ public class ScreenLayoutHandlerTests
     [Test]
     public async Task GetScreenLayoutById_Should_Return_None_When_NotFound()
     {
-        var queryHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var queryHandler = new GetScreenLayoutByIdHandler(_repository);
         Option<ScreenLayoutDetailViewModel> queryResult = await queryHandler.Handle(new GetScreenLayoutById(9999), CancellationToken.None);
 
         queryResult.IsNone.ShouldBeTrue();
@@ -274,7 +278,7 @@ public class ScreenLayoutHandlerTests
             new() { Name = "Elemento Antigo", ElementType = ScreenLayoutElementType.Text, TextContent = "Antigo" }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         var saveResult = await saveHandler.Handle(new SaveScreenLayout(0, "Layout Inicial", "16:9", initialElements), CancellationToken.None);
         int layoutId = saveResult.RightToSeq().Head();
 
@@ -290,7 +294,7 @@ public class ScreenLayoutHandlerTests
         updateResult.IsRight.ShouldBeTrue();
         updateResult.RightToSeq().Head().ShouldBe(layoutId);
 
-        var queryHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var queryHandler = new GetScreenLayoutByIdHandler(_repository);
         Option<ScreenLayoutDetailViewModel> queryResult = await queryHandler.Handle(new GetScreenLayoutById(layoutId), CancellationToken.None);
 
         queryResult.IsSome.ShouldBeTrue();
@@ -306,8 +310,8 @@ public class ScreenLayoutHandlerTests
     [Test]
     public async Task AspectRatio_Save_And_Update_Should_Persist_Correctly()
     {
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
-        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_repository);
 
         // 1. Salvar layout com AspectRatio = "4:3"
         var saveResult = await saveHandler.Handle(
@@ -364,11 +368,11 @@ public class ScreenLayoutHandlerTests
             }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         var saveResult = await saveHandler.Handle(new SaveScreenLayout(0, "Para Deletar", "16:9", elements, rules), CancellationToken.None);
         int layoutId = saveResult.RightToSeq().Head();
 
-        var deleteHandler = new DeleteScreenLayoutHandler(_contextFactory);
+        var deleteHandler = new DeleteScreenLayoutHandler(_repository);
         var deleteResult = await deleteHandler.Handle(new DeleteScreenLayout(layoutId), CancellationToken.None);
 
         deleteResult.IsRight.ShouldBeTrue();
@@ -433,13 +437,13 @@ public class ScreenLayoutHandlerTests
             }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory);
+        var saveHandler = new SaveScreenLayoutHandler(_repository);
         var originalResult = await saveHandler.Handle(
             new SaveScreenLayout(0, "Layout Original", "16:9", elements, rules),
             CancellationToken.None);
         int originalId = originalResult.RightToSeq().Head();
 
-        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_repository);
         var originalDetailOpt = await getByIdHandler.Handle(new GetScreenLayoutById(originalId), CancellationToken.None);
         originalDetailOpt.IsSome.ShouldBeTrue();
         var originalDetail = originalDetailOpt.Match(v => v, () => throw new Exception("Expected some"));
@@ -554,7 +558,7 @@ public class ScreenLayoutHandlerTests
             }
         };
 
-        var saveHandler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer);
+        var saveHandler = new SaveScreenLayoutHandler(_repository, _customPageRenderer);
         var saveResult = await saveHandler.Handle(
             new SaveScreenLayout(0, "Layout Completo 4 Tipos", "16:9", elements),
             CancellationToken.None);
@@ -563,7 +567,7 @@ public class ScreenLayoutHandlerTests
         int layoutId = saveResult.RightToSeq().Head();
         layoutId.ShouldBeGreaterThan(0);
 
-        var getByIdHandler = new GetScreenLayoutByIdHandler(_contextFactory);
+        var getByIdHandler = new GetScreenLayoutByIdHandler(_repository);
         var resultOpt = await getByIdHandler.Handle(new GetScreenLayoutById(layoutId), CancellationToken.None);
 
         resultOpt.IsSome.ShouldBeTrue();
@@ -678,7 +682,7 @@ public class ScreenLayoutHandlerTests
             await db.SaveChangesAsync();
         }
 
-        var handler = new GetScreenLayoutMediaAssetsHandler(_contextFactory);
+        var handler = new GetScreenLayoutMediaAssetsHandler(_repository);
 
         // Todos os assets
         List<ScreenLayoutMediaAssetItem> allAssets = await handler.Handle(

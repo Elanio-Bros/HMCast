@@ -1,24 +1,16 @@
 using ErsatzTV.Application.MediaCollections;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.MediaCollections.Mapper;
 
 namespace ErsatzTV.Application.Search;
 
-public class SearchSmartCollectionsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class SearchSmartCollectionsHandler(ISearchRepository searchRepository)
     : IRequestHandler<SearchSmartCollections, List<SmartCollectionViewModel>>
 {
     public async Task<List<SmartCollectionViewModel>> Handle(
         SearchSmartCollections request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.SmartCollections
-            .AsNoTracking()
-            .Where(sc => EF.Functions.Like(sc.Name, $"%{request.Query}%"))
-            .OrderBy(sc => sc.Name)
-            .Take(10)
-            .ToListAsync(cancellationToken)
+        CancellationToken cancellationToken) =>
+        await searchRepository
+            .SearchSmartCollections(request.Query, cancellationToken)
             .Map(list => list.Map(ProjectToViewModel).ToList());
-    }
 }

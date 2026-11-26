@@ -1,16 +1,15 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using ErsatzTV.Application.MediaItems;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Search;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Search;
 
 namespace ErsatzTV.Application.Search;
 
 public class SearchTelevisionSeasonsHandler(
     ISearchIndex searchIndex,
-    IDbContextFactory<TvContext> dbContextFactory)
+    ISearchRepository searchRepository)
     : SearchUsingSearchIndexHandler(searchIndex),
         IRequestHandler<SearchTelevisionSeasons, List<NamedMediaItemViewModel>>
 {
@@ -18,17 +17,10 @@ public class SearchTelevisionSeasonsHandler(
         SearchTelevisionSeasons request,
         CancellationToken cancellationToken)
     {
-        ImmutableHashSet<int> ids = await Search(LuceneSearchIndex.SeasonType, request.Query, cancellationToken);
+        ImmutableHashSet<int> ids = await Search(SearchIndexConstants.SeasonType, request.Query, cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.SeasonMetadata
-            .TagWithCallSite()
-            .AsNoTracking()
-            .Include(s => s.Season)
-            .ThenInclude(s => s.Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .Where(sm => ids.Contains(sm.SeasonId))
-            .ToListAsync(cancellationToken)
+        return await searchRepository
+            .GetSeasonMetadataByIds(ids, cancellationToken)
             .Map(list => list.Map(sm => new TelevisionSeason(
                     sm.SeasonId,
                     sm.Season.Show.ShowMetadata.HeadOrNone().Match(s => s.Title, string.Empty),

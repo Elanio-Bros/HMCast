@@ -176,4 +176,12 @@ public class RemoteStreamRepository(
             return BaseError.New(ex.Message);
         }
     }
+
+    public async Task<Option<RemoteStream>> GetById(int remoteStreamId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.RemoteStreams
+            .AsNoTracking()
+            .SelectOneAsync(rs => rs.Id, rs => rs.Id == remoteStreamId, cancellationToken);
+    }
 }

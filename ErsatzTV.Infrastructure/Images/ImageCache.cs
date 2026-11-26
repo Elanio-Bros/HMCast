@@ -25,6 +25,8 @@ public class ImageCache(IFileSystem fileSystem, ILocalFileSystem localFileSystem
         return Convert.ToBase64String(bytes).Replace("+", "_").Replace("/", "-").Replace("=", "");
     }
 
+    string IImageCache.GetBlurHashFileName(string blurHash) => GetBlurHashFileName(blurHash);
+
     public async Task<Either<BaseError, string>> SaveArtworkToCache(Stream stream, ArtworkKind artworkKind)
     {
         try

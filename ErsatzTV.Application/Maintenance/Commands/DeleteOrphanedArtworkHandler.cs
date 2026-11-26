@@ -5,16 +5,12 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Images;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Images;
 using Humanizer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Maintenance;
 
 public class DeleteOrphanedArtworkHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
     IArtworkRepository artworkRepository,
     IFileSystem fileSystem,
     IImageCache imageCache,
@@ -74,29 +70,20 @@ public class DeleteOrphanedArtworkHandler(
     private async Task<System.Collections.Generic.HashSet<string>> CleanUpFileSystem(
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         System.Collections.Generic.HashSet<string> validFiles = [];
         System.Collections.Generic.HashSet<string> cacheFiles = [];
 
         var lastId = 0;
         while (true)
         {
-            List<MinimalArtwork> result = await dbContext.Artwork
-                .TagWithCallSite()
-                .AsNoTracking()
-                .Where(a => a.Id > lastId)
-                .OrderBy(a => a.Id)
-                .Take(1000)
-                .Select(a => new MinimalArtwork(a.Id, a.Path, a.BlurHash43, a.BlurHash54, a.BlurHash64))
-                .ToListAsync(cancellationToken);
+            List<ArtworkCacheInfo> result = await artworkRepository.GetArtworkBatch(lastId, 1000, cancellationToken);
 
             if (result.Count == 0)
             {
                 break;
             }
 
-            foreach (MinimalArtwork artwork in result)
+            foreach (ArtworkCacheInfo artwork in result)
             {
                 if (!string.IsNullOrWhiteSpace(artwork.Path) && !artwork.Path.Contains('/'))
                 {
@@ -105,17 +92,17 @@ public class DeleteOrphanedArtworkHandler(
 
                 if (!string.IsNullOrWhiteSpace(artwork.BlurHash43))
                 {
-                    validFiles.Add(ImageCache.GetBlurHashFileName(artwork.BlurHash43));
+                    validFiles.Add(imageCache.GetBlurHashFileName(artwork.BlurHash43));
                 }
 
                 if (!string.IsNullOrWhiteSpace(artwork.BlurHash54))
                 {
-                    validFiles.Add(ImageCache.GetBlurHashFileName(artwork.BlurHash54));
+                    validFiles.Add(imageCache.GetBlurHashFileName(artwork.BlurHash54));
                 }
 
                 if (!string.IsNullOrWhiteSpace(artwork.BlurHash64))
                 {
-                    validFiles.Add(ImageCache.GetBlurHashFileName(artwork.BlurHash64));
+                    validFiles.Add(imageCache.GetBlurHashFileName(artwork.BlurHash64));
                 }
             }
 
@@ -206,8 +193,6 @@ public class DeleteOrphanedArtworkHandler(
         System.Collections.Generic.HashSet<string> cacheFiles,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         // artwork is deduplicated by source, so one cache file can serve many rows
         System.Collections.Generic.HashSet<string> restoredPaths = [];
 
@@ -217,21 +202,14 @@ public class DeleteOrphanedArtworkHandler(
         var lastId = 0;
         while (true)
         {
-            List<MissingArtwork> result = await dbContext.Artwork
-                .TagWithCallSite()
-                .AsNoTracking()
-                .Where(a => a.Id > lastId)
-                .OrderBy(a => a.Id)
-                .Take(1000)
-                .Select(a => new MissingArtwork(a.Id, a.Path, a.ArtworkKind, a.SourcePath))
-                .ToListAsync(cancellationToken);
+            List<ArtworkCacheInfo> result = await artworkRepository.GetArtworkBatch(lastId, 1000, cancellationToken);
 
             if (result.Count == 0)
             {
                 break;
             }
 
-            foreach (MissingArtwork artwork in result)
+            foreach (ArtworkCacheInfo artwork in result)
             {
                 if (string.IsNullOrWhiteSpace(artwork.Path) || artwork.Path.Contains('/'))
                 {
@@ -280,11 +258,10 @@ public class DeleteOrphanedArtworkHandler(
                     if (!string.Equals(cacheName, artwork.Path, StringComparison.Ordinal))
                     {
                         string stalePath = artwork.Path;
-                        int repointed = await dbContext.Artwork
-                            .Where(a => a.Path == stalePath)
-                            .ExecuteUpdateAsync(
-                                s => s.SetProperty(a => a.Path, cacheName),
-                                cancellationToken);
+                        int repointed = await artworkRepository.RepointArtworkPath(
+                            stalePath,
+                            cacheName,
+                            cancellationToken);
 
                         logger.LogDebug(
                             "Repointed {Count} artwork rows from {StalePath} to {Path}",
@@ -310,13 +287,4 @@ public class DeleteOrphanedArtworkHandler(
     }
 
     private bool IsImageFile(string path) => ImageFileExtensions.Contains(fileSystem.Path.GetExtension(path));
-
-    private sealed record MinimalArtwork(
-        int Id,
-        string Path,
-        string BlurHash43,
-        string BlurHash54,
-        string BlurHash64);
-
-    private sealed record MissingArtwork(int Id, string Path, ArtworkKind Kind, string SourcePath);
 }

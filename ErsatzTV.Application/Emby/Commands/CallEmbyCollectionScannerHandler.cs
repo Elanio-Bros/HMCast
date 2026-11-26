@@ -6,9 +6,6 @@ using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Emby;
@@ -16,19 +13,20 @@ namespace ErsatzTV.Application.Emby;
 public class CallEmbyCollectionScannerHandler : CallLibraryScannerHandler<SynchronizeEmbyCollections>,
     IRequestHandler<SynchronizeEmbyCollections, Either<BaseError, Unit>>
 {
+    private readonly IMediaSourceRepository _mediaSourceRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallEmbyCollectionScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaSourceRepository mediaSourceRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallEmbyCollectionScannerHandler> logger) : base(
-        dbContextFactory,
         configElementRepository,
         runtimeInfo,
         logger)
     {
+        _mediaSourceRepository = mediaSourceRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -50,12 +48,11 @@ public class CallEmbyCollectionScannerHandler : CallLibraryScannerHandler<Synchr
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         SynchronizeEmbyCollections request,
         CancellationToken cancellationToken)
     {
-        DateTime minDateTime = await dbContext.EmbyMediaSources
-            .SelectOneAsync(l => l.Id, l => l.Id == request.EmbyMediaSourceId, cancellationToken)
+        DateTime minDateTime = await _mediaSourceRepository
+            .GetEmby(request.EmbyMediaSourceId, cancellationToken)
             .Match(l => l.LastCollectionsScan ?? SystemTime.MinValueUtc, () => SystemTime.MaxValueUtc);
 
         return new Tuple<string, DateTimeOffset>(string.Empty, new DateTimeOffset(minDateTime, TimeSpan.Zero));

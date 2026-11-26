@@ -11,8 +11,6 @@ using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Capabilities;
 using ErsatzTV.Core.FFmpeg.Engine.Capabilities.Qsv;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using ErsatzTV.Core.FFmpeg;
 
@@ -21,7 +19,7 @@ namespace ErsatzTV.Application.Troubleshooting.Queries;
 public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingInfo, TroubleshootingInfo>
 {
     private readonly IConfigElementRepository _configElementRepository;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly ITroubleshootingRepository _troubleshootingRepository;
     private readonly IHardwareCapabilitiesFactory _hardwareCapabilitiesFactory;
     private readonly IHealthCheckService _healthCheckService;
     private readonly IMemoryCache _memoryCache;
@@ -29,7 +27,7 @@ public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingI
     private readonly IRuntimeInfo _runtimeInfo;
 
     public GetTroubleshootingInfoHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        ITroubleshootingRepository troubleshootingRepository,
         IHealthCheckService healthCheckService,
         IHardwareCapabilitiesFactory hardwareCapabilitiesFactory,
         IConfigElementRepository configElementRepository,
@@ -37,7 +35,7 @@ public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingI
         IMemoryCache memoryCache,
         IMediator mediator)
     {
-        _dbContextFactory = dbContextFactory;
+        _troubleshootingRepository = troubleshootingRepository;
         _healthCheckService = healthCheckService;
         _hardwareCapabilitiesFactory = hardwareCapabilitiesFactory;
         _configElementRepository = configElementRepository;
@@ -63,16 +61,10 @@ public class GetTroubleshootingInfoHandler : IRequestHandler<GetTroubleshootingI
 
         FFmpegSettingsViewModel ffmpegSettings = await _mediator.Send(new GetFFmpegSettings(), cancellationToken);
 
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        List<Channel> channels = await _troubleshootingRepository.GetAllChannels(cancellationToken);
 
-        List<Channel> channels = await dbContext.Channels
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        List<FFmpegProfile> ffmpegProfiles = await dbContext.FFmpegProfiles
-            .AsNoTracking()
-            .Include(p => p.Resolution)
-            .ToListAsync(cancellationToken);
+        List<FFmpegProfile> ffmpegProfiles =
+            await _troubleshootingRepository.GetAllFFmpegProfilesWithResolution(cancellationToken);
 
         bool aviSynthDemuxer = false;
         bool aviSynthInstalled = false;

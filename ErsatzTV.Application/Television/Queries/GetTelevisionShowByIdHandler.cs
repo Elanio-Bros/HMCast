@@ -1,15 +1,12 @@
 ﻿using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.Television.Mapper;
 
 namespace ErsatzTV.Application.Television;
 
 public class GetTelevisionShowByIdHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    ITelevisionRepository televisionRepository,
     ISearchRepository searchRepository,
     ILanguageCodeService languageCodeService,
     IMediaSourceRepository mediaSourceRepository)
@@ -19,26 +16,7 @@ public class GetTelevisionShowByIdHandler(
         GetTelevisionShowById request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<Show> maybeShow = await dbContext.Shows
-            .AsNoTracking()
-            .Include(s => s.LibraryPath)
-            .ThenInclude(s => s.Library)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Genres)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Tags)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Studios)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Actors)
-            .ThenInclude(a => a.Artwork)
-            .Include(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Guids)
-            .SelectOneAsync(s => s.Id, s => s.Id == request.Id, cancellationToken);
+        Option<Show> maybeShow = await televisionRepository.GetShow(request.Id, cancellationToken);
 
         foreach (Show show in maybeShow)
         {

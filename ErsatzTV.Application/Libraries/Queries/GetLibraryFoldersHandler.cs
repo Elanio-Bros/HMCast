@@ -7,34 +7,26 @@ using ErsatzTV.Core.Comparison;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Libraries;
 
 public class GetLibraryFoldersHandler : IRequestHandler<GetLibraryFolders, List<string>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly ILibraryRepository _libraryRepository;
     private readonly IMediaCollectionRepository _mediaCollectionRepository;
 
     public GetLibraryFoldersHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        ILibraryRepository libraryRepository,
         IMediaCollectionRepository mediaCollectionRepository)
     {
-        _dbContextFactory = dbContextFactory;
+        _libraryRepository = libraryRepository;
         _mediaCollectionRepository = mediaCollectionRepository;
     }
 
     public async Task<List<string>> Handle(GetLibraryFolders request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        List<string> libraryRoots = await dbContext.LibraryPaths
-            .AsNoTracking()
-            .Where(lp => lp.LibraryId == request.LibraryId)
-            .Select(lp => lp.Path)
-            .ToListAsync(cancellationToken);
+        List<string> libraryRoots = await _libraryRepository.GetLibraryPathStrings(request.LibraryId, cancellationToken);
 
         List<MediaItem> items = await _mediaCollectionRepository.GetItemsFromLibrary(request.LibraryId);
 

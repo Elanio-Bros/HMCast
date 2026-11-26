@@ -1,33 +1,23 @@
 ﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.MediaCollections.Mapper;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class GetPagedSmartCollectionsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPagedSmartCollectionsHandler(IMediaCollectionRepository mediaCollectionRepository)
     : IRequestHandler<GetPagedSmartCollections, PagedSmartCollectionsViewModel>
 {
     public async Task<PagedSmartCollectionsViewModel> Handle(
         GetPagedSmartCollections request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        int count = await dbContext.SmartCollections.CountAsync(cancellationToken);
+        (int count, List<SmartCollection> rawPage) = await mediaCollectionRepository.GetPagedSmartCollections(
+            request.Query,
+            request.PageNum,
+            request.PageSize,
+            cancellationToken);
 
-        IQueryable<SmartCollection> query = dbContext.SmartCollections.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            query = query.Where(sc => EF.Functions.Like(sc.Name, $"%{request.Query}%"));
-        }
-
-        List<SmartCollectionViewModel> page = await query
-            .OrderBy(s => s.Name)
-            .Skip(request.PageNum * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(ProjectToViewModel).ToList());
+        List<SmartCollectionViewModel> page = rawPage.Map(ProjectToViewModel).ToList();
 
         return new PagedSmartCollectionsViewModel(count, page);
     }

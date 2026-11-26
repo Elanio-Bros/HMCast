@@ -6,15 +6,11 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.MediaCollections;
 
 [SuppressMessage("ReSharper", "SuggestBaseTypeForParameterInConstructor")]
 public class PreviewPlaylistPlayoutHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
     IMediaCollectionRepository mediaCollectionRepository,
     IPlayoutBuilder playoutBuilder)
     : IRequestHandler<PreviewPlaylistPlayout, Either<BaseError, List<PlayoutItemPreviewViewModel>>>
@@ -23,8 +19,6 @@ public class PreviewPlaylistPlayoutHandler(
         PreviewPlaylistPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         var playout = new Playout
         {
             Channel = new Channel(Guid.NewGuid())
@@ -88,27 +82,9 @@ public class PreviewPlaylistPlayoutHandler(
                 // load playout item details for title
                 foreach (PlayoutItem playoutItem in onceThrough)
                 {
-                    Option<MediaItem> maybeMediaItem = await dbContext.MediaItems
-                        .AsNoTracking()
-                        .Include(mi => (mi as Movie).MovieMetadata)
-                        .Include(mi => (mi as Movie).MediaVersions)
-                        .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-                        .Include(mi => (mi as MusicVideo).MediaVersions)
-                        .Include(mi => (mi as MusicVideo).Artist)
-                        .ThenInclude(mm => mm.ArtistMetadata)
-                        .Include(mi => (mi as Episode).EpisodeMetadata)
-                        .Include(mi => (mi as Episode).MediaVersions)
-                        .Include(mi => (mi as Episode).Season)
-                        .ThenInclude(s => s.SeasonMetadata)
-                        .Include(mi => (mi as Episode).Season.Show)
-                        .ThenInclude(s => s.ShowMetadata)
-                        .Include(mi => (mi as OtherVideo).OtherVideoMetadata)
-                        .Include(mi => (mi as OtherVideo).MediaVersions)
-                        .Include(mi => (mi as Song).SongMetadata)
-                        .Include(mi => (mi as Song).MediaVersions)
-                        .Include(mi => (mi as Image).ImageMetadata)
-                        .Include(mi => (mi as Image).MediaVersions)
-                        .SelectOneAsync(mi => mi.Id, mi => mi.Id == playoutItem.MediaItemId, cancellationToken);
+                    Option<MediaItem> maybeMediaItem = await mediaCollectionRepository.GetMediaItemForPreview(
+                        playoutItem.MediaItemId,
+                        cancellationToken);
 
                     foreach (MediaItem mediaItem in maybeMediaItem)
                     {

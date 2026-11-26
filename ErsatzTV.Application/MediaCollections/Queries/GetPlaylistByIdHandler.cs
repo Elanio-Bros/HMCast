@@ -1,17 +1,12 @@
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class GetPlaylistByIdHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPlaylistByIdHandler(IMediaCollectionRepository mediaCollectionRepository)
     : IRequestHandler<GetPlaylistById, Option<PlaylistViewModel>>
 {
-    public async Task<Option<PlaylistViewModel>> Handle(GetPlaylistById request, CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Playlists
-            .SelectOneAsync(b => b.Id, b => b.Id == request.PlaylistId, cancellationToken)
+    public async Task<Option<PlaylistViewModel>> Handle(GetPlaylistById request, CancellationToken cancellationToken) =>
+        await mediaCollectionRepository
+            .GetPlaylistById(request.PlaylistId, cancellationToken)
             .MapT(Mapper.ProjectToViewModel);
-    }
 }

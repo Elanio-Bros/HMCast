@@ -5,11 +5,9 @@ using ErsatzTV.Core.Interfaces.Emby;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Plex;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Search;
@@ -21,8 +19,9 @@ public class
         IJellyfinPathReplacementService jellyfinPathReplacementService,
         IEmbyPathReplacementService embyPathReplacementService,
         IFallbackMetadataProvider fallbackMetadataProvider,
-        IDbContextFactory<TvContext> dbContextFactory)
-    : QuerySearchIndexHandlerBase, IRequestHandler<QuerySearchIndexEpisodes, TelevisionEpisodeCardResultsViewModel>
+        ISearchRepository searchRepository,
+        IMediaSourceRepository mediaSourceRepository)
+    : IRequestHandler<QuerySearchIndexEpisodes, TelevisionEpisodeCardResultsViewModel>
 {
     public async Task<TelevisionEpisodeCardResultsViewModel> Handle(
         QuerySearchIndexEpisodes request,
@@ -35,51 +34,27 @@ public class
             request.PageSize,
             cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<JellyfinMediaSource> maybeJellyfin = await GetJellyfin(dbContext, cancellationToken);
-        Option<EmbyMediaSource> maybeEmby = await GetEmby(dbContext, cancellationToken);
+        Option<JellyfinMediaSource> maybeJellyfin = await mediaSourceRepository
+            .GetAllJellyfin(cancellationToken)
+            .Map(list => list.HeadOrNone());
+        Option<EmbyMediaSource> maybeEmby = await mediaSourceRepository
+            .GetAllEmby(cancellationToken)
+            .Map(list => list.HeadOrNone());
 
         var episodeIds = searchResult.Items.Map(i => i.Id).ToHashSet();
 
-        List<EpisodeMetadata> episodes = await dbContext.EpisodeMetadata
-            .AsNoTracking()
-            .Filter(em => episodeIds.Contains(em.EpisodeId))
-            .Include(em => em.Artwork)
-            .Include(em => em.Directors)
-            .Include(em => em.Writers)
-            .Include(em => em.Episode)
-            .ThenInclude(e => e.Season)
-            .ThenInclude(s => s.SeasonMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(em => em.Episode)
-            .ThenInclude(e => e.Season)
-            .ThenInclude(s => s.Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(em => em.Episode)
-            .ThenInclude(e => e.MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .OrderBy(em => em.SortTitle)
-            .ToListAsync(cancellationToken);
+        List<EpisodeMetadata> episodes = await searchRepository.GetEpisodeMetadataByIdsForCards(
+            episodeIds,
+            cancellationToken);
 
         // try to load fallback metadata for episodes that have none
         // this handles an edge case of trashed items with no saved metadata
         var missingEpisodes = episodeIds.Except(episodes.Map(e => e.EpisodeId)).ToList();
         foreach (int missingEpisodeId in missingEpisodes)
         {
-            Option<Episode> maybeEpisode = await dbContext.Episodes
-                .AsNoTracking()
-                .Include(e => e.MediaVersions)
-                .ThenInclude(e => e.MediaFiles)
-                .Include(e => e.Season)
-                .ThenInclude(s => s.SeasonMetadata)
-                .ThenInclude(sm => sm.Artwork)
-                .Include(e => e.Season)
-                .ThenInclude(s => s.Show)
-                .ThenInclude(s => s.ShowMetadata)
-                .ThenInclude(sm => sm.Artwork)
-                .SelectOneAsync(e => e.Id, e => e.Id == missingEpisodeId, cancellationToken);
+            Option<Episode> maybeEpisode = await searchRepository.GetEpisodeForFallbackCard(
+                missingEpisodeId,
+                cancellationToken);
 
             foreach (Episode episode in maybeEpisode)
             {

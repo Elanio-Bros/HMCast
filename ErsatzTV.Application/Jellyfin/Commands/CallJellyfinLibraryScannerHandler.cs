@@ -6,9 +6,6 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Jellyfin;
@@ -17,16 +14,18 @@ public class CallJellyfinLibraryScannerHandler : CallLibraryScannerHandler<ISync
     IRequestHandler<ForceSynchronizeJellyfinLibraryById, Either<BaseError, string>>,
     IRequestHandler<SynchronizeJellyfinLibraryByIdIfNeeded, Either<BaseError, string>>
 {
+    private readonly IMediaSourceRepository _mediaSourceRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallJellyfinLibraryScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaSourceRepository mediaSourceRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallJellyfinLibraryScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
+        _mediaSourceRepository = mediaSourceRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -97,12 +96,11 @@ public class CallJellyfinLibraryScannerHandler : CallLibraryScannerHandler<ISync
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         ISynchronizeJellyfinLibraryById request,
         CancellationToken cancellationToken)
     {
-        Option<JellyfinLibrary> maybeLibrary = await dbContext.JellyfinLibraries
-            .SelectOneAsync(l => l.Id, l => l.Id == request.JellyfinLibraryId, cancellationToken);
+        Option<JellyfinLibrary> maybeLibrary = await _mediaSourceRepository.GetJellyfinLibrary(
+            request.JellyfinLibraryId);
 
         DateTime minDateTime = maybeLibrary.Match(
             l => l.LastScan ?? SystemTime.MinValueUtc,

@@ -1,15 +1,14 @@
 using System.Text.RegularExpressions;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.MediaCollections;
 
 public partial class CreateExternalCollectionHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IMediaCollectionRepository mediaCollectionRepository,
     ISearchTargets searchTargets)
     : IRequestHandler<CreateExternalCollection, Either<BaseError, ExternalCollectionViewModel>>
 {
@@ -17,16 +16,13 @@ public partial class CreateExternalCollectionHandler(
         CreateExternalCollection request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Validation<BaseError, ExternalCollectionData> validation = await Validate(dbContext, request, cancellationToken);
+        Validation<BaseError, ExternalCollectionData> validation = await Validate(request, cancellationToken);
         return await validation.Match(
-            data => PersistExternalCollection(dbContext, data, cancellationToken),
+            data => PersistExternalCollection(data, cancellationToken),
             error => Task.FromResult<Either<BaseError, ExternalCollectionViewModel>>(error.Join()));
     }
 
-    private static async Task<Validation<BaseError, ExternalCollectionData>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, ExternalCollectionData>> Validate(
         CreateExternalCollection request,
         CancellationToken cancellationToken)
     {
@@ -41,10 +37,9 @@ public partial class CreateExternalCollectionHandler(
             return BaseError.New("Collection name must not exceed 50 characters.");
         }
 
-        bool duplicateName = await dbContext.Collections
-            .AnyAsync(c => c.Name == trimmedName, cancellationToken) ||
-            await dbContext.ExternalCollections
-            .AnyAsync(e => e.Name == trimmedName, cancellationToken);
+        bool duplicateName = await mediaCollectionRepository.CollectionOrExternalNameExists(
+            trimmedName,
+            cancellationToken);
 
         if (duplicateName)
         {
@@ -80,8 +75,9 @@ public partial class CreateExternalCollectionHandler(
                 externalId = $"{user}/{list}".ToLowerInvariant();
                 url = $"https://trakt.tv/users/{user}/lists/{list}";
 
-                bool duplicateExternalId = await dbContext.ExternalCollections
-                    .AnyAsync(e => e.Provider == ExternalCollectionProvider.Trakt && e.ExternalId == externalId, cancellationToken);
+                bool duplicateExternalId = await mediaCollectionRepository.TraktExternalCollectionExists(
+                    externalId,
+                    cancellationToken);
 
                 if (duplicateExternalId)
                 {
@@ -114,36 +110,18 @@ public partial class CreateExternalCollectionHandler(
     }
 
     private async Task<Either<BaseError, ExternalCollectionViewModel>> PersistExternalCollection(
-        TvContext dbContext,
         ExternalCollectionData data,
         CancellationToken cancellationToken)
     {
-        var collection = new Collection
-        {
-            Name = data.Name,
-            UseCustomPlaybackOrder = true,
-            CollectionItems = []
-        };
-
-        await dbContext.Collections.AddAsync(collection, cancellationToken);
-
-        var externalCollection = new ExternalCollection
-        {
-            Name = data.Name,
-            Description = data.Description,
-            Provider = data.Provider,
-            ExternalId = data.ExternalId,
-            Url = data.Url,
-            AutoSync = data.AutoSync,
-            SyncFrequencyHours = data.SyncFrequencyHours,
-            ItemCount = 0,
-            LastSync = null,
-            LastSyncResult = null,
-            Collection = collection
-        };
-
-        await dbContext.ExternalCollections.AddAsync(externalCollection, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        ExternalCollection externalCollection = await mediaCollectionRepository.CreateExternalCollection(
+            data.Name,
+            data.Description,
+            data.Provider,
+            data.ExternalId,
+            data.Url,
+            data.AutoSync,
+            data.SyncFrequencyHours,
+            cancellationToken);
 
         searchTargets.SearchTargetsChanged();
 

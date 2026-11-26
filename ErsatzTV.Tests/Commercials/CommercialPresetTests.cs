@@ -6,8 +6,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Application.Commercials;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,6 +24,7 @@ public class CommercialPresetTests
     private DbConnection _connection;
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
+    private ICommercialPresetRepository _repository;
     private int _libraryPathId;
 
     [SetUp]
@@ -39,6 +42,7 @@ public class CommercialPresetTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
+        _repository = new CommercialPresetRepository(_contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -67,7 +71,7 @@ public class CommercialPresetTests
         await dbContext.Collections.AddAsync(collection);
         await dbContext.SaveChangesAsync();
 
-        var handler = new CreateCommercialPresetHandler(_contextFactory);
+        var handler = new CreateCommercialPresetHandler(_repository);
         var command = new CreateCommercialPreset(
             "Vinheta Padrão",
             CommercialKind.Preroll,
@@ -112,7 +116,7 @@ public class CommercialPresetTests
         await dbContext.OtherVideoMetadata.AddAsync(metadata);
         await dbContext.SaveChangesAsync();
 
-        var handler = new CreateCommercialPresetHandler(_contextFactory);
+        var handler = new CreateCommercialPresetHandler(_repository);
         var command = new CreateCommercialPreset(
             "Comercial Único",
             CommercialKind.Midroll,
@@ -144,7 +148,7 @@ public class CommercialPresetTests
     [Test]
     public async Task CreateCommercialPreset_Validation_Should_Fail_When_Name_Is_Empty()
     {
-        var handler = new CreateCommercialPresetHandler(_contextFactory);
+        var handler = new CreateCommercialPresetHandler(_repository);
         var command = new CreateCommercialPreset(
             "",
             CommercialKind.Filler,
@@ -163,7 +167,7 @@ public class CommercialPresetTests
     [Test]
     public async Task CreateCommercialPreset_Validation_Should_Fail_When_No_Source_Is_Provided()
     {
-        var handler = new CreateCommercialPresetHandler(_contextFactory);
+        var handler = new CreateCommercialPresetHandler(_repository);
         var command = new CreateCommercialPreset(
             "Preset Sem Fonte",
             CommercialKind.Filler,
@@ -201,7 +205,7 @@ public class CommercialPresetTests
         await dbContext.CommercialPresets.AddAsync(preset);
         await dbContext.SaveChangesAsync();
 
-        var updateHandler = new UpdateCommercialPresetHandler(_contextFactory);
+        var updateHandler = new UpdateCommercialPresetHandler(_repository);
         var updateCommand = new UpdateCommercialPreset(
             preset.Id,
             "Comercial Modificado",
@@ -273,7 +277,7 @@ public class CommercialPresetTests
         await dbContext.CommercialPresets.AddRangeAsync(preset1, preset2);
         await dbContext.SaveChangesAsync();
 
-        var queryHandler = new GetAllCommercialPresetsHandler(_contextFactory);
+        var queryHandler = new GetAllCommercialPresetsHandler(_repository);
         List<CommercialPresetViewModel> presets = await queryHandler.Handle(new GetAllCommercialPresets(), CancellationToken.None);
 
         presets.Count.ShouldBe(2);
@@ -301,7 +305,7 @@ public class CommercialPresetTests
             new OtherVideoMetadata { OtherVideoId = otherVideo2.Id, Title = "Comercial de Encerramento" });
         await dbContext.SaveChangesAsync();
 
-        var searchHandler = new SearchCommercialMediaItemsHandler(_contextFactory);
+        var searchHandler = new SearchCommercialMediaItemsHandler(_repository);
 
         // Busca específica
         var results = await searchHandler.Handle(new SearchCommercialMediaItems("Abertura"), CancellationToken.None);
@@ -331,7 +335,7 @@ public class CommercialPresetTests
         await dbContext.CommercialPresets.AddAsync(preset);
         await dbContext.SaveChangesAsync();
 
-        var deleteHandler = new DeleteCommercialPresetHandler(_contextFactory);
+        var deleteHandler = new DeleteCommercialPresetHandler(_repository);
         await deleteHandler.Handle(new DeleteCommercialPreset(preset.Id), CancellationToken.None);
 
         await using TvContext verifyContext = _contextFactory.CreateDbContext();

@@ -5,8 +5,6 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.MediaItems;
@@ -15,7 +13,6 @@ public class AnalyzeMediaSkipsHandler : IRequestHandler<AnalyzeMediaSkips, Eithe
 {
     private readonly IMediaItemRepository _mediaItemRepository;
     private readonly IMetadataRepository _metadataRepository;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
     private readonly IConfigElementRepository _configElementRepository;
     private readonly ILocalFileSystem _localFileSystem;
     private readonly ILogger<AnalyzeMediaSkipsHandler> _logger;
@@ -23,14 +20,12 @@ public class AnalyzeMediaSkipsHandler : IRequestHandler<AnalyzeMediaSkips, Eithe
     public AnalyzeMediaSkipsHandler(
         IMediaItemRepository mediaItemRepository,
         IMetadataRepository metadataRepository,
-        IDbContextFactory<TvContext> dbContextFactory,
         IConfigElementRepository configElementRepository,
         ILocalFileSystem localFileSystem,
         ILogger<AnalyzeMediaSkipsHandler> logger)
     {
         _mediaItemRepository = mediaItemRepository;
         _metadataRepository = metadataRepository;
-        _dbContextFactory = dbContextFactory;
         _configElementRepository = configElementRepository;
         _localFileSystem = localFileSystem;
         _logger = logger;
@@ -42,18 +37,16 @@ public class AnalyzeMediaSkipsHandler : IRequestHandler<AnalyzeMediaSkips, Eithe
         {
             _logger.LogInformation("Analyzing media skips for item {MediaItemId} using blackdetect", request.MediaItemId);
 
-            await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            MediaItem existingMediaItem = await dbContext.MediaItems
-                .Include(mi => (mi as Movie).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .Include(mi => (mi as Episode).MediaVersions)
-                .ThenInclude(mv => mv.MediaFiles)
-                .FirstOrDefaultAsync(mi => mi.Id == request.MediaItemId, cancellationToken);
+            Option<MediaItem> maybeExisting = await _mediaItemRepository.GetWithMediaFilesForSkipAnalysis(
+                request.MediaItemId,
+                cancellationToken);
 
-            if (existingMediaItem == null)
+            if (maybeExisting.IsNone)
             {
                 return BaseError.New("Media item not found");
             }
+
+            MediaItem existingMediaItem = maybeExisting.First();
 
             MediaVersion version = existingMediaItem.GetHeadVersion();
             string path = version?.MediaFiles.HeadOrNone().Match(f => f.Path, () => string.Empty);

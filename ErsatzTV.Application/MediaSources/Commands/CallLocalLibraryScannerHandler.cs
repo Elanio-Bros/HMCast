@@ -6,9 +6,6 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.MediaSources;
@@ -17,16 +14,18 @@ public class CallLocalLibraryScannerHandler : CallLibraryScannerHandler<IScanLoc
     IRequestHandler<ForceScanLocalLibrary, Either<BaseError, string>>,
     IRequestHandler<ScanLocalLibraryIfNeeded, Either<BaseError, string>>
 {
+    private readonly ILibraryRepository _libraryRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallLocalLibraryScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        ILibraryRepository libraryRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallLocalLibraryScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
+        _libraryRepository = libraryRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -93,20 +92,17 @@ public class CallLocalLibraryScannerHandler : CallLibraryScannerHandler<IScanLoc
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         IScanLocalLibrary request,
         CancellationToken cancellationToken)
     {
-        List<LibraryPath> libraryPaths = await dbContext.LibraryPaths
-            .Filter(lp => lp.LibraryId == request.LibraryId)
-            .ToListAsync(cancellationToken);
+        List<LibraryPath> libraryPaths = await _libraryRepository.GetLocalPaths(request.LibraryId);
 
         DateTime minDateTime = libraryPaths.Count != 0
             ? libraryPaths.Min(lp => lp.LastScan ?? SystemTime.MinValueUtc)
             : SystemTime.MaxValueUtc;
 
-        string libraryName = await dbContext.Libraries
-            .SelectOneAsync(l => l.Id, l => l.Id == request.LibraryId, cancellationToken)
+        string libraryName = await _libraryRepository
+            .GetLibrary(request.LibraryId, cancellationToken)
             .Match(l => l.Name, () => string.Empty);
 
         return new Tuple<string, DateTimeOffset>(libraryName, new DateTimeOffset(minDateTime, TimeSpan.Zero));

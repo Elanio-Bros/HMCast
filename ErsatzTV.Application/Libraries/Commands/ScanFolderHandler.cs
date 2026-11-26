@@ -8,16 +8,15 @@ using ErsatzTV.Application.Plex;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using LanguageExt;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Libraries;
 
 public class ScanFolderHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    ILibraryRepository libraryRepository,
     ChannelWriter<IScannerBackgroundServiceRequest> scannerWorkerChannel,
     IEntityLocker locker,
     ILogger<ScanFolderHandler> logger)
@@ -25,26 +24,24 @@ public class ScanFolderHandler(
 {
     public async Task<Either<BaseError, string>> Handle(ScanFolder request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Library library = await dbContext.Libraries
-            .AsNoTracking()
-            .FirstOrDefaultAsync(l => l.Id == request.LibraryId, cancellationToken);
-
-        if (library == null)
+        Option<Library> maybeLibrary = await libraryRepository.GetLibrary(request.LibraryId, cancellationToken);
+        if (maybeLibrary.IsNone)
         {
             return BaseError.New($"Library {request.LibraryId} does not exist");
         }
 
-        LibraryFolder folder = await dbContext.LibraryFolders
-            .AsNoTracking()
-            .Include(f => f.LibraryPath)
-            .FirstOrDefaultAsync(f => f.Id == request.FolderId, cancellationToken);
+        Library library = maybeLibrary.First();
 
-        if (folder == null)
+        Option<LibraryFolder> maybeFolder = await libraryRepository.GetLibraryFolderWithPath(
+            request.FolderId,
+            cancellationToken);
+
+        if (maybeFolder.IsNone)
         {
             return BaseError.New($"Folder {request.FolderId} does not exist");
         }
+
+        LibraryFolder folder = maybeFolder.First();
 
         if (folder.LibraryPath == null || folder.LibraryPath.LibraryId != request.LibraryId)
         {

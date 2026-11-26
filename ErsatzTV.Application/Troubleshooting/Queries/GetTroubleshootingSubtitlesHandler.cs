@@ -1,27 +1,18 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Troubleshooting.Queries;
 
-public class GetTroubleshootingSubtitlesHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetTroubleshootingSubtitlesHandler(ITroubleshootingRepository troubleshootingRepository)
     : IRequestHandler<GetTroubleshootingSubtitles, List<SubtitleViewModel>>
 {
     public async Task<List<SubtitleViewModel>> Handle(
         GetTroubleshootingSubtitles request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Option<MediaItem> maybeMediaItem = await dbContext.MediaItems
-            .AsNoTracking()
-            .Include(mi => (mi as Movie).MovieMetadata)
-            .ThenInclude(mm => mm.Subtitles)
-            .Include(mi => (mi as Episode).EpisodeMetadata)
-            .ThenInclude(mm => mm.Subtitles)
-            .Include(mi => (mi as OtherVideo).OtherVideoMetadata)
-            .ThenInclude(mm => mm.Subtitles)
-            .SelectOneAsync(mi => mi.Id, mi => mi.Id == request.MediaItemId, cancellationToken);
+        Option<MediaItem> maybeMediaItem = await troubleshootingRepository.GetMediaItemWithSubtitles(
+            request.MediaItemId,
+            cancellationToken);
 
         foreach (MediaItem mediaItem in maybeMediaItem)
         {

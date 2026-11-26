@@ -167,7 +167,8 @@ public class FolderPlayoutSourceTests
         _searchIndex = Substitute.For<ISearchIndex>();
         _mediaCollectionRepository = new MediaCollectionRepository(_searchIndex, _contextFactory);
 
-        _getLibraryFoldersHandler = new GetLibraryFoldersHandler(_contextFactory, _mediaCollectionRepository);
+        var libraryRepository = new LibraryRepository(NSubstitute.Substitute.For<System.IO.Abstractions.IFileSystem>(), _contextFactory);
+        _getLibraryFoldersHandler = new GetLibraryFoldersHandler(libraryRepository, _mediaCollectionRepository);
 
         _directSourcePlayoutBuilder = new DirectSourcePlayoutBuilder(
             _mediaCollectionRepository,

@@ -3,64 +3,23 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Application.MediaItems;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Commercials;
 
 public record SearchCommercialMediaItems(string Query) : IRequest<List<NamedMediaItemViewModel>>;
 
-public class SearchCommercialMediaItemsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class SearchCommercialMediaItemsHandler(ICommercialPresetRepository commercialPresetRepository)
     : IRequestHandler<SearchCommercialMediaItems, List<NamedMediaItemViewModel>>
 {
     public async Task<List<NamedMediaItemViewModel>> Handle(
         SearchCommercialMediaItems request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var result = new List<NamedMediaItemViewModel>();
         string query = request.Query?.Trim() ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            var otherVideos = await dbContext.OtherVideoMetadata
-                .AsNoTracking()
-                .OrderBy(ov => ov.Title)
-                .Take(25)
-                .Select(ov => new NamedMediaItemViewModel(ov.OtherVideoId, ov.Title))
-                .ToListAsync(cancellationToken);
-            result.AddRange(otherVideos);
-
-            var movies = await dbContext.MovieMetadata
-                .AsNoTracking()
-                .OrderBy(m => m.Title)
-                .Take(25)
-                .Select(m => new NamedMediaItemViewModel(m.MovieId, m.Title))
-                .ToListAsync(cancellationToken);
-            result.AddRange(movies);
-        }
-        else
-        {
-            var otherVideos = await dbContext.OtherVideoMetadata
-                .AsNoTracking()
-                .Where(ov => EF.Functions.Like(ov.Title, $"%{query}%"))
-                .OrderBy(ov => ov.Title)
-                .Take(25)
-                .Select(ov => new NamedMediaItemViewModel(ov.OtherVideoId, ov.Title))
-                .ToListAsync(cancellationToken);
-            result.AddRange(otherVideos);
-
-            var movies = await dbContext.MovieMetadata
-                .AsNoTracking()
-                .Where(m => EF.Functions.Like(m.Title, $"%{query}%"))
-                .OrderBy(m => m.Title)
-                .Take(25)
-                .Select(m => new NamedMediaItemViewModel(m.MovieId, m.Title))
-                .ToListAsync(cancellationToken);
-            result.AddRange(movies);
-        }
-
-        return result;
+        List<(int MediaItemId, string Title)> items =
+            await commercialPresetRepository.SearchMediaItems(query, cancellationToken);
+        return items.Select(x => new NamedMediaItemViewModel(x.MediaItemId, x.Title)).ToList();
     }
 }

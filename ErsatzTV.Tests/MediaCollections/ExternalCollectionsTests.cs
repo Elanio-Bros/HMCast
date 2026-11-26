@@ -57,7 +57,7 @@ public class ExternalCollectionsTests
     [Test]
     public async Task CreateExternalCollection_From_Url_Should_Persist_To_Database()
     {
-        var handler = new CreateExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new CreateExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         var command = new CreateExternalCollection(
             "SciFi Classics",
             ExternalCollectionProvider.Trakt,
@@ -94,7 +94,7 @@ public class ExternalCollectionsTests
     [Test]
     public async Task CreateExternalCollection_From_Shorthand_Slug_Should_Persist_To_Database()
     {
-        var handler = new CreateExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new CreateExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         var command = new CreateExternalCollection(
             "Oscar Winners",
             ExternalCollectionProvider.Trakt,
@@ -120,7 +120,7 @@ public class ExternalCollectionsTests
     [Test]
     public async Task CreateExternalCollection_With_Invalid_Trakt_Url_Should_Fail()
     {
-        var handler = new CreateExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new CreateExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         var command = new CreateExternalCollection(
             "Invalid List",
             ExternalCollectionProvider.Trakt,
@@ -136,7 +136,7 @@ public class ExternalCollectionsTests
     [Test]
     public async Task CreateExternalCollection_With_Duplicate_Name_Should_Fail()
     {
-        var handler = new CreateExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new CreateExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         var command1 = new CreateExternalCollection(
             "Unique Name",
             ExternalCollectionProvider.Trakt,
@@ -181,7 +181,7 @@ public class ExternalCollectionsTests
             collectionId = coll.Id;
         }
 
-        var handler = new DeleteExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new DeleteExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         Either<BaseError, Unit> result = await handler.Handle(
             new DeleteExternalCollection(externalCollectionId),
             CancellationToken.None);
@@ -203,7 +203,7 @@ public class ExternalCollectionsTests
     [Test]
     public async Task DeleteExternalCollection_NonExistent_Should_Return_Error()
     {
-        var handler = new DeleteExternalCollectionHandler(_contextFactory, _searchTargets);
+        var handler = new DeleteExternalCollectionHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory), _searchTargets);
         Either<BaseError, Unit> result = await handler.Handle(
             new DeleteExternalCollection(9999),
             CancellationToken.None);
@@ -288,13 +288,14 @@ public class ExternalCollectionsTests
 
         // 3. Setup MediatR e Handlers
         var mediator = Substitute.For<IMediator>();
+        var repo = new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory);
         var syncTraktHandler = new SyncTraktExternalCollectionHandler(
             traktApiClient,
-            _contextFactory,
+            repo,
             NullLogger<SyncTraktExternalCollectionHandler>.Instance);
 
         var forceSyncHandler = new ForceSyncExternalCollectionHandler(
-            _contextFactory,
+            repo,
             mediator,
             NullLogger<ForceSyncExternalCollectionHandler>.Instance);
 

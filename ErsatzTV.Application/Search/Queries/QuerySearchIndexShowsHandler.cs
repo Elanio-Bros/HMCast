@@ -1,9 +1,8 @@
 ﻿using ErsatzTV.Application.MediaCards;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Search;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Search;
@@ -11,8 +10,9 @@ namespace ErsatzTV.Application.Search;
 public class
     QuerySearchIndexShowsHandler(
         ISearchIndex searchIndex,
-        IDbContextFactory<TvContext> dbContextFactory)
-    : QuerySearchIndexHandlerBase, IRequestHandler<QuerySearchIndexShows, TelevisionShowCardResultsViewModel>
+        ISearchRepository searchRepository,
+        IMediaSourceRepository mediaSourceRepository)
+    : IRequestHandler<QuerySearchIndexShows, TelevisionShowCardResultsViewModel>
 {
     public async Task<TelevisionShowCardResultsViewModel> Handle(
         QuerySearchIndexShows request,
@@ -25,19 +25,16 @@ public class
             request.PageSize,
             cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<JellyfinMediaSource> maybeJellyfin = await GetJellyfin(dbContext, cancellationToken);
-        Option<EmbyMediaSource> maybeEmby = await GetEmby(dbContext, cancellationToken);
+        Option<JellyfinMediaSource> maybeJellyfin = await mediaSourceRepository
+            .GetAllJellyfin(cancellationToken)
+            .Map(list => list.HeadOrNone());
+        Option<EmbyMediaSource> maybeEmby = await mediaSourceRepository
+            .GetAllEmby(cancellationToken)
+            .Map(list => list.HeadOrNone());
 
         var ids = searchResult.Items.Map(i => i.Id).ToHashSet();
-        List<TelevisionShowCardViewModel> items = await dbContext.ShowMetadata
-            .AsNoTracking()
-            .Filter(sm => ids.Contains(sm.ShowId))
-            .Include(sm => sm.Artwork)
-            .Include(sm => sm.Show)
-            .OrderBy(sm => sm.SortTitle)
-            .ToListAsync(cancellationToken)
+        List<TelevisionShowCardViewModel> items = await searchRepository
+            .GetShowMetadataByIdsForCards(ids, cancellationToken)
             .Map(list => list.Map(s => ProjectToViewModel(s, maybeJellyfin, maybeEmby)).ToList());
 
         return new TelevisionShowCardResultsViewModel(searchResult.TotalCount, items, searchResult.PageMap);

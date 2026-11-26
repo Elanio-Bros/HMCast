@@ -1,17 +1,13 @@
 using ErsatzTV.Core;
-using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Errors;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using LanguageExt;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace ErsatzTV.Application.MediaItems;
 
-public class RemoveMediaSkipsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class RemoveMediaSkipsHandler(IMediaItemRepository mediaItemRepository)
     : IRequestHandler<RemoveMediaSkips, Either<BaseError, Unit>>
 {
     public async Task<Either<BaseError, Unit>> Handle(RemoveMediaSkips request, CancellationToken cancellationToken)
@@ -21,18 +17,7 @@ public class RemoveMediaSkipsHandler(IDbContextFactory<TvContext> dbContextFacto
             return Unit.Default;
         }
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var skips = await dbContext.MediaSkips
-            .Where(ms => request.MediaSkipIds.Contains(ms.Id))
-            .ToListAsync(cancellationToken);
-
-        if (skips.Count != 0)
-        {
-            dbContext.MediaSkips.RemoveRange(skips);
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-
+        await mediaItemRepository.RemoveMediaSkips(request.MediaSkipIds, cancellationToken);
         return Unit.Default;
     }
 }

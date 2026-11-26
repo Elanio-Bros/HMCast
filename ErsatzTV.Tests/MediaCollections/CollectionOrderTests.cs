@@ -144,7 +144,7 @@ public class CollectionOrderTests
         }
 
         // 2. Reordenar para (C, A, B) via ReorderCollectionItems
-        var handler = new ReorderCollectionItemsHandler(_contextFactory, _mediaCollectionRepository, _channel);
+        var handler = new ReorderCollectionItemsHandler(_mediaCollectionRepository, _channel);
         Either<BaseError, Unit> result = await handler.Handle(
             new ReorderCollectionItems(_collectionId, [_itemCId, _itemAId, _itemBId]),
             CancellationToken.None);
@@ -171,7 +171,7 @@ public class CollectionOrderTests
         loadedItems.Select(i => i.Id).ShouldBe([_itemCId, _itemAId, _itemBId]);
 
         // 5. Confirmar que GetCollectionCardsHandler projeta os cards na ordem correta de CustomIndex
-        var cardsHandler = new GetCollectionCardsHandler(_contextFactory, _mediaSourceRepository);
+        var cardsHandler = new GetCollectionCardsHandler(_mediaCollectionRepository, _mediaSourceRepository);
         Either<BaseError, CollectionCardResultsViewModel> cardsResult = await cardsHandler.Handle(
             new GetCollectionCards(_collectionId),
             CancellationToken.None);

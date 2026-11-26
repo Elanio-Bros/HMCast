@@ -64,6 +64,8 @@ public class TelevisionRepository : ITelevisionRepository
         return await dbContext.Shows
             .AsNoTracking()
             .Filter(s => s.Id == showId)
+            .Include(s => s.LibraryPath)
+            .ThenInclude(s => s.Library)
             .Include(s => s.ShowMetadata)
             .ThenInclude(sm => sm.Artwork)
             .Include(s => s.ShowMetadata)

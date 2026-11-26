@@ -3,8 +3,7 @@ using ErsatzTV.Application.MediaSources;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.Libraries.Mapper;
 
 namespace ErsatzTV.Application.Libraries;
@@ -12,59 +11,54 @@ namespace ErsatzTV.Application.Libraries;
 public class CreateLocalLibraryHandler : LocalLibraryHandlerBase,
     IRequestHandler<CreateLocalLibrary, Either<BaseError, LocalLibraryViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly ILibraryRepository _libraryRepository;
     private readonly IEntityLocker _entityLocker;
     private readonly ChannelWriter<IScannerBackgroundServiceRequest> _scannerWorkerChannel;
 
     public CreateLocalLibraryHandler(
         ChannelWriter<IScannerBackgroundServiceRequest> scannerWorkerChannel,
         IEntityLocker entityLocker,
-        IDbContextFactory<TvContext> dbContextFactory)
+        ILibraryRepository libraryRepository)
     {
         _scannerWorkerChannel = scannerWorkerChannel;
         _entityLocker = entityLocker;
-        _dbContextFactory = dbContextFactory;
+        _libraryRepository = libraryRepository;
     }
 
     public async Task<Either<BaseError, LocalLibraryViewModel>> Handle(
         CreateLocalLibrary request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, LocalLibrary> validation = await Validate(dbContext, request);
-        return await validation.Apply(localLibrary => PersistLocalLibrary(dbContext, localLibrary));
+        Validation<BaseError, LocalLibrary> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(localLibrary => PersistLocalLibrary(localLibrary, cancellationToken));
     }
 
     private async Task<LocalLibraryViewModel> PersistLocalLibrary(
-        TvContext dbContext,
-        LocalLibrary localLibrary)
+        LocalLibrary localLibrary,
+        CancellationToken cancellationToken)
     {
-        await dbContext.LocalLibraries.AddAsync(localLibrary);
-        await dbContext.SaveChangesAsync();
+        await _libraryRepository.AddLocalLibrary(localLibrary, cancellationToken);
 
         if (_entityLocker.LockLibrary(localLibrary.Id))
         {
-            await _scannerWorkerChannel.WriteAsync(new ForceScanLocalLibrary(localLibrary.Id));
+            await _scannerWorkerChannel.WriteAsync(new ForceScanLocalLibrary(localLibrary.Id), cancellationToken);
         }
 
         return ProjectToViewModel(localLibrary);
     }
 
-    private static Task<Validation<BaseError, LocalLibrary>> Validate(
-        TvContext dbContext,
-        CreateLocalLibrary request) =>
-        MediaSourceMustExist(dbContext, request)
+    private Task<Validation<BaseError, LocalLibrary>> Validate(
+        CreateLocalLibrary request,
+        CancellationToken cancellationToken) =>
+        MediaSourceMustExist(request, cancellationToken)
             .BindT(localLibrary => NameMustBeValid(request, localLibrary))
             .BindT(PathsMustBeFullyQualified)
-            .BindT(localLibrary => PathsMustBeValid(dbContext, localLibrary));
+            .BindT(localLibrary => PathsMustBeValid(_libraryRepository, localLibrary, cancellationToken));
 
-    private static Task<Validation<BaseError, LocalLibrary>> MediaSourceMustExist(
-        TvContext dbContext,
-        CreateLocalLibrary request) =>
-        dbContext.LocalMediaSources
-            .OrderBy(lms => lms.Id)
-            .FirstOrDefaultAsync()
-            .Map(Optional)
+    private Task<Validation<BaseError, LocalLibrary>> MediaSourceMustExist(
+        CreateLocalLibrary request,
+        CancellationToken cancellationToken) =>
+        _libraryRepository.GetDefaultLocalMediaSource(cancellationToken)
             .MapT(lms => new LocalLibrary
             {
                 Name = request.Name,

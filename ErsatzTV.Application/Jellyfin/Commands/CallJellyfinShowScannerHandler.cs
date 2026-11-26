@@ -5,8 +5,6 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Jellyfin;
@@ -17,12 +15,11 @@ public class CallJellyfinShowScannerHandler : CallLibraryScannerHandler<Synchron
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallJellyfinShowScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallJellyfinShowScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
         _scannerProxyService = scannerProxyService;
     }
@@ -84,7 +81,6 @@ public class CallJellyfinShowScannerHandler : CallLibraryScannerHandler<Synchron
     }
 
     protected override Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         SynchronizeJellyfinShowById request,
         CancellationToken cancellationToken) =>
         Task.FromResult(new Tuple<string, DateTimeOffset>(string.Empty, DateTimeOffset.MinValue));

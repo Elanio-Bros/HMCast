@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Dapper;
+using ErsatzTV.Core;
 using ErsatzTV.Core.Comparison;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
@@ -1384,4 +1385,1178 @@ public class MediaCollectionRepository : IMediaCollectionRepository
             .ThenInclude(s => s.ShowMetadata)
             .Filter(e => episodeIds.Contains(e.Id))
             .ToListAsync();
+
+    public async Task<Option<Collection>> GetCollectionForCards(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections
+            .AsNoTracking()
+            .Include(c => c.CollectionItems)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => i.LibraryPath)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Movie).MovieMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Movie).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Artist).ArtistMetadata)
+            .ThenInclude(mvm => mvm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as MusicVideo).MusicVideoMetadata)
+            .ThenInclude(mvm => mvm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as MusicVideo).Artist)
+            .ThenInclude(a => a.ArtistMetadata)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as MusicVideo).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Show).ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Season).SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Season).Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(em => em.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(em => em.Directors)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(em => em.Writers)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).Season)
+            .ThenInclude(s => s.SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Episode).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as OtherVideo).OtherVideoMetadata)
+            .ThenInclude(ovm => ovm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as OtherVideo).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Song).SongMetadata)
+            .ThenInclude(ovm => ovm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Song).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Image).ImageMetadata)
+            .ThenInclude(ovm => ovm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as Image).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as RemoteStream).RemoteStreamMetadata)
+            .ThenInclude(ovm => ovm.Artwork)
+            .Include(c => c.MediaItems)
+            .ThenInclude(i => (i as RemoteStream).MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+    }
+
+    public async Task<List<Collection>> GetAllCollections(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections.ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Playlist>> GetAllPlaylists(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Playlists
+            .AsNoTracking()
+            .Include(p => p.Items)
+            .OrderBy(p => p.Name)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SmartCollection>> GetAllSmartCollections(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.SmartCollections
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Option<Collection>> GetCollectionById(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections
+            .AsNoTracking()
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+    }
+
+    public async Task<(int Count, List<CollectionPageRow> Items)> GetPagedCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        int count = await dbContext.Collections.CountAsync(cancellationToken);
+
+        IQueryable<Collection> dbQuery = dbContext.Collections.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            dbQuery = dbQuery.Where(c => EF.Functions.Like(c.Name, $"%{query}%"));
+        }
+
+        List<CollectionPageRow> page = await dbQuery
+            .OrderBy(c => c.Name)
+            .Skip(pageNum * pageSize)
+            .Take(pageSize)
+            .Select(c => new CollectionPageRow(
+                c.Id,
+                c.Name,
+                c.UseCustomPlaybackOrder,
+                c.CollectionItems.Count))
+            .ToListAsync(cancellationToken);
+
+        return (count, page);
+    }
+
+    public async Task<(int Count, List<ExternalCollection> Items)> GetPagedExternalCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        IQueryable<ExternalCollection> dbQuery = dbContext.ExternalCollections.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            dbQuery = dbQuery.Where(e =>
+                EF.Functions.Like(e.Name, $"%{query}%") ||
+                EF.Functions.Like(e.ExternalId, $"%{query}%") ||
+                EF.Functions.Like(e.Url, $"%{query}%"));
+        }
+
+        int count = await dbQuery.CountAsync(cancellationToken);
+
+        List<ExternalCollection> page = await dbQuery
+            .OrderBy(e => e.Name)
+            .Skip(pageNum * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (count, page);
+    }
+
+    public async Task<(int Count, List<SmartCollection> Items)> GetPagedSmartCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        int count = await dbContext.SmartCollections.CountAsync(cancellationToken);
+
+        IQueryable<SmartCollection> dbQuery = dbContext.SmartCollections.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            dbQuery = dbQuery.Where(sc => EF.Functions.Like(sc.Name, $"%{query}%"));
+        }
+
+        List<SmartCollection> page = await dbQuery
+            .OrderBy(s => s.Name)
+            .Skip(pageNum * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (count, page);
+    }
+
+    public async Task<Option<Playlist>> GetPlaylistById(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Playlists
+            .SelectOneAsync(b => b.Id, b => b.Id == id, cancellationToken);
+    }
+
+    public async Task<List<PlaylistItem>> GetPlaylistItemsForEdit(int playlistId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.PlaylistItems
+            .AsNoTracking()
+            .Filter(i => i.PlaylistId == playlistId)
+            .Include(i => i.Collection)
+            .Include(i => i.SmartCollection)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Show).ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Artist).ArtistMetadata)
+            .ThenInclude(am => am.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Movie).MovieMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).MusicVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).Artist)
+            .ThenInclude(a => a.ArtistMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as OtherVideo).OtherVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Song).SongMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Image).ImageMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Option<SmartCollection>> GetSmartCollectionById(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.SmartCollections
+            .AsNoTracking()
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+    }
+
+    public async Task<Either<BaseError, bool>> AddItemToCollection<TMediaItem>(
+        int collectionId,
+        int mediaItemId,
+        string notFoundError,
+        CancellationToken cancellationToken) where TMediaItem : MediaItem
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .Include(c => c.MediaItems)
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.New("Collection does not exist.");
+        }
+
+        Option<TMediaItem> maybeItem = await dbContext.Set<TMediaItem>()
+            .SelectOneAsync(x => x.Id, x => x.Id == mediaItemId, cancellationToken);
+
+        if (maybeItem.IsNone)
+        {
+            return BaseError.New(notFoundError);
+        }
+
+        Collection collection = maybeCollection.First();
+        TMediaItem item = maybeItem.First();
+        collection.MediaItems.Add(item);
+        return await dbContext.SaveChangesAsync(cancellationToken) > 0;
+    }
+
+    public async Task<Either<BaseError, List<int>>> AddItemsToCollection(
+        int collectionId,
+        List<int> mediaItemIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .Include(c => c.MediaItems)
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.New("Collection does not exist.");
+        }
+
+        Collection collection = maybeCollection.First();
+        var toAddIds = mediaItemIds.Where(item => collection.MediaItems.All(mi => mi.Id != item)).ToList();
+        List<MediaItem> toAdd = await dbContext.MediaItems
+            .Filter(mi => toAddIds.Contains(mi.Id))
+            .ToListAsync(cancellationToken);
+
+        collection.MediaItems.AddRange(toAdd);
+        if (await dbContext.SaveChangesAsync(cancellationToken) > 0)
+        {
+            return toAddIds;
+        }
+
+        return new List<int>();
+    }
+
+    public async Task<Either<BaseError, Unit>> AddItemToPlaylist<TMediaItem>(
+        int playlistId,
+        int mediaItemId,
+        CollectionType collectionType,
+        string notFoundError,
+        CancellationToken cancellationToken) where TMediaItem : MediaItem
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playlist> maybePlaylist = await dbContext.Playlists
+            .Include(c => c.Items)
+            .SelectOneAsync(c => c.Id, c => c.Id == playlistId, cancellationToken);
+
+        if (maybePlaylist.IsNone)
+        {
+            return BaseError.New("Playlist does not exist.");
+        }
+
+        Option<TMediaItem> maybeItem = await dbContext.Set<TMediaItem>()
+            .SelectOneAsync(x => x.Id, x => x.Id == mediaItemId, cancellationToken);
+
+        if (maybeItem.IsNone)
+        {
+            return BaseError.New(notFoundError);
+        }
+
+        Playlist playlist = maybePlaylist.First();
+        int index = playlist.Items.Count > 0 ? playlist.Items.Max(i => i.Index) + 1 : 0;
+
+        var playlistItem = new PlaylistItem
+        {
+            Index = index,
+            CollectionType = collectionType,
+            MediaItemId = maybeItem.First().Id,
+            PlaybackOrder = PlaybackOrder.Shuffle,
+            IncludeInProgramGuide = true
+        };
+
+        playlist.Items.Add(playlistItem);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Unit.Default;
+    }
+
+    public async Task<Either<BaseError, Unit>> AddItemsToPlaylist(
+        int playlistId,
+        Dictionary<CollectionType, List<int>> itemsByType,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playlist> maybePlaylist = await dbContext.Playlists
+            .Include(c => c.Items)
+            .SelectOneAsync(c => c.Id, c => c.Id == playlistId, cancellationToken);
+
+        if (maybePlaylist.IsNone)
+        {
+            return BaseError.New("Playlist does not exist.");
+        }
+
+        Playlist playlist = maybePlaylist.First();
+        int index = playlist.Items.Count > 0 ? playlist.Items.Max(i => i.Index) + 1 : 0;
+
+        foreach ((CollectionType collectionType, List<int> ids) in itemsByType)
+        {
+            foreach (int id in ids)
+            {
+                var item = new PlaylistItem
+                {
+                    Index = index++,
+                    CollectionType = collectionType,
+                    MediaItemId = id,
+                    PlaybackOrder = PlaybackOrder.Shuffle,
+                    IncludeInProgramGuide = true
+                };
+
+                playlist.Items.Add(item);
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Unit.Default;
+    }
+
+    public async Task<Either<BaseError, List<int>>> RemoveItemsFromCollection(
+        int collectionId,
+        List<int> mediaItemIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .Include(c => c.MediaItems)
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.New("Collection does not exist.");
+        }
+
+        Collection collection = maybeCollection.First();
+        var itemsToRemove = collection.MediaItems
+            .Filter(m => mediaItemIds.Contains(m.Id))
+            .ToList();
+
+        itemsToRemove.ForEach(m => collection.MediaItems.Remove(m));
+
+        if (itemsToRemove.Count != 0 && await dbContext.SaveChangesAsync(cancellationToken) > 0)
+        {
+            return itemsToRemove.Select(mi => mi.Id).ToList();
+        }
+
+        return new List<int>();
+    }
+
+    public async Task<Either<BaseError, bool>> ReorderCollectionItems(
+        int collectionId,
+        List<(int MediaItemId, int OrderIndex)> items,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .Include(c => c.CollectionItems)
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.NotFound("Collection does not exist.");
+        }
+
+        Collection collection = maybeCollection.First();
+        foreach ((int mediaItemId, int orderIndex) in items)
+        {
+            Option<CollectionItem> maybeCollectionItem = collection.CollectionItems
+                .FirstOrDefault(ci => ci.MediaItemId == mediaItemId);
+
+            if (maybeCollectionItem.IsNone)
+            {
+                return BaseError.BadRequest(
+                    $"Collection {collectionId} does not contain media item {mediaItemId}");
+            }
+
+            foreach (CollectionItem collectionItem in maybeCollectionItem)
+            {
+                collectionItem.OrderIndex = orderIndex;
+                collectionItem.CustomIndex = orderIndex;
+            }
+        }
+
+        return await dbContext.SaveChangesAsync(cancellationToken) > 0;
+    }
+
+    public async Task<Either<BaseError, bool>> UpdateCollectionCustomOrder(
+        int collectionId,
+        List<(int MediaItemId, int CustomIndex)> orders,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .Include(c => c.CollectionItems)
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.NotFound("Collection does not exist.");
+        }
+
+        Collection collection = maybeCollection.First();
+        foreach ((int mediaItemId, int customIndex) in orders)
+        {
+            Option<CollectionItem> maybeCollectionItem = collection.CollectionItems
+                .FirstOrDefault(ci => ci.MediaItemId == mediaItemId);
+
+            if (maybeCollectionItem.IsNone)
+            {
+                return BaseError.BadRequest(
+                    $"Collection {collectionId} does not contain media item {mediaItemId}");
+            }
+
+            foreach (CollectionItem collectionItem in maybeCollectionItem)
+            {
+                collectionItem.CustomIndex = customIndex;
+                collectionItem.OrderIndex = customIndex;
+            }
+        }
+
+        return await dbContext.SaveChangesAsync(cancellationToken) > 0;
+    }
+
+    public async Task<Either<BaseError, Collection>> CreateCollection(string name, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        bool duplicateName = await dbContext.Collections.AnyAsync(c => c.Name == name, cancellationToken);
+        if (duplicateName)
+        {
+            return BaseError.New("Collection name must be unique");
+        }
+
+        var collection = new Collection
+        {
+            Name = name,
+            MediaItems = new List<MediaItem>()
+        };
+
+        await dbContext.Collections.AddAsync(collection, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return collection;
+    }
+
+    public async Task<Either<BaseError, bool>> UpdateCollection(
+        int collectionId,
+        string name,
+        Option<bool> useCustomPlaybackOrder,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.New("Collection does not exist.");
+        }
+
+        bool duplicateName = await dbContext.Collections
+            .AnyAsync(c => c.Id != collectionId && c.Name == name, cancellationToken);
+
+        if (duplicateName)
+        {
+            return BaseError.New("Collection name must be unique");
+        }
+
+        Collection collection = maybeCollection.First();
+        collection.Name = name;
+        foreach (bool useCustom in useCustomPlaybackOrder)
+        {
+            collection.UseCustomPlaybackOrder = useCustom;
+        }
+
+        return await dbContext.SaveChangesAsync(cancellationToken) > 0;
+    }
+
+    public async Task<Either<BaseError, List<int>>> DeleteCollection(
+        int collectionId,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Collection> maybeCollection = await dbContext.Collections
+            .SelectOneAsync(c => c.Id, c => c.Id == collectionId, cancellationToken);
+
+        if (maybeCollection.IsNone)
+        {
+            return BaseError.New($"Collection {collectionId} does not exist.");
+        }
+
+        var itemIds = (await GetItems(collectionId)).Map(i => i.Id).ToList();
+        dbContext.Collections.Remove(maybeCollection.First());
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return itemIds;
+    }
+
+    public async Task<Either<BaseError, Playlist>> CreatePlaylist(string name, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        bool duplicate = await dbContext.Playlists.AnyAsync(r => r.Name == name, cancellationToken);
+        if (duplicate)
+        {
+            return BaseError.New($"A playlist named \"{name}\" already exists");
+        }
+
+        var playlist = new Playlist { Name = name };
+        await dbContext.Playlists.AddAsync(playlist, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return playlist;
+    }
+
+    public async Task<Either<BaseError, Playlist>> UpdatePlaylist(
+        int playlistId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Playlist playlist = await dbContext.Playlists
+            .FirstOrDefaultAsync(p => p.Id == playlistId, cancellationToken);
+
+        if (playlist == null)
+        {
+            return BaseError.New($"Playlist with ID {playlistId} not found");
+        }
+
+        if (playlist.IsSystem)
+        {
+            return BaseError.New("System playlists cannot be modified");
+        }
+
+        bool duplicate = await dbContext.Playlists
+            .AnyAsync(r => r.Id != playlistId && r.Name == name, cancellationToken);
+
+        if (duplicate)
+        {
+            return BaseError.New($"A playlist named \"{name}\" already exists");
+        }
+
+        playlist.Name = name.Trim();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return playlist;
+    }
+
+    public async Task<Option<BaseError>> DeletePlaylist(int playlistId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playlist> maybePlaylist = await dbContext.Playlists
+            .SelectOneAsync(p => p.Id, p => p.Id == playlistId, cancellationToken);
+
+        foreach (Playlist playlist in maybePlaylist)
+        {
+            if (playlist.IsSystem)
+            {
+                return BaseError.New("Cannot delete system (generated) playlist");
+            }
+
+            dbContext.Playlists.Remove(playlist);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return maybePlaylist.Match(
+            _ => Option<BaseError>.None,
+            () => BaseError.New($"Playlist {playlistId} does not exist."));
+    }
+
+    public async Task<Either<BaseError, List<PlaylistItem>>> ReplacePlaylistItems(
+        int playlistId,
+        string name,
+        List<PlaylistItem> items,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playlist> maybePlaylist = await dbContext.Playlists
+            .Include(b => b.Items)
+                .ThenInclude(i => i.Commercials)
+            .SelectOneAsync(b => b.Id, b => b.Id == playlistId, cancellationToken);
+
+        if (maybePlaylist.IsNone)
+        {
+            return BaseError.New("[PlaylistId] does not exist.");
+        }
+
+        Playlist playlist = maybePlaylist.First();
+        playlist.Name = name;
+
+        dbContext.RemoveRange(playlist.Items);
+        playlist.Items = items;
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return await dbContext.PlaylistItems
+            .AsNoTracking()
+            .Where(i => i.PlaylistId == playlist.Id)
+            .OrderBy(i => i.Index)
+            .Include(i => i.Collection)
+            .Include(i => i.SmartCollection)
+            .Include(i => i.Commercials)
+                .ThenInclude(c => c.CommercialPreset)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Season).Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Show).ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Artist).ArtistMetadata)
+            .ThenInclude(am => am.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Movie).MovieMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).EpisodeMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Episode).Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).MusicVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as MusicVideo).Artist)
+            .ThenInclude(a => a.ArtistMetadata)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as OtherVideo).OtherVideoMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Song).SongMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .Include(i => i.MediaItem)
+            .ThenInclude(i => (i as Image).ImageMetadata)
+            .ThenInclude(mm => mm.Artwork)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Either<BaseError, SmartCollection>> CreateSmartCollection(
+        string name,
+        string query,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        bool duplicateName = await dbContext.SmartCollections.AnyAsync(c => c.Name == name, cancellationToken);
+        if (duplicateName)
+        {
+            return BaseError.Conflict("SmartCollection name must be unique");
+        }
+
+        var smartCollection = new SmartCollection
+        {
+            Name = name,
+            Query = query
+        };
+
+        await dbContext.SmartCollections.AddAsync(smartCollection, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return smartCollection;
+    }
+
+    public async Task<Either<BaseError, bool>> UpdateSmartCollection(
+        int id,
+        string name,
+        string query,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        bool duplicateName = await dbContext.SmartCollections
+            .AnyAsync(c => c.Id != id && c.Name == name, cancellationToken);
+
+        if (duplicateName)
+        {
+            return BaseError.Conflict("SmartCollection name must be unique");
+        }
+
+        Option<SmartCollection> maybeSmartCollection = await dbContext.SmartCollections
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+
+        if (maybeSmartCollection.IsNone)
+        {
+            return BaseError.NotFound($"SmartCollection {id} does not exist.");
+        }
+
+        SmartCollection smartCollection = maybeSmartCollection.First();
+        smartCollection.Query = query;
+        smartCollection.Name = name;
+
+        return await dbContext.SaveChangesAsync(cancellationToken) > 0;
+    }
+
+    public async Task<Either<BaseError, Unit>> DeleteSmartCollection(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<SmartCollection> maybeSmartCollection = await dbContext.SmartCollections
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+
+        if (maybeSmartCollection.IsNone)
+        {
+            return BaseError.NotFound($"SmartCollection {id} does not exist.");
+        }
+
+        dbContext.SmartCollections.Remove(maybeSmartCollection.First());
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Unit.Default;
+    }
+
+    public async Task<Option<MediaItem>> GetMediaItemForPreview(
+        int mediaItemId,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.MediaItems
+            .AsNoTracking()
+            .Include(mi => (mi as Movie).MovieMetadata)
+            .Include(mi => (mi as Movie).MediaVersions)
+            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
+            .Include(mi => (mi as MusicVideo).MediaVersions)
+            .Include(mi => (mi as MusicVideo).Artist)
+            .ThenInclude(mm => mm.ArtistMetadata)
+            .Include(mi => (mi as Episode).EpisodeMetadata)
+            .Include(mi => (mi as Episode).MediaVersions)
+            .Include(mi => (mi as Episode).Season)
+            .ThenInclude(s => s.SeasonMetadata)
+            .Include(mi => (mi as Episode).Season.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(mi => (mi as OtherVideo).OtherVideoMetadata)
+            .Include(mi => (mi as OtherVideo).MediaVersions)
+            .Include(mi => (mi as Song).SongMetadata)
+            .Include(mi => (mi as Song).MediaVersions)
+            .Include(mi => (mi as Image).ImageMetadata)
+            .Include(mi => (mi as Image).MediaVersions)
+            .SelectOneAsync(mi => mi.Id, mi => mi.Id == mediaItemId, cancellationToken);
+    }
+
+    public async Task<bool> CollectionOrExternalNameExists(string name, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections.AnyAsync(c => c.Name == name, cancellationToken) ||
+               await dbContext.ExternalCollections.AnyAsync(e => e.Name == name, cancellationToken);
+    }
+
+    public async Task<bool> TraktExternalCollectionExists(string externalId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ExternalCollections
+            .AnyAsync(e => e.Provider == ExternalCollectionProvider.Trakt && e.ExternalId == externalId, cancellationToken);
+    }
+
+    public async Task<ExternalCollection> CreateExternalCollection(
+        string name,
+        string description,
+        ExternalCollectionProvider provider,
+        string externalId,
+        string url,
+        bool autoSync,
+        int syncFrequencyHours,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var collection = new Collection
+        {
+            Name = name,
+            UseCustomPlaybackOrder = true,
+            CollectionItems = []
+        };
+
+        await dbContext.Collections.AddAsync(collection, cancellationToken);
+
+        var externalCollection = new ExternalCollection
+        {
+            Name = name,
+            Description = description,
+            Provider = provider,
+            ExternalId = externalId,
+            Url = url,
+            AutoSync = autoSync,
+            SyncFrequencyHours = syncFrequencyHours,
+            ItemCount = 0,
+            LastSync = null,
+            LastSyncResult = null,
+            Collection = collection
+        };
+
+        await dbContext.ExternalCollections.AddAsync(externalCollection, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return externalCollection;
+    }
+
+    public async Task<Either<BaseError, Unit>> DeleteExternalCollection(
+        int externalCollectionId,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        ExternalCollection externalCollection = await dbContext.ExternalCollections
+            .Include(e => e.Collection)
+            .FirstOrDefaultAsync(e => e.Id == externalCollectionId, cancellationToken);
+
+        if (externalCollection is null)
+        {
+            return BaseError.New($"ExternalCollection with id {externalCollectionId} not found.");
+        }
+
+        if (externalCollection.Collection != null)
+        {
+            dbContext.Collections.Remove(externalCollection.Collection);
+        }
+
+        dbContext.ExternalCollections.Remove(externalCollection);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Unit.Default;
+    }
+
+    public async Task<List<int>> GetAllExternalCollectionIds(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ExternalCollections
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ExternalCollection>> GetAutoSyncExternalCollections(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ExternalCollections
+            .Where(e => e.AutoSync)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Option<ExternalCollection>> GetExternalCollectionById(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ExternalCollections
+            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
+            .Map(Optional);
+    }
+
+    public async Task RecordExternalCollectionSyncFailure(
+        int id,
+        string errorMessage,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        ExternalCollection externalCollection = await dbContext.ExternalCollections
+            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+        if (externalCollection != null)
+        {
+            externalCollection.LastSync = DateTimeOffset.UtcNow;
+            externalCollection.LastSyncResult = errorMessage;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public async Task RecordTraktSyncFailure(
+        string externalId,
+        string errorMessage,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        ExternalCollection existing = await dbContext.ExternalCollections
+            .FirstOrDefaultAsync(e => e.Provider == ExternalCollectionProvider.Trakt && e.ExternalId == externalId, cancellationToken);
+
+        if (existing != null)
+        {
+            existing.LastSync = DateTimeOffset.UtcNow;
+            existing.LastSyncResult = errorMessage;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public async Task<ExternalCollection> SyncTraktExternalCollection(
+        string externalId,
+        string url,
+        string name,
+        string description,
+        int syncFrequencyHours,
+        bool autoSync,
+        List<(int MediaItemId, int Rank)> items,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        ExternalCollection externalCollection = await dbContext.ExternalCollections
+            .Include(e => e.Collection)
+            .ThenInclude(c => c.CollectionItems)
+            .FirstOrDefaultAsync(e => e.Provider == ExternalCollectionProvider.Trakt && e.ExternalId == externalId, cancellationToken);
+
+        if (externalCollection is null)
+        {
+            var collection = new Collection
+            {
+                Name = name,
+                UseCustomPlaybackOrder = true,
+                CollectionItems = []
+            };
+
+            externalCollection = new ExternalCollection
+            {
+                Provider = ExternalCollectionProvider.Trakt,
+                ExternalId = externalId,
+                Collection = collection
+            };
+
+            await dbContext.ExternalCollections.AddAsync(externalCollection, cancellationToken);
+        }
+
+        if (externalCollection.Collection is null)
+        {
+            externalCollection.Collection = new Collection
+            {
+                Name = name,
+                UseCustomPlaybackOrder = true,
+                CollectionItems = []
+            };
+        }
+
+        externalCollection.Name = name;
+        externalCollection.Description = description;
+        externalCollection.Url = url;
+        externalCollection.SyncFrequencyHours = syncFrequencyHours;
+        externalCollection.AutoSync = autoSync;
+        externalCollection.LastSync = DateTimeOffset.UtcNow;
+        externalCollection.LastSyncResult = "Success";
+
+        var matchedMediaItemIds = items.Select(i => i.MediaItemId).ToHashSet();
+
+        Collection localCollection = externalCollection.Collection;
+        localCollection.CollectionItems ??= [];
+        localCollection.CollectionItems.RemoveAll(ci => !matchedMediaItemIds.Contains(ci.MediaItemId));
+
+        foreach ((int mediaItemId, int rank) in items)
+        {
+            CollectionItem existingItem = localCollection.CollectionItems.FirstOrDefault(ci => ci.MediaItemId == mediaItemId);
+            if (existingItem != null)
+            {
+                existingItem.OrderIndex = rank;
+            }
+            else
+            {
+                localCollection.CollectionItems.Add(new CollectionItem
+                {
+                    Collection = localCollection,
+                    MediaItemId = mediaItemId,
+                    OrderIndex = rank
+                });
+            }
+        }
+
+        externalCollection.ItemCount = localCollection.CollectionItems.Count;
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return externalCollection;
+    }
+
+    public async Task<Option<int>> IdentifyTraktMovie(
+        List<string> guids,
+        string title,
+        int? year,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<int> maybeByGuid = await dbContext.MovieMetadata
+            .AsNoTracking()
+            .Filter(mm => mm.Guids.Any(g => guids.Contains(g.Guid)))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(mm => mm.MovieId);
+
+        if (maybeByGuid.IsSome)
+        {
+            return maybeByGuid;
+        }
+
+        return await dbContext.MovieMetadata
+            .AsNoTracking()
+            .Filter(mm => mm.Title == title && mm.Year == year)
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(mm => mm.MovieId);
+    }
+
+    public async Task<Option<int>> IdentifyTraktShow(
+        List<string> guids,
+        string title,
+        int? year,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<int> maybeByGuid = await dbContext.ShowMetadata
+            .AsNoTracking()
+            .Filter(sm => sm.Guids.Any(g => guids.Contains(g.Guid)))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(sm => sm.ShowId);
+
+        if (maybeByGuid.IsSome)
+        {
+            return maybeByGuid;
+        }
+
+        return await dbContext.ShowMetadata
+            .AsNoTracking()
+            .Filter(sm => sm.Title == title && sm.Year == year)
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(sm => sm.ShowId);
+    }
+
+    public async Task<Option<int>> IdentifyTraktSeason(
+        List<string> guids,
+        string title,
+        int? season,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<int> maybeByGuid = await dbContext.SeasonMetadata
+            .AsNoTracking()
+            .Filter(sm => sm.Guids.Any(g => guids.Contains(g.Guid)))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(sm => sm.SeasonId);
+
+        if (maybeByGuid.IsSome)
+        {
+            return maybeByGuid;
+        }
+
+        return await dbContext.Seasons
+            .AsNoTracking()
+            .Filter(s => s.SeasonNumber == season && s.Show.ShowMetadata.Any(sm => sm.Title == title))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(s => s.Id);
+    }
+
+    public async Task<Option<int>> IdentifyTraktEpisode(
+        List<string> guids,
+        string title,
+        int? season,
+        int? episode,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<int> maybeByGuid = await dbContext.EpisodeMetadata
+            .AsNoTracking()
+            .Filter(em => em.Guids.Any(g => guids.Contains(g.Guid)))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(em => em.EpisodeId);
+
+        if (maybeByGuid.IsSome)
+        {
+            return maybeByGuid;
+        }
+
+        return await dbContext.EpisodeMetadata
+            .AsNoTracking()
+            .Filter(em => em.EpisodeNumber == episode && em.Episode.Season.SeasonNumber == season &&
+                          em.Episode.Season.Show.ShowMetadata.Any(sm => sm.Title == title))
+            .FirstOrDefaultAsync(cancellationToken)
+            .Map(Optional)
+            .MapT(em => em.EpisodeId);
+    }
 }

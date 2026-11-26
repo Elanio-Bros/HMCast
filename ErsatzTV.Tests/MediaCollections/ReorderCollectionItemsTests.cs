@@ -139,7 +139,7 @@ public class ReorderCollectionItemsTests
         }
 
         // 2. Reorder [A, B, C] to [C, A, B] via ReorderCollectionItems command
-        var handler = new ReorderCollectionItemsHandler(_contextFactory, _mediaCollectionRepository, _channel);
+        var handler = new ReorderCollectionItemsHandler(_mediaCollectionRepository, _channel);
         Either<BaseError, Unit> result = await handler.Handle(
             new ReorderCollectionItems(_collectionId, [_movieCId, _movieAId, _movieBId]),
             CancellationToken.None);
@@ -248,7 +248,7 @@ public class ReorderCollectionItemsTests
             new(_movieAId, 2)
         };
 
-        var handler = new ReorderCollectionItemsHandler(_contextFactory, _mediaCollectionRepository, _channel);
+        var handler = new ReorderCollectionItemsHandler(_mediaCollectionRepository, _channel);
         Either<BaseError, Unit> result = await handler.Handle(
             new ReorderCollectionItems(_collectionId, items),
             CancellationToken.None);
@@ -268,7 +268,7 @@ public class ReorderCollectionItemsTests
     [Test]
     public async Task ReorderCollectionItems_Should_Fail_When_Collection_DoesNotExist()
     {
-        var handler = new ReorderCollectionItemsHandler(_contextFactory, _mediaCollectionRepository, _channel);
+        var handler = new ReorderCollectionItemsHandler(_mediaCollectionRepository, _channel);
         Either<BaseError, Unit> result = await handler.Handle(
             new ReorderCollectionItems(99999, [_movieAId, _movieBId]),
             CancellationToken.None);
@@ -279,7 +279,7 @@ public class ReorderCollectionItemsTests
     [Test]
     public async Task ReorderCollectionItems_Should_Fail_When_Item_NotInCollection()
     {
-        var handler = new ReorderCollectionItemsHandler(_contextFactory, _mediaCollectionRepository, _channel);
+        var handler = new ReorderCollectionItemsHandler(_mediaCollectionRepository, _channel);
         Either<BaseError, Unit> result = await handler.Handle(
             new ReorderCollectionItems(_collectionId, [88888]),
             CancellationToken.None);

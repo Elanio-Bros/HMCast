@@ -1,9 +1,8 @@
 ﻿using ErsatzTV.Application.MediaCards;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Core.Search;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.MediaCards.Mapper;
 
 namespace ErsatzTV.Application.Search;
@@ -11,8 +10,9 @@ namespace ErsatzTV.Application.Search;
 public class
     QuerySearchIndexSeasonsHandler(
         ISearchIndex searchIndex,
-        IDbContextFactory<TvContext> dbContextFactory)
-    : QuerySearchIndexHandlerBase, IRequestHandler<QuerySearchIndexSeasons, TelevisionSeasonCardResultsViewModel>
+        ISearchRepository searchRepository,
+        IMediaSourceRepository mediaSourceRepository)
+    : IRequestHandler<QuerySearchIndexSeasons, TelevisionSeasonCardResultsViewModel>
 {
     public async Task<TelevisionSeasonCardResultsViewModel> Handle(
         QuerySearchIndexSeasons request,
@@ -25,19 +25,16 @@ public class
             request.PageSize,
             cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<JellyfinMediaSource> maybeJellyfin = await GetJellyfin(dbContext, cancellationToken);
-        Option<EmbyMediaSource> maybeEmby = await GetEmby(dbContext, cancellationToken);
+        Option<JellyfinMediaSource> maybeJellyfin = await mediaSourceRepository
+            .GetAllJellyfin(cancellationToken)
+            .Map(list => list.HeadOrNone());
+        Option<EmbyMediaSource> maybeEmby = await mediaSourceRepository
+            .GetAllEmby(cancellationToken)
+            .Map(list => list.HeadOrNone());
 
         var ids = searchResult.Items.Map(i => i.Id).ToHashSet();
-        List<TelevisionSeasonCardViewModel> items = await dbContext.SeasonMetadata
-            .AsNoTracking()
-            .Filter(s => ids.Contains(s.SeasonId))
-            .Include(s => s.Season.Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .Include(sm => sm.Artwork)
-            .ToListAsync(cancellationToken)
+        List<TelevisionSeasonCardViewModel> items = await searchRepository
+            .GetSeasonMetadataByIdsForCards(ids, cancellationToken)
             .Map(list => list
                 .OrderBy(s => s.Season.Show.ShowMetadata.HeadOrNone().Match(sm => sm.SortTitle, () => string.Empty))
                 .ThenBy(s => s.Season.SeasonNumber)

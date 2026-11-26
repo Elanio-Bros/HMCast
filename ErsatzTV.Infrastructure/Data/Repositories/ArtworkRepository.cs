@@ -1,5 +1,7 @@
 ﻿using Dapper;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
+using ErsatzTV.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -93,6 +95,50 @@ public class ArtworkRepository(IDbContextFactory<TvContext> dbContextFactory, IL
         }
 
         return totalDeleted;
+    }
+
+    public async Task<Option<Artwork>> GetArtwork(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Artwork
+            .AsNoTracking()
+            .SelectOneAsync(a => a.Id, a => a.Id == id, cancellationToken);
+    }
+
+    public async Task<List<ArtworkCacheInfo>> GetArtworkBatch(
+        int lastId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Artwork
+            .TagWithCallSite()
+            .AsNoTracking()
+            .Where(a => a.Id > lastId)
+            .OrderBy(a => a.Id)
+            .Take(take)
+            .Select(a => new ArtworkCacheInfo(
+                a.Id,
+                a.Path,
+                a.ArtworkKind,
+                a.SourcePath,
+                a.BlurHash43,
+                a.BlurHash54,
+                a.BlurHash64))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> RepointArtworkPath(
+        string stalePath,
+        string newPath,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Artwork
+            .Where(a => a.Path == stalePath)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(a => a.Path, newPath),
+                cancellationToken);
     }
 
     private static IEnumerable<List<T>> Chunk<T>(IEnumerable<T> collection, int size)

@@ -1,12 +1,10 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Commercials;
 
@@ -20,7 +18,7 @@ public record CreateCommercialPreset(
     bool StrictDuration,
     PlaybackOrder PlaybackOrder) : IRequest<Either<BaseError, CommercialPresetViewModel>>;
 
-public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class CreateCommercialPresetHandler(ICommercialPresetRepository commercialPresetRepository)
     : IRequestHandler<CreateCommercialPreset, Either<BaseError, CommercialPresetViewModel>>
 {
     public async Task<Either<BaseError, CommercialPresetViewModel>> Handle(
@@ -37,8 +35,6 @@ public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
             return BaseError.New("Selecione uma coleção ou uma mídia específica.");
         }
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         var preset = new CommercialPreset
         {
             Name = request.Name.Trim(),
@@ -51,24 +47,20 @@ public class CreateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
             PlaybackOrder = request.PlaybackOrder
         };
 
-        await dbContext.CommercialPresets.AddAsync(preset, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await commercialPresetRepository.Create(preset, cancellationToken);
 
         string collectionName = null;
         if (preset.CollectionId.HasValue)
         {
-            collectionName = await dbContext.Collections
-                .AsNoTracking()
-                .Where(c => c.Id == preset.CollectionId.Value)
-                .Select(c => c.Name)
-                .FirstOrDefaultAsync(cancellationToken);
+            collectionName = await commercialPresetRepository.GetCollectionName(
+                preset.CollectionId.Value,
+                cancellationToken);
         }
 
         string mediaItemTitle = null;
         if (preset.MediaItemId.HasValue)
         {
-            mediaItemTitle = await CommercialMediaItemHelper.GetMediaItemTitleAsync(
-                dbContext,
+            mediaItemTitle = await commercialPresetRepository.GetMediaItemTitle(
                 preset.MediaItemId.Value,
                 cancellationToken);
         }

@@ -6,9 +6,6 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Emby;
@@ -17,16 +14,18 @@ public class CallEmbyLibraryScannerHandler : CallLibraryScannerHandler<ISynchron
     IRequestHandler<ForceSynchronizeEmbyLibraryById, Either<BaseError, string>>,
     IRequestHandler<SynchronizeEmbyLibraryByIdIfNeeded, Either<BaseError, string>>
 {
+    private readonly IMediaSourceRepository _mediaSourceRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallEmbyLibraryScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaSourceRepository mediaSourceRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallEmbyLibraryScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
+        _mediaSourceRepository = mediaSourceRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -96,12 +95,12 @@ public class CallEmbyLibraryScannerHandler : CallLibraryScannerHandler<ISynchron
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         ISynchronizeEmbyLibraryById request,
         CancellationToken cancellationToken)
     {
-        Option<EmbyLibrary> maybeLibrary = await dbContext.EmbyLibraries
-            .SelectOneAsync(l => l.Id, l => l.Id == request.EmbyLibraryId, cancellationToken);
+        Option<EmbyLibrary> maybeLibrary = await _mediaSourceRepository.GetEmbyLibrary(
+            request.EmbyLibraryId,
+            cancellationToken);
 
         DateTime minDateTime = maybeLibrary.Match(
             l => l.LastScan ?? SystemTime.MinValueUtc,

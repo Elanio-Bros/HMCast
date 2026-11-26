@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
 
@@ -118,7 +119,7 @@ public class ReplacePlaylistItemsTests
     [Test]
     public async Task ReplacePlaylistItems_Should_Persist_And_Reload_Items_In_New_Order()
     {
-        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+        var handler = new ReplacePlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
 
         // 1. Initial items: Movie A (0), Movie B (1), Movie C (2) with IsRerun
         var initialItems = new List<ReplacePlaylistItem>
@@ -195,7 +196,7 @@ public class ReplacePlaylistItemsTests
     [Test]
     public async Task ReplacePlaylistItems_Should_Support_Collections_And_SmartCollections()
     {
-        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+        var handler = new ReplacePlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
 
         var items = new List<ReplacePlaylistItem>
         {
@@ -235,7 +236,7 @@ public class ReplacePlaylistItemsTests
     [Test]
     public async Task ReplacePlaylistItems_Should_Fail_When_Playlist_Does_Not_Exist()
     {
-        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+        var handler = new ReplacePlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
 
         var items = new List<ReplacePlaylistItem>
         {
@@ -253,7 +254,7 @@ public class ReplacePlaylistItemsTests
     [Test]
     public async Task ReplacePlaylistItems_Should_Fail_When_Required_Id_Is_Missing()
     {
-        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+        var handler = new ReplacePlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
 
         var invalidMovieItem = new List<ReplacePlaylistItem>
         {
@@ -285,7 +286,7 @@ public class ReplacePlaylistItemsTests
             preset2Id = preset2.Id;
         }
 
-        var handler = new ReplacePlaylistItemsHandler(_contextFactory);
+        var handler = new ReplacePlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
 
         var commercials = new List<ReplacePlaylistItemCommercial>
         {
@@ -313,7 +314,7 @@ public class ReplacePlaylistItemsTests
         list[0].Commercials[1].CommercialPresetName.ShouldBe("Filler de Fim");
         list[0].Commercials[1].Placement.ShouldBe(CommercialBreakPlacement.AfterItem);
 
-        var getHandler = new GetPlaylistItemsHandler(_contextFactory);
+        var getHandler = new GetPlaylistItemsHandler(new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory));
         List<PlaylistItemViewModel> reloaded = await getHandler.Handle(
             new GetPlaylistItems(_playlistId),
             CancellationToken.None);

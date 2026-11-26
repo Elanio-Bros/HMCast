@@ -120,15 +120,16 @@ public class ExternalCollectionSyncTests
 
         _traktApiClient = Substitute.For<ITraktApiClient>();
 
+        var repo = new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory);
         _syncTraktHandler = new SyncTraktExternalCollectionHandler(
             _traktApiClient,
-            _contextFactory,
+            repo,
             NullLogger<SyncTraktExternalCollectionHandler>.Instance);
 
         _mediator = Substitute.For<IMediator>();
 
         _forceSyncHandler = new ForceSyncExternalCollectionHandler(
-            _contextFactory,
+            repo,
             _mediator,
             NullLogger<ForceSyncExternalCollectionHandler>.Instance);
 
@@ -336,7 +337,7 @@ public class ExternalCollectionSyncTests
             .Returns(new List<TraktItemWithGuids>());
 
         var dueHandler = new SyncDueExternalCollectionsHandler(
-            _contextFactory,
+            new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory),
             _mediator,
             NullLogger<SyncDueExternalCollectionsHandler>.Instance);
 
@@ -459,7 +460,7 @@ public class ExternalCollectionSyncTests
             .Returns(new List<TraktItemWithGuids>());
 
         var allHandler = new ForceSyncAllExternalCollectionsHandler(
-            _contextFactory,
+            new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>(), _contextFactory),
             _mediator,
             NullLogger<ForceSyncAllExternalCollectionsHandler>.Instance);
 

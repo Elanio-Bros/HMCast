@@ -959,6 +959,10 @@ public class Startup
         services.AddScoped<ILibraryRepository, LibraryRepository>();
         services.AddScoped<IMetadataRepository, MetadataRepository>();
         services.AddScoped<IArtworkRepository, ArtworkRepository>();
+        services.AddScoped<ICommercialPresetRepository, CommercialPresetRepository>();
+        services.AddScoped<IScreenLayoutRepository, ScreenLayoutRepository>();
+        services.AddScoped<ISubtitleRepository, SubtitleRepository>();
+        services.AddScoped<ITroubleshootingRepository, TroubleshootingRepository>();
         services.AddScoped<ICollectionEtag, CollectionEtag>();
         services.AddScoped<IFFmpegLocator, FFmpegLocator>();
         services.AddScoped<IFallbackMetadataProvider, FallbackMetadataProvider>();

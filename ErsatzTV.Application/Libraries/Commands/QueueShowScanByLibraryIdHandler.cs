@@ -6,15 +6,13 @@ using ErsatzTV.Application.Subtitles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Libraries;
 
 public class QueueShowScanByLibraryIdHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    ILibraryRepository libraryRepository,
     IEntityLocker locker,
     IMediator mediator,
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
@@ -23,11 +21,7 @@ public class QueueShowScanByLibraryIdHandler(
 {
     public async Task<bool> Handle(QueueShowScanByLibraryId request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<Library> maybeLibrary = await dbContext.Libraries
-            .AsNoTracking()
-            .SelectOneAsync(l => l.Id, l => l.Id == request.LibraryId, cancellationToken);
+        Option<Library> maybeLibrary = await libraryRepository.GetLibrary(request.LibraryId, cancellationToken);
 
         foreach (Library library in maybeLibrary)
         {

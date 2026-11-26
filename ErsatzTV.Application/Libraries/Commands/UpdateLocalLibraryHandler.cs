@@ -1,48 +1,33 @@
 ﻿using System.Threading.Channels;
-using Dapper;
 using ErsatzTV.Application.MediaSources;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Libraries;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.Libraries.Mapper;
 
 namespace ErsatzTV.Application.Libraries;
 
-public class UpdateLocalLibraryHandler : LocalLibraryHandlerBase,
-    IRequestHandler<UpdateLocalLibrary, Either<BaseError, LocalLibraryViewModel>>
+public class UpdateLocalLibraryHandler(
+    ChannelWriter<IScannerBackgroundServiceRequest> scannerWorkerChannel,
+    IEntityLocker entityLocker,
+    ISearchIndex searchIndex,
+    ILibraryRepository libraryRepository)
+    : LocalLibraryHandlerBase, IRequestHandler<UpdateLocalLibrary, Either<BaseError, LocalLibraryViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-    private readonly IEntityLocker _entityLocker;
-    private readonly ChannelWriter<IScannerBackgroundServiceRequest> _scannerWorkerChannel;
-    private readonly ISearchIndex _searchIndex;
-
-    public UpdateLocalLibraryHandler(
-        ChannelWriter<IScannerBackgroundServiceRequest> scannerWorkerChannel,
-        IEntityLocker entityLocker,
-        ISearchIndex searchIndex,
-        IDbContextFactory<TvContext> dbContextFactory)
-    {
-        _scannerWorkerChannel = scannerWorkerChannel;
-        _entityLocker = entityLocker;
-        _searchIndex = searchIndex;
-        _dbContextFactory = dbContextFactory;
-    }
-
     public async Task<Either<BaseError, LocalLibraryViewModel>> Handle(
         UpdateLocalLibrary request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Parameters> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(parameters => UpdateLocalLibrary(dbContext, parameters));
+        Validation<BaseError, Parameters> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(parameters => UpdateLocalLibrary(parameters, cancellationToken));
     }
 
-    private async Task<LocalLibraryViewModel> UpdateLocalLibrary(TvContext dbContext, Parameters parameters)
+    private async Task<LocalLibraryViewModel> UpdateLocalLibrary(
+        Parameters parameters,
+        CancellationToken cancellationToken)
     {
         (LocalLibrary existing, LocalLibrary incoming) = parameters;
         existing.Name = incoming.Name;
@@ -56,71 +41,43 @@ public class UpdateLocalLibraryHandler : LocalLibraryHandlerBase,
 
         var toRemoveIds = toRemove.Map(lp => lp.Id).ToHashSet();
 
-        var changeCount = 0;
+        (int changeCount, List<int> itemsToRemove) = await libraryRepository.UpdateLocalLibrary(
+            existing.Id,
+            incoming.Name,
+            toAdd,
+            toRemoveIds,
+            cancellationToken);
 
-        // save item ids first; will need to remove from search index
-        List<int> itemsToRemove = await dbContext.MediaItems
-            .AsNoTracking()
-            .Filter(mi => toRemoveIds.Contains(mi.LibraryPathId))
-            .Map(mi => mi.Id)
-            .ToListAsync();
-
-        changeCount += await dbContext.Connection.ExecuteAsync(
-            "DELETE FROM MediaItem WHERE LibraryPathId IN @Ids",
-            new { Ids = toRemoveIds });
-
-        // delete all library folders (children first)
-        IOrderedQueryable<LibraryFolder> orderedFolders = dbContext.LibraryFolders
-            .AsNoTracking()
-            .Filter(lf => toRemoveIds.Contains(lf.LibraryPathId))
-            .OrderByDescending(lp => lp.Path.Length);
-
-        foreach (LibraryFolder folder in orderedFolders)
-        {
-            changeCount += await dbContext.Connection.ExecuteAsync(
-                "DELETE FROM LibraryFolder WHERE Id = @LibraryFolderId",
-                new { LibraryFolderId = folder.Id });
-        }
-
-        changeCount += await dbContext.LibraryPaths
-            .Filter(lp => toRemoveIds.Contains(lp.Id))
-            .ExecuteDeleteAsync();
-
+        existing.Paths.RemoveAll(lp => toRemoveIds.Contains(lp.Id));
         existing.Paths.AddRange(toAdd);
-
-        changeCount += await dbContext.SaveChangesAsync();
 
         if (changeCount > 0)
         {
-            await _searchIndex.RemoveItems(itemsToRemove);
-            _searchIndex.Commit();
+            await searchIndex.RemoveItems(itemsToRemove);
+            searchIndex.Commit();
 
-            if (_entityLocker.LockLibrary(existing.Id))
+            if (entityLocker.LockLibrary(existing.Id))
             {
-                await _scannerWorkerChannel.WriteAsync(new ForceScanLocalLibrary(existing.Id));
+                await scannerWorkerChannel.WriteAsync(new ForceScanLocalLibrary(existing.Id), cancellationToken);
             }
         }
 
         return ProjectToViewModel(existing);
     }
 
-    private static Task<Validation<BaseError, Parameters>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Parameters>> Validate(
         UpdateLocalLibrary request,
         CancellationToken cancellationToken) =>
-        LocalLibraryMustExist(dbContext, request, cancellationToken)
+        LocalLibraryMustExist(request, cancellationToken)
             .BindT(parameters => NameMustBeValid(request, parameters.Incoming).MapT(_ => parameters))
             .BindT(parameters => PathsMustBeFullyQualified(parameters.Incoming).MapT(_ => parameters))
-            .BindT(parameters => PathsMustBeValid(dbContext, parameters.Incoming, parameters.Existing.Id)
+            .BindT(parameters => PathsMustBeValid(libraryRepository, parameters.Incoming, cancellationToken, parameters.Existing.Id)
                 .MapT(_ => parameters));
 
-    private static Task<Validation<BaseError, Parameters>> LocalLibraryMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Parameters>> LocalLibraryMustExist(
         UpdateLocalLibrary request,
         CancellationToken cancellationToken) =>
-        dbContext.LocalLibraries
-            .Include(ll => ll.Paths)
-            .SelectOneAsync(ll => ll.Id, ll => ll.Id == request.Id, cancellationToken)
+        libraryRepository.GetLocalLibraryWithPaths(request.Id, cancellationToken)
             .MapT(existing =>
             {
                 var incoming = new LocalLibrary

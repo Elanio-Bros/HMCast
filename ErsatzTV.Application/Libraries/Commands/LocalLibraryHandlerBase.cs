@@ -1,7 +1,6 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Core.Libraries.LocalLibraryPaths;
 
 namespace ErsatzTV.Application.Libraries;
@@ -24,15 +23,16 @@ public abstract class LocalLibraryHandlerBase
             .AsTask();
 
     protected static async Task<Validation<BaseError, LocalLibrary>> PathsMustBeValid(
-        TvContext dbContext,
+        ILibraryRepository libraryRepository,
         LocalLibrary localLibrary,
+        CancellationToken cancellationToken,
         int? existingLibraryId = null)
     {
-        List<LocalPath> allPaths = await dbContext.LocalLibraries
-            .Include(ll => ll.Paths)
+        List<LocalLibrary> allLibraries = await libraryRepository.GetAllLocalWithPaths(cancellationToken);
+        List<LocalPath> allPaths = allLibraries
             .Filter(ll => existingLibraryId == null || ll.Id != existingLibraryId)
-            .ToListAsync()
-            .Map(list => list.SelectMany(ll => ll.Paths.Map(lp => new LocalPath(ll.MediaKind, lp.Path))).ToList());
+            .SelectMany(ll => ll.Paths.Map(lp => new LocalPath(ll.MediaKind, lp.Path)))
+            .ToList();
 
         var localPaths = localLibrary.Paths.Map(lp => new LocalPath(localLibrary.MediaKind, lp.Path)).ToList();
 

@@ -1,35 +1,32 @@
 using ErsatzTV.Application.MediaCards;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Libraries;
 
-public class GetLibraryFolderMediaItemsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetLibraryFolderMediaItemsHandler(
+    ILibraryRepository libraryRepository,
+    IMediaSourceRepository mediaSourceRepository)
     : IRequestHandler<GetLibraryFolderMediaItems, List<MediaCardViewModel>>
 {
     public async Task<List<MediaCardViewModel>> Handle(
         GetLibraryFolderMediaItems request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Library> maybeLibrary = await libraryRepository.GetLibraryWithPaths(request.LibraryId, cancellationToken);
 
-        Library library = await dbContext.Libraries
-            .AsNoTracking()
-            .Include(l => l.Paths)
-            .FirstOrDefaultAsync(l => l.Id == request.LibraryId, cancellationToken);
-
-        if (library == null)
+        if (maybeLibrary.IsNone)
         {
             return [];
         }
 
+        Library library = maybeLibrary.First();
+
         var libraryPathIds = library.Paths.Select(p => p.Id).ToList();
 
-        List<LibraryFolder> allFolders = await dbContext.LibraryFolders
-            .AsNoTracking()
-            .Where(f => libraryPathIds.Contains(f.LibraryPathId))
-            .ToListAsync(cancellationToken);
+        List<LibraryFolder> allFolders = await libraryRepository.GetLibraryFoldersByPathIds(
+            libraryPathIds,
+            cancellationToken);
 
         // Collect request.FolderId and all descendant folder IDs
         var targetFolderIds = new System.Collections.Generic.HashSet<int> { request.FolderId };
@@ -48,7 +45,8 @@ public class GetLibraryFolderMediaItemsHandler(IDbContextFactory<TvContext> dbCo
         }
 
         return await GetLibraryFolderContentsHandler.LoadMediaItemsForFolders(
-            dbContext,
+            libraryRepository,
+            mediaSourceRepository,
             library.MediaKind,
             targetFolderIds,
             cancellationToken);

@@ -39,6 +39,17 @@ public class MediaSourceRepository(IDbContextFactory<TvContext> dbContextFactory
             .ToListAsync();
     }
 
+    public async Task<List<PlexLibrary>> GetPlexLibraries(
+        int plexMediaSourceId,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.PlexLibraries
+            .AsNoTracking()
+            .Where(l => l.MediaSourceId == plexMediaSourceId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Option<PlexLibrary>> GetPlexLibrary(int plexLibraryId)
     {
         await using TvContext context = await dbContextFactory.CreateDbContextAsync();

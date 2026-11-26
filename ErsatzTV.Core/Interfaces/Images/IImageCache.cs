@@ -11,4 +11,5 @@ public interface IImageCache
     string GetPathForImage(string fileName, ArtworkKind artworkKind, Option<int> maybeMaxHeight);
     Task<string> CalculateBlurHash(string fileName, ArtworkKind artworkKind, int x, int y);
     Task<string> WriteBlurHash(string blurHash, IDisplaySize targetSize);
+    string GetBlurHashFileName(string blurHash);
 }

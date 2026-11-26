@@ -16,6 +16,7 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -451,7 +452,8 @@ public class UniversalPlayoutSourceKindsTests
         var mockRepo = Substitute.For<IMediaCollectionRepository>();
         mockRepo.GetMovie(_testMovie.Id).Returns(new List<Movie> { _testMovie });
 
-        var handler = new GetMediaItemFilterDetailsHandler(_contextFactory, mockRepo);
+        var mediaItemRepository = new MediaItemRepository(_contextFactory, Substitute.For<ErsatzTV.Core.Interfaces.Metadata.ILanguageCodeService>());
+        var handler = new GetMediaItemFilterDetailsHandler(mediaItemRepository, mockRepo);
 
         Option<MediaItemFilterDetailsViewModel> maybe = await handler.Handle(new GetMediaItemFilterDetails(_testMovie.Id), CancellationToken.None);
 

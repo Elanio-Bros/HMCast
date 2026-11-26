@@ -6,9 +6,6 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Subtitles;
@@ -17,21 +14,21 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
     IRequestHandler<ExtractEmbeddedSubtitles, Option<BaseError>>
 {
     private readonly IConfigElementRepository _configElementRepository;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
     private readonly IEntityLocker _entityLocker;
     private readonly ILogger<ExtractEmbeddedSubtitlesHandler> _logger;
+    private readonly ISubtitleRepository _subtitleRepository;
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
 
     public ExtractEmbeddedSubtitlesHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        ISubtitleRepository subtitleRepository,
         IFileSystem fileSystem,
         IEntityLocker entityLocker,
         IConfigElementRepository configElementRepository,
         ChannelWriter<IBackgroundServiceRequest> workerChannel,
         ILogger<ExtractEmbeddedSubtitlesHandler> logger)
-        : base(fileSystem, logger)
+        : base(configElementRepository, subtitleRepository, fileSystem, logger)
     {
-        _dbContextFactory = dbContextFactory;
+        _subtitleRepository = subtitleRepository;
         _entityLocker = entityLocker;
         _configElementRepository = configElementRepository;
         _workerChannel = workerChannel;
@@ -42,12 +39,11 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
         ExtractEmbeddedSubtitles request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, string> validation = await FFmpegPathMustExist(dbContext, cancellationToken);
+        Validation<BaseError, string> validation = await FFmpegPathMustExist(cancellationToken);
         return await validation.Match(
             async ffmpegPath =>
             {
-                Option<BaseError> result = await ExtractAll(dbContext, request, ffmpegPath, cancellationToken);
+                Option<BaseError> result = await ExtractAll(request, ffmpegPath, cancellationToken);
                 await _workerChannel.WriteAsync(new ReleaseMemory(false), cancellationToken);
                 return result;
             },
@@ -55,7 +51,6 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
     }
 
     private async Task<Option<BaseError>> ExtractAll(
-        TvContext dbContext,
         ExtractEmbeddedSubtitles request,
         string ffmpegPath,
         CancellationToken cancellationToken)
@@ -88,27 +83,18 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
             var playoutIdsToCheck = new List<int>();
 
             // only check the requested playout if subtitles are enabled
-            Option<Playout> requestedPlayout = await dbContext.Playouts
-                .AsNoTracking()
-                .Filter(p => p.Channel.SubtitleMode != ChannelSubtitleMode.None ||
-                             p.ProgramSchedule.Items.Any(psi =>
-                                 psi.SubtitleMode != null && psi.SubtitleMode != ChannelSubtitleMode.None)
-                             || p.Channel.StreamSelectorMode == ChannelStreamSelectorMode.Custom)
-                .SelectOneAsync(p => p.Id, p => p.Id == request.PlayoutId.IfNone(-1), cancellationToken);
-
-            playoutIdsToCheck.AddRange(requestedPlayout.Map(p => p.Id));
+            foreach (int requestedPlayoutId in request.PlayoutId)
+            {
+                Option<int> maybeId = await _subtitleRepository.GetPlayoutIdWithSubtitlesEnabled(
+                    requestedPlayoutId,
+                    cancellationToken);
+                playoutIdsToCheck.AddRange(maybeId);
+            }
 
             // check all playouts (that have subtitles enabled) if none were passed
             if (request.PlayoutId.IsNone)
             {
-                playoutIdsToCheck = dbContext.Playouts
-                    .AsNoTracking()
-                    .Filter(p => p.Channel.SubtitleMode != ChannelSubtitleMode.None ||
-                                 p.ProgramSchedule.Items.Any(psi =>
-                                     psi.SubtitleMode != null && psi.SubtitleMode != ChannelSubtitleMode.None)
-                                 || p.Channel.StreamSelectorMode == ChannelStreamSelectorMode.Custom)
-                    .Map(p => p.Id)
-                    .ToList();
+                playoutIdsToCheck = await _subtitleRepository.GetAllPlayoutIdsWithSubtitlesEnabled(cancellationToken);
             }
 
             if (playoutIdsToCheck.Count == 0)
@@ -133,18 +119,17 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
             _logger.LogDebug("Checking playouts {PlayoutIds} for text subtitles to extract", playoutIdsToCheck);
 
             // find all playout items in the next hour
-            List<PlayoutItem> playoutItems = await dbContext.PlayoutItems
-                .AsNoTracking()
-                .Filter(pi => playoutIdsToCheck.Contains(pi.PlayoutId))
-                .Filter(pi => pi.Finish >= DateTime.UtcNow)
-                .Filter(pi => pi.Start <= until)
-                .ToListAsync(cancellationToken);
+            List<PlayoutItem> playoutItems = await _subtitleRepository.GetPlayoutItemsInWindow(
+                playoutIdsToCheck,
+                DateTime.UtcNow,
+                until,
+                cancellationToken);
 
             var mediaItemIds = playoutItems.Map(pi => pi.MediaItemId).ToList();
 
             // filter for items with text subtitles or font attachments
             List<int> mediaItemIdsWithTextSubtitles =
-                await GetMediaItemIdsWithTextSubtitles(dbContext, mediaItemIds, cancellationToken);
+                await GetMediaItemIdsWithTextSubtitles(mediaItemIds, cancellationToken);
 
             if (mediaItemIdsWithTextSubtitles.Count != 0)
             {
@@ -179,12 +164,10 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
 
                 // extract subtitles and fonts for each item and update db
                 extractedAnything |= await ExtractSubtitles(
-                    dbContext,
                     mediaItemId,
                     ffmpegPath,
                     cancellationToken);
                 extractedAnything |= await ExtractFonts(
-                    dbContext,
                     mediaItemId,
                     ffmpegPath,
                     cancellationToken);
@@ -199,11 +182,9 @@ public class ExtractEmbeddedSubtitlesHandler : ExtractEmbeddedSubtitlesHandlerBa
 
             if (extractedAnything)
             {
-                List<string> channelNumbers = await dbContext.Channels
-                    .AsNoTracking()
-                    .Where(c => c.Playouts.Any(p => playoutIdsToCheck.Contains(p.Id)))
-                    .Select(c => c.Number)
-                    .ToListAsync(cancellationToken);
+                List<string> channelNumbers = await _subtitleRepository.GetChannelNumbersForPlayouts(
+                    playoutIdsToCheck,
+                    cancellationToken);
 
                 foreach (string channelNumber in channelNumbers)
                 {

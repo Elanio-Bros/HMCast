@@ -1,5 +1,5 @@
 using ErsatzTV.Core.Domain;
 
-namespace ErsatzTV.Infrastructure.Scheduling;
+namespace ErsatzTV.Core.Scheduling;
 
 public sealed class DynamicPlayoutItem : PlayoutItem;

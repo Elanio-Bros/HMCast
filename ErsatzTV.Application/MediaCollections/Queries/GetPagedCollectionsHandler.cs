@@ -1,39 +1,20 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
-using static ErsatzTV.Application.MediaCollections.Mapper;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class GetPagedCollectionsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPagedCollectionsHandler(IMediaCollectionRepository mediaCollectionRepository)
     : IRequestHandler<GetPagedCollections, PagedMediaCollectionsViewModel>
 {
     public async Task<PagedMediaCollectionsViewModel> Handle(
         GetPagedCollections request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        int count = await dbContext.Collections.CountAsync(cancellationToken);
-
-        IQueryable<Collection> query = dbContext.Collections.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            query = query.Where(c => EF.Functions.Like(c.Name, $"%{request.Query}%"));
-        }
-
-        var rawPage = await query
-            .OrderBy(c => c.Name)
-            .Skip(request.PageNum * request.PageSize)
-            .Take(request.PageSize)
-            .Select(c => new
-            {
-                c.Id,
-                c.Name,
-                c.UseCustomPlaybackOrder,
-                ItemCount = c.CollectionItems.Count
-            })
-            .ToListAsync(cancellationToken);
+        (int count, List<CollectionPageRow> rawPage) = await mediaCollectionRepository.GetPagedCollections(
+            request.Query,
+            request.PageNum,
+            request.PageSize,
+            cancellationToken);
 
         List<MediaCollectionViewModel> page = rawPage
             .Select(x => new MediaCollectionViewModel(

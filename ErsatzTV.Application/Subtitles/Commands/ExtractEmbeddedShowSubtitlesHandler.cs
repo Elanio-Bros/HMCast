@@ -1,36 +1,31 @@
 using System.IO.Abstractions;
 using System.Threading.Channels;
-using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Dapper;
 using ErsatzTV.Application.Maintenance;
 using ErsatzTV.Core;
+using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Subtitles;
 
 public class ExtractEmbeddedShowSubtitlesHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
     IConfigElementRepository configElementRepository,
+    ISubtitleRepository subtitleRepository,
     IFileSystem fileSystem,
     ILogger<ExtractEmbeddedSubtitlesHandler> logger)
-    : ExtractEmbeddedSubtitlesHandlerBase(fileSystem, logger),
+    : ExtractEmbeddedSubtitlesHandlerBase(configElementRepository, subtitleRepository, fileSystem, logger),
         IRequestHandler<ExtractEmbeddedShowSubtitles, Option<BaseError>>
 {
     public async Task<Option<BaseError>> Handle(
         ExtractEmbeddedShowSubtitles request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, string> validation = await FFmpegPathMustExist(dbContext, cancellationToken);
+        Validation<BaseError, string> validation = await FFmpegPathMustExist(cancellationToken);
         return await validation.Match(
             async ffmpegPath =>
             {
-                Option<BaseError> result = await ExtractAll(dbContext, request, ffmpegPath, cancellationToken);
+                Option<BaseError> result = await ExtractAll(request, ffmpegPath, cancellationToken);
                 await workerChannel.WriteAsync(new ReleaseMemory(false), cancellationToken);
                 return result;
             },
@@ -38,14 +33,13 @@ public class ExtractEmbeddedShowSubtitlesHandler(
     }
 
     private async Task<Option<BaseError>> ExtractAll(
-        TvContext dbContext,
         ExtractEmbeddedShowSubtitles request,
         string ffmpegPath,
         CancellationToken cancellationToken)
     {
         try
         {
-            bool useEmbeddedSubtitles = await configElementRepository
+            bool useEmbeddedSubtitles = await ConfigElementRepository
                 .GetValue<bool>(ConfigElementKey.FFmpegUseEmbeddedSubtitles, cancellationToken)
                 .IfNoneAsync(true);
 
@@ -54,7 +48,7 @@ public class ExtractEmbeddedShowSubtitlesHandler(
                 return Option<BaseError>.None;
             }
 
-            bool extractEmbeddedSubtitles = await configElementRepository
+            bool extractEmbeddedSubtitles = await ConfigElementRepository
                 .GetValue<bool>(ConfigElementKey.FFmpegExtractEmbeddedSubtitles, cancellationToken)
                 .IfNoneAsync(false);
 
@@ -63,41 +57,28 @@ public class ExtractEmbeddedShowSubtitlesHandler(
                 return Option<BaseError>.None;
             }
 
-            Option<Show> maybeShow = await dbContext.Shows
-                .AsNoTracking()
-                .Include(s => s.ShowMetadata)
-                .SelectOneAsync(s => s.Id, s => s.Id == request.ShowId, cancellationToken);
-            foreach (ShowMetadata showMetadata in maybeShow.SelectMany(s => s.ShowMetadata).HeadOrNone())
+            Option<string> maybeShowTitle = await SubtitleRepository.GetShowTitle(request.ShowId, cancellationToken);
+            foreach (string showTitle in maybeShowTitle)
             {
-                logger.LogDebug("Checking show {ShowTitle} for text subtitles to extract", showMetadata.Title);
+                logger.LogDebug("Checking show {ShowTitle} for text subtitles to extract", showTitle);
 
                 // check for episodes with not-extracted subtitles
-                List<int> episodeIds = await dbContext.Connection.QueryAsync<int>(
-                        """
-                        SELECT DISTINCT E.Id
-                        FROM Episode E
-                        INNER JOIN Season S ON S.Id = E.SeasonId
-                        INNER JOIN EpisodeMetadata EM ON EM.EpisodeId = E.Id
-                        INNER JOIN Subtitle SUB ON SUB.EpisodeMetadataId = EM.Id
-                        WHERE S.ShowId = @ShowId AND SUB.SubtitleKind=0 AND (SUB.IsExtracted=0 OR SUB.Path IS NULL)
-                        """,
-                        new { request.ShowId })
-                    .Map(result => result.ToList());
+                List<int> episodeIds = await SubtitleRepository.GetShowEpisodeIdsWithPendingSubtitles(request.ShowId);
 
                 // filter for items with text subtitles or font attachments
                 List<int> episodeIdsWithTextSubtitles =
-                    await GetMediaItemIdsWithTextSubtitles(dbContext, episodeIds, cancellationToken);
+                    await GetMediaItemIdsWithTextSubtitles(episodeIds, cancellationToken);
 
                 logger.LogDebug(
                     "Show {ShowTitle} has {EpisodeCount} episodes with text subtitles to extract",
-                    showMetadata.Title,
+                    showTitle,
                     episodeIdsWithTextSubtitles.Count);
 
                 for (var i = 0; i < episodeIdsWithTextSubtitles.Count; i++)
                 {
                     logger.LogDebug(
                         "Extracting text subtitles for show {ShowTitle} - {Current} of {Total}",
-                        showMetadata.Title,
+                        showTitle,
                         i + 1,
                         episodeIdsWithTextSubtitles.Count);
 
@@ -108,11 +89,11 @@ public class ExtractEmbeddedShowSubtitlesHandler(
 
                     // extract subtitles and fonts for each item and update db
                     int mediaItemId = episodeIdsWithTextSubtitles[i];
-                    await ExtractSubtitles(dbContext, mediaItemId, ffmpegPath, cancellationToken);
-                    await ExtractFonts(dbContext, mediaItemId, ffmpegPath, cancellationToken);
+                    await ExtractSubtitles(mediaItemId, ffmpegPath, cancellationToken);
+                    await ExtractFonts(mediaItemId, ffmpegPath, cancellationToken);
                 }
 
-                logger.LogDebug("Done checking show {ShowTitle} for text subtitles to extract", showMetadata.Title);
+                logger.LogDebug("Done checking show {ShowTitle} for text subtitles to extract", showTitle);
             }
         }
         catch (Exception ex) when (ex is TaskCanceledException or OperationCanceledException)

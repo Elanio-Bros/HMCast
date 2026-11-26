@@ -21,10 +21,7 @@ using ErsatzTV.Core.Interfaces.Troubleshooting;
 using ErsatzTV.Core.Next.Config;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.FFmpeg.Engine.State;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using ErsatzTV.Infrastructure.Scheduling;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Scheduling;
 using Microsoft.Extensions.Logging;
 using Serilog.Context;
 using Serilog.Events;
@@ -33,7 +30,7 @@ using Subtitle = ErsatzTV.Core.Domain.Subtitle;
 namespace ErsatzTV.Application.Troubleshooting;
 
 public class PrepareTroubleshootingPlaybackHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    ITroubleshootingRepository troubleshootingRepository,
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
@@ -48,6 +45,7 @@ public class PrepareTroubleshootingPlaybackHandler(
     LoggingLevelSwitches loggingLevelSwitches,
     ILogger<PrepareTroubleshootingPlaybackHandler> logger)
     : TroubleshootingHandlerBase(
+        troubleshootingRepository,
         plexPathReplacementService,
         jellyfinPathReplacementService,
         embyPathReplacementService,
@@ -72,7 +70,6 @@ public class PrepareTroubleshootingPlaybackHandler(
         try
         {
             using var logContext = LogContext.PushProperty(InMemoryLogService.CorrelationIdKey, request.SessionId);
-            await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
             if (request.ChannelId > 0)
             {
@@ -93,14 +90,13 @@ public class PrepareTroubleshootingPlaybackHandler(
 
                 foreach (var start in request.Start)
                 {
-                    Option<Channel> maybeChannel = await dbContext.Channels
-                        .AsNoTracking()
-                        .SelectOneAsync(c => c.Id, c => c.Id == request.ChannelId, cancellationToken);
+                    Option<Channel> maybeChannel = await TroubleshootingRepository.GetChannelById(
+                        request.ChannelId,
+                        cancellationToken);
 
                     foreach (var channel in maybeChannel)
                     {
                         Either<BaseError, PlayoutItemResult> result = await GetNextChannelProcess(
-                            dbContext,
                             request,
                             channel,
                             start,
@@ -131,7 +127,6 @@ public class PrepareTroubleshootingPlaybackHandler(
             }
 
             Validation<BaseError, Tuple<MediaItem, string, string, FFmpegProfile>> validation = await Validate(
-                dbContext,
                 request,
                 cancellationToken);
 
@@ -146,7 +141,6 @@ public class PrepareTroubleshootingPlaybackHandler(
                     lockTaken = true;
 
                     Either<BaseError, PlayoutItemResult> result = await GetProcess(
-                        dbContext,
                         request,
                         tuple.Item1,
                         tuple.Item2,
@@ -192,7 +186,6 @@ public class PrepareTroubleshootingPlaybackHandler(
     }
 
     private async Task<Either<BaseError, PlayoutItemResult>> GetProcess(
-        TvContext dbContext,
         PrepareTroubleshootingPlayback request,
         MediaItem mediaItem,
         string ffmpegPath,
@@ -205,7 +198,7 @@ public class PrepareTroubleshootingPlaybackHandler(
             localFileSystem.EnsureFolderExists(FileSystemLayout.TranscodeTroubleshootingFolder);
             localFileSystem.EmptyFolder(FileSystemLayout.TranscodeTroubleshootingFolder);
 
-            string mediaPath = await GetMediaItemPath(dbContext, mediaItem, cancellationToken);
+            string mediaPath = await GetMediaItemPath(mediaItem, cancellationToken);
             if (string.IsNullOrEmpty(mediaPath))
             {
                 logger.LogWarning(
@@ -393,7 +386,6 @@ public class PrepareTroubleshootingPlaybackHandler(
     }
 
     private async Task<Either<BaseError, PlayoutItemResult>> GetNextChannelProcess(
-        TvContext dbContext,
         PrepareTroubleshootingPlayback request,
         Channel channel,
         DateTimeOffset requestedStart,
@@ -408,7 +400,7 @@ public class PrepareTroubleshootingPlaybackHandler(
         string channelBinary = channelBinaryResult.SuccessToSeq().Head();
 
         Validation<BaseError, FFmpegProfile> ffmpegProfileResult =
-            await FFmpegProfileMustExist(dbContext, request, cancellationToken);
+            await FFmpegProfileMustExist(request, cancellationToken);
         foreach (var error in ffmpegProfileResult.FailToSeq())
         {
             return error;
@@ -416,10 +408,7 @@ public class PrepareTroubleshootingPlaybackHandler(
 
         FFmpegProfile ffmpegProfile = ffmpegProfileResult.SuccessToSeq().Head();
 
-        Channel fullChannel = await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.Artwork)
-            .SingleAsync(c => c.Id == channel.Id, cancellationToken);
+        Channel fullChannel = await TroubleshootingRepository.GetChannelWithArtwork(channel.Id, cancellationToken);
 
         fullChannel.FFmpegProfileId = ffmpegProfile.Id;
         fullChannel.FFmpegProfile = ffmpegProfile;
@@ -450,13 +439,11 @@ public class PrepareTroubleshootingPlaybackHandler(
         DateTime windowStart = (start - playoutOffset).UtcDateTime;
         DateTime windowFinish = (finish - playoutOffset).UtcDateTime;
 
-        List<PlayoutItem> playoutItems = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Where(i => i.Playout.ChannelId == sourceChannelId && i.Finish > windowStart && i.Start < windowFinish)
-            .IncludeForNextPlayout()
-            .AsSplitQuery()
-            .OrderBy(i => i.Start)
-            .ToListAsync(cancellationToken);
+        List<PlayoutItem> playoutItems = await TroubleshootingRepository.GetPlayoutItemsInWindow(
+            sourceChannelId,
+            windowStart,
+            windowFinish,
+            cancellationToken);
 
         // next fails on a gap when troubleshooting, so fill gaps with fallback like the channel playout
         List<PlayoutItem> windowItems = [];
@@ -603,30 +590,25 @@ public class PrepareTroubleshootingPlaybackHandler(
         return allSubtitles;
     }
 
-    private static async Task<Validation<BaseError, Tuple<MediaItem, string, string, FFmpegProfile>>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Tuple<MediaItem, string, string, FFmpegProfile>>> Validate(
         PrepareTroubleshootingPlayback request,
         CancellationToken cancellationToken) =>
-        (await MediaItemMustExist(dbContext, request.MediaItemId, cancellationToken),
-            await FFmpegPathMustExist(dbContext, cancellationToken),
-            await FFprobePathMustExist(dbContext, cancellationToken),
-            await FFmpegProfileMustExist(dbContext, request, cancellationToken))
+        (await MediaItemMustExist(request.MediaItemId, cancellationToken),
+            await FFmpegPathMustExist(cancellationToken),
+            await FFprobePathMustExist(cancellationToken),
+            await FFmpegProfileMustExist(request, cancellationToken))
         .Apply((mediaItem, ffmpegPath, ffprobePath, ffmpegProfile) =>
             Tuple(mediaItem, ffmpegPath, ffprobePath, ffmpegProfile));
 
-    private static Task<Validation<BaseError, string>> FFprobePathMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, string>> FFprobePathMustExist(
         CancellationToken cancellationToken) =>
-        dbContext.ConfigElements.GetValue<string>(ConfigElementKey.FFprobePath, cancellationToken)
+        ConfigElementRepository.GetValue<string>(ConfigElementKey.FFprobePath, cancellationToken)
             .FilterT(File.Exists)
             .Map(maybePath => maybePath.ToValidation<BaseError>("FFprobe path does not exist on filesystem"));
 
-    private static Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, FFmpegProfile>> FFmpegProfileMustExist(
         PrepareTroubleshootingPlayback request,
         CancellationToken cancellationToken) =>
-        dbContext.FFmpegProfiles
-            .Include(p => p.Resolution)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.FFmpegProfileId, cancellationToken)
+        TroubleshootingRepository.GetFFmpegProfileWithResolution(request.FFmpegProfileId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>($"FFmpegProfile {request.FFmpegProfileId} does not exist"));
 }

@@ -110,4 +110,222 @@ public class FakeMediaCollectionRepository : IMediaCollectionRepository
     {
         return [new CollectionWithItems(1, 0, fakeKey, items, true, PlaybackOrder.Shuffle, false)];
     }
+
+    public Task<Option<Collection>> GetCollectionForCards(int id, CancellationToken cancellationToken) =>
+        Option<Collection>.None.AsTask();
+
+    public Task<List<Collection>> GetAllCollections(CancellationToken cancellationToken) =>
+        new List<Collection>().AsTask();
+
+    public Task<List<Playlist>> GetAllPlaylists(CancellationToken cancellationToken) =>
+        new List<Playlist>().AsTask();
+
+    public Task<List<SmartCollection>> GetAllSmartCollections(CancellationToken cancellationToken) =>
+        new List<SmartCollection>().AsTask();
+
+    public Task<Option<Collection>> GetCollectionById(int id, CancellationToken cancellationToken) =>
+        Option<Collection>.None.AsTask();
+
+    public Task<(int Count, List<CollectionPageRow> Items)> GetPagedCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken) =>
+        Task.FromResult((0, new List<CollectionPageRow>()));
+
+    public Task<(int Count, List<ExternalCollection> Items)> GetPagedExternalCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken) =>
+        Task.FromResult((0, new List<ExternalCollection>()));
+
+    public Task<(int Count, List<SmartCollection> Items)> GetPagedSmartCollections(
+        string query,
+        int pageNum,
+        int pageSize,
+        CancellationToken cancellationToken) =>
+        Task.FromResult((0, new List<SmartCollection>()));
+
+    public Task<Option<Playlist>> GetPlaylistById(int id, CancellationToken cancellationToken) =>
+        Option<Playlist>.None.AsTask();
+
+    public Task<List<PlaylistItem>> GetPlaylistItemsForEdit(int playlistId, CancellationToken cancellationToken) =>
+        new List<PlaylistItem>().AsTask();
+
+    public Task<Option<SmartCollection>> GetSmartCollectionById(int id, CancellationToken cancellationToken) =>
+        Option<SmartCollection>.None.AsTask();
+
+    public Task<Either<BaseError, bool>> AddItemToCollection<TMediaItem>(
+        int collectionId,
+        int mediaItemId,
+        string notFoundError,
+        CancellationToken cancellationToken) where TMediaItem : MediaItem =>
+        Task.FromResult<Either<BaseError, bool>>(false);
+
+    public Task<Either<BaseError, List<int>>> AddItemsToCollection(
+        int collectionId,
+        List<int> mediaItemIds,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, List<int>>>(new List<int>());
+
+    public Task<Either<BaseError, Unit>> AddItemToPlaylist<TMediaItem>(
+        int playlistId,
+        int mediaItemId,
+        CollectionType collectionType,
+        string notFoundError,
+        CancellationToken cancellationToken) where TMediaItem : MediaItem =>
+        Task.FromResult<Either<BaseError, Unit>>(Unit.Default);
+
+    public Task<Either<BaseError, Unit>> AddItemsToPlaylist(
+        int playlistId,
+        Dictionary<CollectionType, List<int>> itemsByType,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, Unit>>(Unit.Default);
+
+    public Task<Either<BaseError, List<int>>> RemoveItemsFromCollection(
+        int collectionId,
+        List<int> mediaItemIds,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, List<int>>>(new List<int>());
+
+    public Task<Either<BaseError, bool>> ReorderCollectionItems(
+        int collectionId,
+        List<(int MediaItemId, int OrderIndex)> items,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, bool>>(false);
+
+    public Task<Either<BaseError, bool>> UpdateCollectionCustomOrder(
+        int collectionId,
+        List<(int MediaItemId, int CustomIndex)> orders,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, bool>>(false);
+
+    public Task<Either<BaseError, Collection>> CreateCollection(string name, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Either<BaseError, bool>> UpdateCollection(
+        int collectionId,
+        string name,
+        Option<bool> useCustomPlaybackOrder,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, bool>>(false);
+
+    public Task<Either<BaseError, List<int>>> DeleteCollection(int collectionId, CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, List<int>>>(new List<int>());
+
+    public Task<Either<BaseError, Playlist>> CreatePlaylist(string name, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Either<BaseError, Playlist>> UpdatePlaylist(
+        int playlistId,
+        string name,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Option<BaseError>> DeletePlaylist(int playlistId, CancellationToken cancellationToken) =>
+        Option<BaseError>.None.AsTask();
+
+    public Task<Either<BaseError, List<PlaylistItem>>> ReplacePlaylistItems(
+        int playlistId,
+        string name,
+        List<PlaylistItem> items,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Either<BaseError, SmartCollection>> CreateSmartCollection(
+        string name,
+        string query,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Either<BaseError, bool>> UpdateSmartCollection(
+        int id,
+        string name,
+        string query,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, bool>>(false);
+
+    public Task<Either<BaseError, Unit>> DeleteSmartCollection(int id, CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, Unit>>(Unit.Default);
+
+    public Task<Option<MediaItem>> GetMediaItemForPreview(int mediaItemId, CancellationToken cancellationToken) =>
+        Option<MediaItem>.None.AsTask();
+
+    public Task<bool> CollectionOrExternalNameExists(string name, CancellationToken cancellationToken) =>
+        false.AsTask();
+
+    public Task<bool> TraktExternalCollectionExists(string externalId, CancellationToken cancellationToken) =>
+        false.AsTask();
+
+    public Task<ExternalCollection> CreateExternalCollection(
+        string name,
+        string description,
+        ExternalCollectionProvider provider,
+        string externalId,
+        string url,
+        bool autoSync,
+        int syncFrequencyHours,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Either<BaseError, Unit>> DeleteExternalCollection(
+        int externalCollectionId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<Either<BaseError, Unit>>(Unit.Default);
+
+    public Task<List<int>> GetAllExternalCollectionIds(CancellationToken cancellationToken) =>
+        new List<int>().AsTask();
+
+    public Task<List<ExternalCollection>> GetAutoSyncExternalCollections(CancellationToken cancellationToken) =>
+        new List<ExternalCollection>().AsTask();
+
+    public Task<Option<ExternalCollection>> GetExternalCollectionById(int id, CancellationToken cancellationToken) =>
+        Option<ExternalCollection>.None.AsTask();
+
+    public Task RecordExternalCollectionSyncFailure(int id, string error, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    public Task RecordTraktSyncFailure(string externalId, string error, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    public Task<ExternalCollection> SyncTraktExternalCollection(
+        string externalId,
+        string url,
+        string name,
+        string description,
+        int syncFrequencyHours,
+        bool autoSync,
+        List<(int MediaItemId, int Rank)> items,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<Option<int>> IdentifyTraktMovie(
+        List<string> guids,
+        string title,
+        int? year,
+        CancellationToken cancellationToken) =>
+        Option<int>.None.AsTask();
+
+    public Task<Option<int>> IdentifyTraktShow(
+        List<string> guids,
+        string title,
+        int? year,
+        CancellationToken cancellationToken) =>
+        Option<int>.None.AsTask();
+
+    public Task<Option<int>> IdentifyTraktSeason(
+        List<string> guids,
+        string title,
+        int? season,
+        CancellationToken cancellationToken) =>
+        Option<int>.None.AsTask();
+
+    public Task<Option<int>> IdentifyTraktEpisode(
+        List<string> guids,
+        string title,
+        int? season,
+        int? episode,
+        CancellationToken cancellationToken) =>
+        Option<int>.None.AsTask();
 }

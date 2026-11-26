@@ -1,20 +1,14 @@
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.MediaItems;
 
-public class GetRemoteStreamByIdHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetRemoteStreamByIdHandler(IRemoteStreamRepository remoteStreamRepository)
     : IRequestHandler<GetRemoteStreamById, Option<RemoteStreamViewModel>>
 {
     public async Task<Option<RemoteStreamViewModel>> Handle(
         GetRemoteStreamById request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.RemoteStreams
-            .AsNoTracking()
-            .SelectOneAsync(rs => rs.Id, rs => rs.Id == request.RemoteStreamId, cancellationToken)
+        CancellationToken cancellationToken) =>
+        await remoteStreamRepository
+            .GetById(request.RemoteStreamId, cancellationToken)
             .MapT(Mapper.ProjectToViewModel);
-    }
 }

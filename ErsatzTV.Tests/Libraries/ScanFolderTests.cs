@@ -10,8 +10,10 @@ using ErsatzTV.Application.MediaSources;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +31,7 @@ public class ScanFolderTests
     private DbConnection _connection;
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
+    private ILibraryRepository _libraryRepository;
     private System.Threading.Channels.Channel<IScannerBackgroundServiceRequest> _scannerChannel;
     private IEntityLocker _entityLocker;
     private TestLogger<ScanFolderHandler> _logger;
@@ -51,6 +54,7 @@ public class ScanFolderTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
+        _libraryRepository = new LibraryRepository(NSubstitute.Substitute.For<System.IO.Abstractions.IFileSystem>(), _contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -102,7 +106,7 @@ public class ScanFolderTests
     [Test]
     public async Task ScanFolder_When_Valid_Folder_Should_Queue_Scan_Log_And_Return_Success()
     {
-        var handler = new ScanFolderHandler(_contextFactory, _scannerChannel.Writer, _entityLocker, _logger);
+        var handler = new ScanFolderHandler(_libraryRepository, _scannerChannel.Writer, _entityLocker, _logger);
         var request = new ScanFolder(1, 10);
 
         Either<BaseError, string> result = await handler.Handle(request, CancellationToken.None);
@@ -124,7 +128,7 @@ public class ScanFolderTests
     [Test]
     public async Task ScanFolder_When_Library_Does_Not_Exist_Should_Return_Error()
     {
-        var handler = new ScanFolderHandler(_contextFactory, _scannerChannel.Writer, _entityLocker, _logger);
+        var handler = new ScanFolderHandler(_libraryRepository, _scannerChannel.Writer, _entityLocker, _logger);
         var request = new ScanFolder(999, 10);
 
         Either<BaseError, string> result = await handler.Handle(request, CancellationToken.None);
@@ -136,7 +140,7 @@ public class ScanFolderTests
     [Test]
     public async Task ScanFolder_When_Folder_Does_Not_Exist_Should_Return_Error()
     {
-        var handler = new ScanFolderHandler(_contextFactory, _scannerChannel.Writer, _entityLocker, _logger);
+        var handler = new ScanFolderHandler(_libraryRepository, _scannerChannel.Writer, _entityLocker, _logger);
         var request = new ScanFolder(1, 999);
 
         Either<BaseError, string> result = await handler.Handle(request, CancellationToken.None);
@@ -161,7 +165,7 @@ public class ScanFolderTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new ScanFolderHandler(_contextFactory, _scannerChannel.Writer, _entityLocker, _logger);
+        var handler = new ScanFolderHandler(_libraryRepository, _scannerChannel.Writer, _entityLocker, _logger);
         var request = new ScanFolder(2, 10);
 
         Either<BaseError, string> result = await handler.Handle(request, CancellationToken.None);
@@ -175,7 +179,7 @@ public class ScanFolderTests
     {
         _entityLocker.LockLibrary(1).Returns(false);
 
-        var handler = new ScanFolderHandler(_contextFactory, _scannerChannel.Writer, _entityLocker, _logger);
+        var handler = new ScanFolderHandler(_libraryRepository, _scannerChannel.Writer, _entityLocker, _logger);
         var request = new ScanFolder(1, 10);
 
         Either<BaseError, string> result = await handler.Handle(request, CancellationToken.None);

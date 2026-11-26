@@ -1,14 +1,13 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.MediaCollections;
 
 public class ForceSyncExternalCollectionHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IMediaCollectionRepository mediaCollectionRepository,
     IMediator mediator,
     ILogger<ForceSyncExternalCollectionHandler> logger)
     : IRequestHandler<ForceSyncExternalCollection, Either<BaseError, ExternalCollection>>
@@ -17,15 +16,15 @@ public class ForceSyncExternalCollectionHandler(
         ForceSyncExternalCollection request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<ExternalCollection> maybeExternalCollection =
+            await mediaCollectionRepository.GetExternalCollectionById(request.ExternalCollectionId, cancellationToken);
 
-        ExternalCollection externalCollection = await dbContext.ExternalCollections
-            .FirstOrDefaultAsync(e => e.Id == request.ExternalCollectionId, cancellationToken);
-
-        if (externalCollection is null)
+        if (maybeExternalCollection.IsNone)
         {
             return BaseError.New($"ExternalCollection with id {request.ExternalCollectionId} not found.");
         }
+
+        ExternalCollection externalCollection = maybeExternalCollection.First();
 
         try
         {
@@ -53,22 +52,23 @@ public class ForceSyncExternalCollectionHandler(
                     else
                     {
                         string errorMsg = $"ExternalCollection {externalCollection.Id} has invalid Url and ExternalId.";
-                        externalCollection.LastSync = DateTimeOffset.UtcNow;
-                        externalCollection.LastSyncResult = errorMsg;
-                        await dbContext.SaveChangesAsync(cancellationToken);
+                        await mediaCollectionRepository.RecordExternalCollectionSyncFailure(
+                            externalCollection.Id,
+                            errorMsg,
+                            cancellationToken);
                         return BaseError.New(errorMsg);
                     }
 
                     Either<BaseError, ExternalCollection> syncResult = await mediator.Send(syncCommand, cancellationToken);
 
                     return await syncResult.Match<Task<Either<BaseError, ExternalCollection>>>(
-                        async success =>
+                        success =>
                         {
                             logger.LogInformation(
                                 "Successfully synced external collection {Name} (Id: {Id})",
                                 success.Name,
                                 success.Id);
-                            return success;
+                            return Task.FromResult<Either<BaseError, ExternalCollection>>(success);
                         },
                         async error =>
                         {
@@ -77,18 +77,20 @@ public class ForceSyncExternalCollectionHandler(
                                 externalCollection.Id,
                                 error.Value);
 
-                            externalCollection.LastSync = DateTimeOffset.UtcNow;
-                            externalCollection.LastSyncResult = error.Value;
-                            await dbContext.SaveChangesAsync(cancellationToken);
+                            await mediaCollectionRepository.RecordExternalCollectionSyncFailure(
+                                externalCollection.Id,
+                                error.Value,
+                                cancellationToken);
                             return error;
                         });
                 }
                 default:
                 {
                     string errorMsg = $"Unsupported external collection provider: {externalCollection.Provider}";
-                    externalCollection.LastSync = DateTimeOffset.UtcNow;
-                    externalCollection.LastSyncResult = errorMsg;
-                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await mediaCollectionRepository.RecordExternalCollectionSyncFailure(
+                        externalCollection.Id,
+                        errorMsg,
+                        cancellationToken);
                     return BaseError.New(errorMsg);
                 }
             }
@@ -96,9 +98,10 @@ public class ForceSyncExternalCollectionHandler(
         catch (Exception ex)
         {
             logger.LogError(ex, "Unexpected error syncing external collection {Id}", externalCollection.Id);
-            externalCollection.LastSync = DateTimeOffset.UtcNow;
-            externalCollection.LastSyncResult = $"Exception: {ex.Message}";
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await mediaCollectionRepository.RecordExternalCollectionSyncFailure(
+                externalCollection.Id,
+                $"Exception: {ex.Message}",
+                cancellationToken);
             return BaseError.New(ex.Message);
         }
     }

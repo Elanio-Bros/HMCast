@@ -2,30 +2,23 @@ using System.Collections.Immutable;
 using System.Globalization;
 using ErsatzTV.Application.MediaItems;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Search;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Search;
 
 namespace ErsatzTV.Application.Search;
 
 public class SearchMoviesHandler(
     ISearchIndex searchIndex,
-    IDbContextFactory<TvContext> dbContextFactory)
+    ISearchRepository searchRepository)
     : SearchUsingSearchIndexHandler(searchIndex), IRequestHandler<SearchMovies, List<NamedMediaItemViewModel>>
 {
     public async Task<List<NamedMediaItemViewModel>> Handle(SearchMovies request, CancellationToken cancellationToken)
     {
-        ImmutableHashSet<int> ids = await Search(LuceneSearchIndex.MovieType, request.Query, cancellationToken);
+        ImmutableHashSet<int> ids = await Search(SearchIndexConstants.MovieType, request.Query, cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.MovieMetadata
-            .TagWithCallSite()
-            .AsNoTracking()
-            .Where(mm => ids.Contains(mm.MovieId))
-            .OrderBy(mm => mm.Title)
-            .ThenBy(mm => mm.Year)
-            .ToListAsync(cancellationToken)
+        return await searchRepository
+            .GetMovieMetadataByIds(ids, cancellationToken)
             .Map(list => list.Map(ToNamedMediaItem).ToList());
     }
 

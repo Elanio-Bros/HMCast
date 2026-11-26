@@ -1,9 +1,9 @@
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Search;
 
-public class QuerySearchTargetsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class QuerySearchTargetsHandler(ISearchRepository searchRepository)
     : IRequestHandler<QuerySearchTargets, List<SearchTargetViewModel>>
 {
     public async Task<List<SearchTargetViewModel>> Handle(
@@ -12,37 +12,19 @@ public class QuerySearchTargetsHandler(IDbContextFactory<TvContext> dbContextFac
     {
         var result = new List<SearchTargetViewModel>();
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        List<Channel> channelsList = await searchRepository.GetAllChannels(cancellationToken);
+        result.AddRange(channelsList.Map(c => new SearchTargetViewModel(c.Id, c.Name, SearchTargetKind.Channel)));
 
-        IEnumerable<SearchTargetViewModel> channels = await dbContext.Channels
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(c => new SearchTargetViewModel(c.Id, c.Name, SearchTargetKind.Channel)));
-        result.AddRange(channels);
+        List<FFmpegProfile> profilesList = await searchRepository.GetAllFFmpegProfiles(cancellationToken);
+        result.AddRange(profilesList.Map(f => new SearchTargetViewModel(f.Id, f.Name, SearchTargetKind.FFmpegProfile)));
 
-        IEnumerable<SearchTargetViewModel> ffmpegProfiles = await dbContext.FFmpegProfiles
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(f => new SearchTargetViewModel(f.Id, f.Name, SearchTargetKind.FFmpegProfile)));
-        result.AddRange(ffmpegProfiles);
+        List<Collection> collectionsList = await searchRepository.GetAllCollections(cancellationToken);
+        result.AddRange(collectionsList.Map(c => new SearchTargetViewModel(c.Id, c.Name, SearchTargetKind.Collection)));
 
+        List<SmartCollection> smartCollectionsList = await searchRepository.GetAllSmartCollections(cancellationToken);
+        result.AddRange(smartCollectionsList.Map(sc => new SmartCollectionSearchTargetViewModel(sc.Id, sc.Name, sc.Query)));
 
-        IEnumerable<SearchTargetViewModel> collections = await dbContext.Collections
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(c => new SearchTargetViewModel(c.Id, c.Name, SearchTargetKind.Collection)));
-        result.AddRange(collections);
-
-
-        IEnumerable<SmartCollectionSearchTargetViewModel> smartCollections = await dbContext.SmartCollections
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(sc => new SmartCollectionSearchTargetViewModel(sc.Id, sc.Name, sc.Query)));
-        result.AddRange(smartCollections);
-
-        var schedules = await dbContext.ProgramSchedules
-            .Map(s => new { s.Id, s.Name })
-            .ToListAsync(cancellationToken);
+        List<(int Id, string Name)> schedules = await searchRepository.GetProgramScheduleIdsAndNames(cancellationToken);
 
         result.AddRange(
             schedules.SelectMany(s => new[]

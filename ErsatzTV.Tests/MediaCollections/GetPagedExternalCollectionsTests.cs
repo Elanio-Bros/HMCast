@@ -81,7 +81,9 @@ public class GetPagedExternalCollectionsTests
     [Test]
     public async Task GetPagedExternalCollections_Should_Return_Paged_Items()
     {
-        var handler = new GetPagedExternalCollectionsHandler(_contextFactory);
+        var searchIndex = NSubstitute.Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>();
+        var repo = new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(searchIndex, _contextFactory);
+        var handler = new GetPagedExternalCollectionsHandler(repo);
         PagedExternalCollectionsViewModel result = await handler.Handle(
             new GetPagedExternalCollections(string.Empty, 0, 2),
             CancellationToken.None);
@@ -95,7 +97,9 @@ public class GetPagedExternalCollectionsTests
     [Test]
     public async Task GetPagedExternalCollections_Should_Filter_By_Query()
     {
-        var handler = new GetPagedExternalCollectionsHandler(_contextFactory);
+        var searchIndex = NSubstitute.Substitute.For<ErsatzTV.Core.Interfaces.Search.ISearchIndex>();
+        var repo = new ErsatzTV.Infrastructure.Data.Repositories.MediaCollectionRepository(searchIndex, _contextFactory);
+        var handler = new GetPagedExternalCollectionsHandler(repo);
         PagedExternalCollectionsViewModel result = await handler.Handle(
             new GetPagedExternalCollections("Sci-Fi", 0, 10),
             CancellationToken.None);

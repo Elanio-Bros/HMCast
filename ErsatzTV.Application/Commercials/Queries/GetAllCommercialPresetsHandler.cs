@@ -3,40 +3,27 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Commercials;
 
-public class GetAllCommercialPresetsHandler : IRequestHandler<GetAllCommercialPresets, List<CommercialPresetViewModel>>
+public class GetAllCommercialPresetsHandler(ICommercialPresetRepository commercialPresetRepository)
+    : IRequestHandler<GetAllCommercialPresets, List<CommercialPresetViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public GetAllCommercialPresetsHandler(IDbContextFactory<TvContext> dbContextFactory)
-    {
-        _dbContextFactory = dbContextFactory;
-    }
-
     public async Task<List<CommercialPresetViewModel>> Handle(
         GetAllCommercialPresets request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        var presets = await dbContext.CommercialPresets
-            .AsNoTracking()
-            .Include(c => c.Collection)
-            .Include(c => c.MediaItem)
-            .ToListAsync(cancellationToken);
+        List<CommercialPreset> presets = await commercialPresetRepository.GetAll(cancellationToken);
 
         var mediaItemIds = presets
             .Where(p => p.MediaItemId.HasValue)
             .Select(p => p.MediaItemId.Value)
             .Distinct();
 
-        var titleMap = await CommercialMediaItemHelper.GetMediaItemTitlesAsync(
-            dbContext,
+        Dictionary<int, string> titleMap = await commercialPresetRepository.GetMediaItemTitles(
             mediaItemIds,
             cancellationToken);
 

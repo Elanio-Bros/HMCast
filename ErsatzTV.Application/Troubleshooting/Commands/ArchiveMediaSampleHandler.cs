@@ -8,14 +8,12 @@ using ErsatzTV.Core.Interfaces.Emby;
 using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Plex;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Troubleshooting;
 
 public class ArchiveMediaSampleHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    ITroubleshootingRepository troubleshootingRepository,
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
@@ -23,6 +21,7 @@ public class ArchiveMediaSampleHandler(
     IConfigElementRepository configElementRepository,
     ILogger<ArchiveMediaSampleHandler> logger)
     : TroubleshootingHandlerBase(
+        troubleshootingRepository,
         plexPathReplacementService,
         jellyfinPathReplacementService,
         embyPathReplacementService,
@@ -33,9 +32,7 @@ public class ArchiveMediaSampleHandler(
 
     public async Task<Option<string>> Handle(ArchiveMediaSample request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         Validation<BaseError, Tuple<MediaItem, string>> validation = await Validate(
-            dbContext,
             request,
             cancellationToken);
 
@@ -43,7 +40,6 @@ public class ArchiveMediaSampleHandler(
         {
             Option<string> maybeMediaSample = await GetMediaSample(
                 request,
-                dbContext,
                 mediaItem,
                 ffmpegPath,
                 cancellationToken);
@@ -94,14 +90,13 @@ public class ArchiveMediaSampleHandler(
 
     private async Task<Option<string>> GetMediaSample(
         ArchiveMediaSample request,
-        TvContext dbContext,
         MediaItem mediaItem,
         string ffmpegPath,
         CancellationToken cancellationToken)
     {
         try
         {
-            string mediaItemPath = await GetMediaItemPath(dbContext, mediaItem, cancellationToken);
+            string mediaItemPath = await GetMediaItemPath(mediaItem, cancellationToken);
             if (string.IsNullOrEmpty(mediaItemPath))
             {
                 logger.LogWarning(
@@ -176,11 +171,10 @@ public class ArchiveMediaSampleHandler(
         return Option<string>.None;
     }
 
-    private static async Task<Validation<BaseError, Tuple<MediaItem, string>>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Tuple<MediaItem, string>>> Validate(
         ArchiveMediaSample request,
         CancellationToken cancellationToken) =>
-        (await MediaItemMustExist(dbContext, request.MediaItemId, cancellationToken),
-            await FFmpegPathMustExist(dbContext, cancellationToken))
+        (await MediaItemMustExist(request.MediaItemId, cancellationToken),
+            await FFmpegPathMustExist(cancellationToken))
         .Apply((mediaItem, ffmpegPath) => Tuple(mediaItem, ffmpegPath));
 }

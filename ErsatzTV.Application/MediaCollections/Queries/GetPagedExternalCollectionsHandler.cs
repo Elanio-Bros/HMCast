@@ -1,35 +1,23 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class GetPagedExternalCollectionsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPagedExternalCollectionsHandler(IMediaCollectionRepository mediaCollectionRepository)
     : IRequestHandler<GetPagedExternalCollections, PagedExternalCollectionsViewModel>
 {
     public async Task<PagedExternalCollectionsViewModel> Handle(
         GetPagedExternalCollections request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        (int count, List<ExternalCollection> rawPage) = await mediaCollectionRepository.GetPagedExternalCollections(
+            request.Query,
+            request.PageNum,
+            request.PageSize,
+            cancellationToken);
 
-        IQueryable<ExternalCollection> query = dbContext.ExternalCollections.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            query = query.Where(e =>
-                EF.Functions.Like(e.Name, $"%{request.Query}%") ||
-                EF.Functions.Like(e.ExternalId, $"%{request.Query}%") ||
-                EF.Functions.Like(e.Url, $"%{request.Query}%"));
-        }
-
-        int count = await query.CountAsync(cancellationToken);
-
-        List<ExternalCollectionViewModel> page = await query
-            .OrderBy(e => e.Name)
-            .Skip(request.PageNum * request.PageSize)
-            .Take(request.PageSize)
+        List<ExternalCollectionViewModel> page = rawPage
             .Select(e => new ExternalCollectionViewModel(
                 e.Id,
                 e.Name,
@@ -43,7 +31,7 @@ public class GetPagedExternalCollectionsHandler(IDbContextFactory<TvContext> dbC
                 e.LastSyncResult,
                 e.ItemCount,
                 e.CollectionId))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         return new PagedExternalCollectionsViewModel(count, page);
     }

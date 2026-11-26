@@ -6,24 +6,21 @@ using System.Threading.Tasks;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using static LanguageExt.Prelude;
 
 namespace ErsatzTV.Application.MediaItems;
 
 public class GetMediaItemFilterDetailsHandler : IRequestHandler<GetMediaItemFilterDetails, Option<MediaItemFilterDetailsViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IMediaItemRepository _mediaItemRepository;
     private readonly IMediaCollectionRepository _mediaCollectionRepository;
 
     public GetMediaItemFilterDetailsHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaItemRepository mediaItemRepository,
         IMediaCollectionRepository mediaCollectionRepository)
     {
-        _dbContextFactory = dbContextFactory;
+        _mediaItemRepository = mediaItemRepository;
         _mediaCollectionRepository = mediaCollectionRepository;
     }
 
@@ -31,18 +28,16 @@ public class GetMediaItemFilterDetailsHandler : IRequestHandler<GetMediaItemFilt
         GetMediaItemFilterDetails request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<MediaItem> maybeMediaItem = await _mediaItemRepository.GetForFilterDetails(
+            request.MediaItemId,
+            cancellationToken);
 
-        MediaItem mediaItem = await dbContext.MediaItems
-            .AsNoTracking()
-            .Include(m => m.LibraryPath)
-            .Include(m => m.Collections)
-            .FirstOrDefaultAsync(m => m.Id == request.MediaItemId, cancellationToken);
-
-        if (mediaItem == null)
+        if (maybeMediaItem.IsNone)
         {
             return Option<MediaItemFilterDetailsViewModel>.None;
         }
+
+        MediaItem mediaItem = maybeMediaItem.First();
 
         MediaItem fullItem = (await _mediaCollectionRepository.GetMovie(mediaItem.Id)).Cast<MediaItem>().FirstOrDefault()
             ?? (await _mediaCollectionRepository.GetEpisode(mediaItem.Id)).Cast<MediaItem>().FirstOrDefault()

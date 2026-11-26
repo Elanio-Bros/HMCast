@@ -115,4 +115,6 @@ public interface IPlayoutRepository
         string channelNumber,
         CancellationToken cancellationToken);
     Task<int> GetDaysToBuildByChannelNumber(string channelNumber, CancellationToken cancellationToken);
+    Task ErasePlayoutHistory(int playoutId, CancellationToken cancellationToken);
+    Task ErasePlayoutItems(int playoutId, CancellationToken cancellationToken);
 }

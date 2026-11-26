@@ -412,4 +412,315 @@ public class SearchRepository(IDbContextFactory<TvContext> dbContextFactory) : I
             yield return movie;
         }
     }
+
+    public async Task<List<Channel>> GetAllChannels(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<FFmpegProfile>> GetAllFFmpegProfiles(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.FFmpegProfiles.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Collection>> GetAllCollections(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SmartCollection>> GetAllSmartCollections(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.SmartCollections.AsNoTracking().ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<(int Id, string Name)>> GetProgramScheduleIdsAndNames(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ProgramSchedules
+            .AsNoTracking()
+            .Select(s => new ValueTuple<int, string>(s.Id, s.Name))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ArtistMetadata>> SearchArtists(string query, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.ArtistMetadata
+            .AsNoTracking()
+            .Where(a => EF.Functions.Like(a.Title, $"%{query}%"))
+            .OrderBy(a => a.Title)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Collection>> SearchCollections(string query, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections
+            .AsNoTracking()
+            .Where(c => EF.Functions.Like(c.Name, $"%{query}%"))
+            .OrderBy(c => c.Name)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SmartCollection>> SearchSmartCollections(string query, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.SmartCollections
+            .AsNoTracking()
+            .Where(sc => EF.Functions.Like(sc.Name, $"%{query}%"))
+            .OrderBy(sc => sc.Name)
+            .Take(10)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<MovieMetadata>> GetMovieMetadataByIds(
+        IEnumerable<int> movieIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = movieIds.ToHashSet();
+        return await dbContext.MovieMetadata
+            .TagWithCallSite()
+            .AsNoTracking()
+            .Where(mm => ids.Contains(mm.MovieId))
+            .OrderBy(mm => mm.Title)
+            .ThenBy(mm => mm.Year)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ShowMetadata>> GetShowMetadataByIds(
+        IEnumerable<int> showIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = showIds.ToHashSet();
+        return await dbContext.ShowMetadata
+            .TagWithCallSite()
+            .AsNoTracking()
+            .Where(sm => ids.Contains(sm.ShowId))
+            .OrderBy(sm => sm.Title)
+            .ThenBy(sm => sm.Year)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SeasonMetadata>> GetSeasonMetadataByIds(
+        IEnumerable<int> seasonIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = seasonIds.ToHashSet();
+        return await dbContext.SeasonMetadata
+            .TagWithCallSite()
+            .AsNoTracking()
+            .Include(s => s.Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Where(sm => ids.Contains(sm.SeasonId))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ArtistMetadata>> GetArtistMetadataByIdsForCards(
+        IEnumerable<int> artistIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = artistIds.ToHashSet();
+        return await dbContext.ArtistMetadata
+            .AsNoTracking()
+            .Filter(am => ids.Contains(am.ArtistId))
+            .Include(am => am.Artist)
+            .Include(am => am.Artwork)
+            .OrderBy(am => am.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ImageMetadata>> GetImageMetadataByIdsForCards(
+        IEnumerable<int> imageIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = imageIds.ToHashSet();
+        return await dbContext.ImageMetadata
+            .AsNoTracking()
+            .Filter(im => ids.Contains(im.ImageId))
+            .Include(im => im.Image)
+            .Include(im => im.Artwork)
+            .Include(im => im.Image)
+            .ThenInclude(s => s.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(im => im.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<MovieMetadata>> GetMovieMetadataByIdsForCards(
+        IEnumerable<int> movieIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = movieIds.ToHashSet();
+        return await dbContext.MovieMetadata
+            .AsNoTracking()
+            .Filter(mm => ids.Contains(mm.MovieId))
+            .Include(mm => mm.Artwork)
+            .Include(mm => mm.Movie)
+            .ThenInclude(m => m.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(mm => mm.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<MusicVideoMetadata>> GetMusicVideoMetadataByIdsForCards(
+        IEnumerable<int> musicVideoIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = musicVideoIds.ToHashSet();
+        return await dbContext.MusicVideoMetadata
+            .AsNoTracking()
+            .Filter(mvm => ids.Contains(mvm.MusicVideoId))
+            .Include(mvm => mvm.MusicVideo)
+            .ThenInclude(mv => mv.Artist)
+            .ThenInclude(a => a.ArtistMetadata)
+            .Include(mvm => mvm.MusicVideo)
+            .ThenInclude(e => e.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .Include(mvm => mvm.Artwork)
+            .OrderBy(mvm => mvm.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<OtherVideoMetadata>> GetOtherVideoMetadataByIdsForCards(
+        IEnumerable<int> otherVideoIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = otherVideoIds.ToHashSet();
+        return await dbContext.OtherVideoMetadata
+            .AsNoTracking()
+            .Filter(ovm => ids.Contains(ovm.OtherVideoId))
+            .Include(ovm => ovm.OtherVideo)
+            .Include(ovm => ovm.Artwork)
+            .Include(ovm => ovm.OtherVideo)
+            .ThenInclude(ov => ov.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(ovm => ovm.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<RemoteStreamMetadata>> GetRemoteStreamMetadataByIdsForCards(
+        IEnumerable<int> remoteStreamIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = remoteStreamIds.ToHashSet();
+        return await dbContext.RemoteStreamMetadata
+            .AsNoTracking()
+            .Filter(im => ids.Contains(im.RemoteStreamId))
+            .Include(im => im.RemoteStream)
+            .Include(im => im.Artwork)
+            .Include(im => im.RemoteStream)
+            .ThenInclude(s => s.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(im => im.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SeasonMetadata>> GetSeasonMetadataByIdsForCards(
+        IEnumerable<int> seasonIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = seasonIds.ToHashSet();
+        return await dbContext.SeasonMetadata
+            .AsNoTracking()
+            .Filter(s => ids.Contains(s.SeasonId))
+            .Include(s => s.Season.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .Include(sm => sm.Artwork)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<ShowMetadata>> GetShowMetadataByIdsForCards(
+        IEnumerable<int> showIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = showIds.ToHashSet();
+        return await dbContext.ShowMetadata
+            .AsNoTracking()
+            .Filter(sm => ids.Contains(sm.ShowId))
+            .Include(sm => sm.Artwork)
+            .Include(sm => sm.Show)
+            .OrderBy(sm => sm.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<SongMetadata>> GetSongMetadataByIdsForCards(
+        IEnumerable<int> songIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = songIds.ToHashSet();
+        return await dbContext.SongMetadata
+            .AsNoTracking()
+            .Filter(ovm => ids.Contains(ovm.SongId))
+            .Include(ovm => ovm.Song)
+            .Include(ovm => ovm.Artwork)
+            .Include(sm => sm.Song)
+            .ThenInclude(s => s.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(ovm => ovm.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<EpisodeMetadata>> GetEpisodeMetadataByIdsForCards(
+        IEnumerable<int> episodeIds,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var ids = episodeIds.ToHashSet();
+        return await dbContext.EpisodeMetadata
+            .AsNoTracking()
+            .Filter(em => ids.Contains(em.EpisodeId))
+            .Include(em => em.Artwork)
+            .Include(em => em.Directors)
+            .Include(em => em.Writers)
+            .Include(em => em.Episode)
+            .ThenInclude(e => e.Season)
+            .ThenInclude(s => s.SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(em => em.Episode)
+            .ThenInclude(e => e.Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(em => em.Episode)
+            .ThenInclude(e => e.MediaVersions)
+            .ThenInclude(mv => mv.MediaFiles)
+            .OrderBy(em => em.SortTitle)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Option<Episode>> GetEpisodeForFallbackCard(int episodeId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Episodes
+            .AsNoTracking()
+            .Include(e => e.MediaVersions)
+            .ThenInclude(e => e.MediaFiles)
+            .Include(e => e.Season)
+            .ThenInclude(s => s.SeasonMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .Include(e => e.Season)
+            .ThenInclude(s => s.Show)
+            .ThenInclude(s => s.ShowMetadata)
+            .ThenInclude(sm => sm.Artwork)
+            .SelectOneAsync(e => e.Id, e => e.Id == episodeId, cancellationToken);
+    }
 }

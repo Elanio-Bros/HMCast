@@ -5,9 +5,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.ScreenLayouts.Queries;
 
@@ -20,7 +19,7 @@ public record ScreenLayoutMediaAssetItem(
 public record GetScreenLayoutMediaAssets(ScreenLayoutElementType? FilterType = null)
     : IRequest<List<ScreenLayoutMediaAssetItem>>;
 
-public class GetScreenLayoutMediaAssetsHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetScreenLayoutMediaAssetsHandler(IScreenLayoutRepository screenLayoutRepository)
     : IRequestHandler<GetScreenLayoutMediaAssets, List<ScreenLayoutMediaAssetItem>>
 {
     private static readonly System.Collections.Generic.HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -37,27 +36,15 @@ public class GetScreenLayoutMediaAssetsHandler(IDbContextFactory<TvContext> dbCo
         GetScreenLayoutMediaAssets request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var result = new List<ScreenLayoutMediaAssetItem>();
 
         // 1. Imagens da biblioteca
         if (request.FilterType == null || request.FilterType == ScreenLayoutElementType.Image)
         {
-            var images = await dbContext.Images
-                .AsNoTracking()
-                .Select(img => new
-                {
-                    img.Id,
-                    Title = img.ImageMetadata.Select(m => m.Title).FirstOrDefault(),
-                    Path = img.MediaVersions
-                        .SelectMany(v => v.MediaFiles)
-                        .Select(f => f.Path)
-                        .FirstOrDefault()
-                })
-                .Where(x => !string.IsNullOrEmpty(x.Path))
-                .ToListAsync(cancellationToken);
+            List<ScreenLayoutMediaAssetSource> images =
+                await screenLayoutRepository.GetImageAssets(cancellationToken);
 
-            foreach (var img in images)
+            foreach (ScreenLayoutMediaAssetSource img in images)
             {
                 string ext = Path.GetExtension(img.Path);
                 if (string.IsNullOrEmpty(ext) || ImageExtensions.Contains(ext))
@@ -73,21 +60,10 @@ public class GetScreenLayoutMediaAssetsHandler(IDbContextFactory<TvContext> dbCo
         // 2. Vídeos da biblioteca (OtherVideos, Movies, Episodes)
         if (request.FilterType == null || request.FilterType == ScreenLayoutElementType.Video)
         {
-            var otherVideos = await dbContext.OtherVideos
-                .AsNoTracking()
-                .Select(ov => new
-                {
-                    ov.Id,
-                    Title = ov.OtherVideoMetadata.Select(m => m.Title).FirstOrDefault(),
-                    Path = ov.MediaVersions
-                        .SelectMany(v => v.MediaFiles)
-                        .Select(f => f.Path)
-                        .FirstOrDefault()
-                })
-                .Where(x => !string.IsNullOrEmpty(x.Path))
-                .ToListAsync(cancellationToken);
+            List<ScreenLayoutMediaAssetSource> otherVideos =
+                await screenLayoutRepository.GetOtherVideoAssets(cancellationToken);
 
-            foreach (var v in otherVideos)
+            foreach (ScreenLayoutMediaAssetSource v in otherVideos)
             {
                 string ext = Path.GetExtension(v.Path);
                 if (string.IsNullOrEmpty(ext) || VideoExtensions.Contains(ext))
@@ -99,22 +75,10 @@ public class GetScreenLayoutMediaAssetsHandler(IDbContextFactory<TvContext> dbCo
                 }
             }
 
-            var movies = await dbContext.Movies
-                .AsNoTracking()
-                .Select(m => new
-                {
-                    m.Id,
-                    Title = m.MovieMetadata.Select(meta => meta.Title).FirstOrDefault(),
-                    Year = m.MovieMetadata.Select(meta => meta.Year).FirstOrDefault(),
-                    Path = m.MediaVersions
-                        .SelectMany(v => v.MediaFiles)
-                        .Select(f => f.Path)
-                        .FirstOrDefault()
-                })
-                .Where(x => !string.IsNullOrEmpty(x.Path))
-                .ToListAsync(cancellationToken);
+            List<ScreenLayoutMediaAssetSource> movies =
+                await screenLayoutRepository.GetMovieAssets(cancellationToken);
 
-            foreach (var m in movies)
+            foreach (ScreenLayoutMediaAssetSource m in movies)
             {
                 string ext = Path.GetExtension(m.Path);
                 if (string.IsNullOrEmpty(ext) || VideoExtensions.Contains(ext))
@@ -125,24 +89,10 @@ public class GetScreenLayoutMediaAssetsHandler(IDbContextFactory<TvContext> dbCo
                 }
             }
 
-            var episodes = await dbContext.Episodes
-                .AsNoTracking()
-                .Select(ep => new
-                {
-                    ep.Id,
-                    Title = ep.EpisodeMetadata.Select(meta => meta.Title).FirstOrDefault(),
-                    ShowTitle = ep.Season.Show.ShowMetadata.Select(meta => meta.Title).FirstOrDefault(),
-                    SeasonNumber = ep.Season.SeasonNumber,
-                    EpisodeNumber = ep.EpisodeMetadata.Select(meta => meta.EpisodeNumber).FirstOrDefault(),
-                    Path = ep.MediaVersions
-                        .SelectMany(v => v.MediaFiles)
-                        .Select(f => f.Path)
-                        .FirstOrDefault()
-                })
-                .Where(x => !string.IsNullOrEmpty(x.Path))
-                .ToListAsync(cancellationToken);
+            List<ScreenLayoutMediaAssetSource> episodes =
+                await screenLayoutRepository.GetEpisodeAssets(cancellationToken);
 
-            foreach (var ep in episodes)
+            foreach (ScreenLayoutMediaAssetSource ep in episodes)
             {
                 string ext = Path.GetExtension(ep.Path);
                 if (string.IsNullOrEmpty(ext) || VideoExtensions.Contains(ext))

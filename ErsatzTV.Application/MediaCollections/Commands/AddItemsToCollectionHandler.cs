@@ -2,56 +2,29 @@
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Application.Search;
 using ErsatzTV.Core;
-using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.MediaCollections;
 
-public class AddItemsToCollectionHandler :
+public class AddItemsToCollectionHandler(
+    IMediaCollectionRepository mediaCollectionRepository,
+    IMovieRepository movieRepository,
+    ITelevisionRepository televisionRepository,
+    ChannelWriter<IBackgroundServiceRequest> channel,
+    ChannelWriter<ISearchIndexBackgroundServiceRequest> searchChannel) :
     IRequestHandler<AddItemsToCollection, Either<BaseError, Unit>>
 {
-    private readonly ChannelWriter<IBackgroundServiceRequest> _channel;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-    private readonly IMediaCollectionRepository _mediaCollectionRepository;
-    private readonly IMovieRepository _movieRepository;
-    private readonly ChannelWriter<ISearchIndexBackgroundServiceRequest> _searchChannel;
-    private readonly ITelevisionRepository _televisionRepository;
-
-    public AddItemsToCollectionHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
-        IMediaCollectionRepository mediaCollectionRepository,
-        IMovieRepository movieRepository,
-        ITelevisionRepository televisionRepository,
-        ChannelWriter<IBackgroundServiceRequest> channel,
-        ChannelWriter<ISearchIndexBackgroundServiceRequest> searchChannel)
-    {
-        _dbContextFactory = dbContextFactory;
-        _mediaCollectionRepository = mediaCollectionRepository;
-        _movieRepository = movieRepository;
-        _televisionRepository = televisionRepository;
-        _channel = channel;
-        _searchChannel = searchChannel;
-    }
-
     public async Task<Either<BaseError, Unit>> Handle(
         AddItemsToCollection request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Collection> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(c => ApplyAddItemsRequest(dbContext, c, request, cancellationToken));
-    }
+        Validation<BaseError, Unit> validation = await Validate(request);
+        if (validation.IsFail)
+        {
+            return validation.FailToSeq().Head();
+        }
 
-    private async Task<Unit> ApplyAddItemsRequest(
-        TvContext dbContext,
-        Collection collection,
-        AddItemsToCollection request,
-        CancellationToken cancellationToken)
-    {
         var allItems = request.MovieIds
             .Append(request.ShowIds)
             .Append(request.SeasonIds)
@@ -64,71 +37,57 @@ public class AddItemsToCollectionHandler :
             .Append(request.RemoteStreamIds)
             .ToList();
 
-        var toAddIds = allItems.Where(item => collection.MediaItems.All(mi => mi.Id != item)).ToList();
-        List<MediaItem> toAdd = await dbContext.MediaItems
-            .Filter(mi => toAddIds.Contains(mi.Id))
-            .ToListAsync(cancellationToken);
+        Either<BaseError, List<int>> result = await mediaCollectionRepository.AddItemsToCollection(
+            request.CollectionId,
+            allItems,
+            cancellationToken);
 
-        collection.MediaItems.AddRange(toAdd);
-
-        if (await dbContext.SaveChangesAsync(cancellationToken) > 0)
+        foreach (List<int> addedIds in result.RightToSeq())
         {
-            await _searchChannel.WriteAsync(new ReindexMediaItems(toAddIds.ToArray()), cancellationToken);
-
-            // refresh all playouts that use this collection
-            foreach (int playoutId in await _mediaCollectionRepository
-                         .PlayoutIdsUsingCollection(request.CollectionId))
+            if (addedIds.Count > 0)
             {
-                await _channel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Refresh), cancellationToken);
+                await searchChannel.WriteAsync(new ReindexMediaItems(addedIds.ToArray()), cancellationToken);
+
+                foreach (int playoutId in await mediaCollectionRepository.PlayoutIdsUsingCollection(request.CollectionId))
+                {
+                    await channel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Refresh), cancellationToken);
+                }
             }
         }
 
-        return Unit.Default;
+        return result.Map(_ => Unit.Default);
     }
 
-    private async Task<Validation<BaseError, Collection>> Validate(
-        TvContext dbContext,
-        AddItemsToCollection request,
-        CancellationToken cancellationToken) =>
-        (await CollectionMustExist(dbContext, request, cancellationToken),
-            await ValidateMovies(request),
+    private async Task<Validation<BaseError, Unit>> Validate(AddItemsToCollection request) =>
+        (await ValidateMovies(request),
             await ValidateShows(request),
             await ValidateSeasons(request),
             await ValidateEpisodes(request))
-        .Apply((collection, _, _, _, _) => collection);
-
-    private static Task<Validation<BaseError, Collection>> CollectionMustExist(
-        TvContext dbContext,
-        AddItemsToCollection request,
-        CancellationToken cancellationToken) =>
-        dbContext.Collections
-            .Include(c => c.MediaItems)
-            .SelectOneAsync(c => c.Id, c => c.Id == request.CollectionId, cancellationToken)
-            .Map(o => o.ToValidation<BaseError>("Collection does not exist."));
+        .Apply((_, _, _, _) => Unit.Default);
 
     private Task<Validation<BaseError, Unit>> ValidateMovies(AddItemsToCollection request) =>
-        _movieRepository.AllMoviesExist(request.MovieIds)
+        movieRepository.AllMoviesExist(request.MovieIds)
             .Map(Optional)
             .Filter(v => v == true)
             .MapT(_ => Unit.Default)
             .Map(v => v.ToValidation<BaseError>("Movie does not exist"));
 
     private Task<Validation<BaseError, Unit>> ValidateShows(AddItemsToCollection request) =>
-        _televisionRepository.AllShowsExist(request.ShowIds)
+        televisionRepository.AllShowsExist(request.ShowIds)
             .Map(Optional)
             .Filter(v => v == true)
             .MapT(_ => Unit.Default)
             .Map(v => v.ToValidation<BaseError>("Show does not exist"));
 
     private Task<Validation<BaseError, Unit>> ValidateSeasons(AddItemsToCollection request) =>
-        _televisionRepository.AllSeasonsExist(request.SeasonIds)
+        televisionRepository.AllSeasonsExist(request.SeasonIds)
             .Map(Optional)
             .Filter(v => v == true)
             .MapT(_ => Unit.Default)
             .Map(v => v.ToValidation<BaseError>("Season does not exist"));
 
     private Task<Validation<BaseError, Unit>> ValidateEpisodes(AddItemsToCollection request) =>
-        _televisionRepository.AllEpisodesExist(request.EpisodeIds)
+        televisionRepository.AllEpisodesExist(request.EpisodeIds)
             .Map(Optional)
             .Filter(v => v == true)
             .MapT(_ => Unit.Default)

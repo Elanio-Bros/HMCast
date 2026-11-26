@@ -5,8 +5,6 @@ using ErsatzTV.Core.Errors;
 using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Emby;
@@ -17,12 +15,11 @@ public class CallEmbyShowScannerHandler : CallLibraryScannerHandler<SynchronizeE
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallEmbyShowScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallEmbyShowScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
         _scannerProxyService = scannerProxyService;
     }
@@ -84,7 +81,6 @@ public class CallEmbyShowScannerHandler : CallLibraryScannerHandler<SynchronizeE
     }
 
     protected override Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         SynchronizeEmbyShowById request,
         CancellationToken cancellationToken) =>
         Task.FromResult(new Tuple<string, DateTimeOffset>(string.Empty, DateTimeOffset.MinValue));

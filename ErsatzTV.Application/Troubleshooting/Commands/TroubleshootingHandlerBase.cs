@@ -1,5 +1,4 @@
 using System.IO.Abstractions;
-using Dapper;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
@@ -10,13 +9,11 @@ using ErsatzTV.Core.Interfaces.Jellyfin;
 using ErsatzTV.Core.Interfaces.Plex;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Security;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Troubleshooting;
 
 public abstract class TroubleshootingHandlerBase(
+    ITroubleshootingRepository troubleshootingRepository,
     IPlexPathReplacementService plexPathReplacementService,
     IJellyfinPathReplacementService jellyfinPathReplacementService,
     IEmbyPathReplacementService embyPathReplacementService,
@@ -26,74 +23,17 @@ public abstract class TroubleshootingHandlerBase(
 {
     private readonly IFileSystem _fileSystem = fileSystem;
 
-    protected static async Task<Validation<BaseError, MediaItem>> MediaItemMustExist(
-        TvContext dbContext,
+    protected ITroubleshootingRepository TroubleshootingRepository => troubleshootingRepository;
+
+    protected async Task<Validation<BaseError, MediaItem>> MediaItemMustExist(
         int mediaItemId,
         CancellationToken cancellationToken) =>
-        await dbContext.MediaItems
-            .AsNoTracking()
-            .Include(mi => mi.LibraryPath)
-            .ThenInclude(mi => mi.Library)
-            .Include(mi => (mi as Episode).EpisodeMetadata)
-            .ThenInclude(em => em.Subtitles)
-            .Include(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Episode).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as Episode).Season)
-            .ThenInclude(s => s.Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .Include(mi => (mi as Movie).MovieMetadata)
-            .ThenInclude(mm => mm.Subtitles)
-            .Include(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Movie).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Subtitles)
-            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Artists)
-            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Studios)
-            .Include(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Directors)
-            .Include(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as MusicVideo).Artist)
-            .ThenInclude(mv => mv.ArtistMetadata)
-            .Include(mi => (mi as OtherVideo).OtherVideoMetadata)
-            .ThenInclude(ovm => ovm.Subtitles)
-            .Include(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(ov => ov.MediaFiles)
-            .Include(mi => (mi as OtherVideo).MediaVersions)
-            .ThenInclude(ov => ov.Streams)
-            .Include(mi => (mi as Song).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Song).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as Song).SongMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(mi => (mi as Image).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as Image).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as Image).ImageMetadata)
-            .Include(mi => (mi as RemoteStream).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(mi => (mi as RemoteStream).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(mi => (mi as RemoteStream).RemoteStreamMetadata)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(mi => mi.Id == mediaItemId, cancellationToken)
-            .Map(Optional)
-            .Map(o => o.ToValidation<BaseError>(new UnableToLocatePlayoutItem()));
+        (await troubleshootingRepository.GetMediaItemForTroubleshooting(mediaItemId, cancellationToken))
+        .ToValidation<BaseError>(new UnableToLocatePlayoutItem());
 
-    protected static Task<Validation<BaseError, string>> FFmpegPathMustExist(
-        TvContext dbContext,
+    protected Task<Validation<BaseError, string>> FFmpegPathMustExist(
         CancellationToken cancellationToken) =>
-        dbContext.ConfigElements.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
+        ConfigElementRepository.GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken)
             .FilterT(File.Exists)
             .Map(maybePath => maybePath.ToValidation<BaseError>("FFmpeg path does not exist on filesystem"));
 
@@ -105,7 +45,6 @@ public abstract class TroubleshootingHandlerBase(
             cancellationToken);
 
     protected async Task<string> GetMediaItemPath(
-        TvContext dbContext,
         MediaItem mediaItem,
         CancellationToken cancellationToken)
     {
@@ -136,13 +75,7 @@ public abstract class TroubleshootingHandlerBase(
         switch (file)
         {
             case PlexMediaFile pmf:
-                Option<int> maybeId = await dbContext.Connection.QuerySingleOrDefaultAsync<int>(
-                        @"SELECT PMS.Id FROM PlexMediaSource PMS
-                  INNER JOIN Library L on PMS.Id = L.MediaSourceId
-                  INNER JOIN LibraryPath LP on L.Id = LP.LibraryId
-                  WHERE LP.Id = @LibraryPathId",
-                        new { mediaItem.LibraryPathId })
-                    .Map(Optional);
+                Option<int> maybeId = await troubleshootingRepository.GetPlexMediaSourceIdForLibraryPath(mediaItem.LibraryPathId);
 
                 foreach (int plexMediaSourceId in maybeId)
                 {

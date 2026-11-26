@@ -188,7 +188,10 @@ public class ScreenLayoutPngRendererTests
     public async Task SaveScreenLayout_WithTextElement_MustCallPngRenderer_D14_MutationProof()
     {
         var mockRenderer = Substitute.For<IScreenLayoutPngRenderer>();
-        var handler = new SaveScreenLayoutHandler(_contextFactory, _customPageRenderer, mockRenderer);
+        var handler = new SaveScreenLayoutHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.ScreenLayoutRepository(_contextFactory),
+            _customPageRenderer,
+            mockRenderer);
 
         var request = new SaveScreenLayout(
             0,

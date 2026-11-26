@@ -1,20 +1,16 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using Newtonsoft.Json;
 
 namespace ErsatzTV.Application.Troubleshooting.Queries;
 
-public class DecodePlayoutHistoryHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class DecodePlayoutHistoryHandler(ITroubleshootingRepository troubleshootingRepository)
     : IRequestHandler<DecodePlayoutHistory, PlayoutHistoryDetailsViewModel>
 {
     public async Task<PlayoutHistoryDetailsViewModel> Handle(
         DecodePlayoutHistory request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         var decodedKey = JsonConvert.DeserializeObject<PlayoutHistoryKey>(request.PlayoutHistory.Key);
 
         PlaybackOrder playbackOrder = decodedKey.PlaybackOrder ?? PlaybackOrder.None;
@@ -25,18 +21,14 @@ public class DecodePlayoutHistoryHandler(IDbContextFactory<TvContext> dbContextF
         switch (collectionType)
         {
             case CollectionType.Collection:
-                name = await dbContext.Collections
-                    .AsNoTracking()
-                    .Where(c => c.Id == (decodedKey.CollectionId ?? 0))
-                    .Map(c => c.Name)
-                    .FirstOrDefaultAsync(cancellationToken);
+                name = await troubleshootingRepository.GetCollectionName(
+                    decodedKey.CollectionId ?? 0,
+                    cancellationToken);
                 break;
             case CollectionType.SmartCollection:
-                name = await dbContext.SmartCollections
-                    .AsNoTracking()
-                    .Where(c => c.Id == (decodedKey.SmartCollectionId ?? 0))
-                    .Map(c => c.Name)
-                    .FirstOrDefaultAsync(cancellationToken);
+                name = await troubleshootingRepository.GetSmartCollectionName(
+                    decodedKey.SmartCollectionId ?? 0,
+                    cancellationToken);
                 break;
         }
 
@@ -46,24 +38,9 @@ public class DecodePlayoutHistoryHandler(IDbContextFactory<TvContext> dbContextF
         Details details = JsonConvert.DeserializeObject<Details>(request.PlayoutHistory.Details);
         if (details?.MediaItemId != null)
         {
-            Option<MediaItem> maybeMediaItem = await dbContext.MediaItems
-                .AsNoTracking()
-                .Include(i => i.LibraryPath)
-                .ThenInclude(lp => lp.Library)
-                .ThenInclude(l => l.MediaSource)
-                .Include(i => (i as Movie).MovieMetadata)
-                .Include(i => (i as Episode).EpisodeMetadata)
-                .Include(i => (i as Episode).Season)
-                .ThenInclude(s => s.Show)
-                .ThenInclude(s => s.ShowMetadata)
-                .Include(i => (i as OtherVideo).OtherVideoMetadata)
-                .Include(i => (i as Image).ImageMetadata)
-                .Include(i => (i as RemoteStream).RemoteStreamMetadata)
-                .Include(i => (i as Song).SongMetadata)
-                .Include(i => (i as MusicVideo).MusicVideoMetadata)
-                .Include(i => (i as MusicVideo).Artist)
-                .ThenInclude(a => a.ArtistMetadata)
-                .SelectOneAsync(i => i.Id, i => i.Id == details.MediaItemId, cancellationToken);
+            Option<MediaItem> maybeMediaItem = await troubleshootingRepository.GetMediaItemForPlayoutHistory(
+                details.MediaItemId.Value,
+                cancellationToken);
 
             foreach (var mediaItem in maybeMediaItem)
             {

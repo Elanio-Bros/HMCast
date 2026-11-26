@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Rendering;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
-using ErsatzTV.Infrastructure.Data;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.ScreenLayouts.Commands;
 
@@ -52,7 +51,7 @@ public record SaveScreenLayout(
     List<ScreenLayoutRuleDto> Rules = null) : IRequest<Either<BaseError, int>>;
 
 public class SaveScreenLayoutHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IScreenLayoutRepository screenLayoutRepository,
     ICustomPageRenderer customPageRenderer = null,
     IScreenLayoutPngRenderer screenLayoutPngRenderer = null)
     : IRequestHandler<SaveScreenLayout, Either<BaseError, int>>
@@ -64,41 +63,6 @@ public class SaveScreenLayoutHandler(
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             return BaseError.New("O nome do Screen Layout é obrigatório.");
-        }
-
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        ScreenLayout layout;
-        if (request.Id == 0)
-        {
-            layout = new ScreenLayout
-            {
-                Name = request.Name.Trim(),
-                AspectRatio = request.AspectRatio ?? "16:9",
-                Elements = new List<ScreenLayoutElement>(),
-                Rules = new List<ScreenLayoutRule>()
-            };
-            await dbContext.ScreenLayouts.AddAsync(layout, cancellationToken);
-        }
-        else
-        {
-            layout = await dbContext.ScreenLayouts
-                .Include(l => l.Elements)
-                .Include(l => l.Rules)
-                .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
-
-            if (layout == null)
-            {
-                return BaseError.New($"Screen Layout com ID {request.Id} não encontrado.");
-            }
-
-            layout.Name = request.Name.Trim();
-            layout.AspectRatio = request.AspectRatio ?? "16:9";
-
-            dbContext.ScreenLayoutRules.RemoveRange(layout.Rules);
-            dbContext.ScreenLayoutElements.RemoveRange(layout.Elements);
-            layout.Rules.Clear();
-            layout.Elements.Clear();
         }
 
         var elementLookup = new Dictionary<int, ScreenLayoutElement>();
@@ -126,7 +90,6 @@ public class SaveScreenLayoutHandler(
                 AnimationFps = elDto.AnimationFps > 0 ? elDto.AnimationFps : 30
             };
 
-            layout.Elements.Add(element);
             newElements.Add(element);
 
             if (elDto.Id > 0)
@@ -135,6 +98,7 @@ public class SaveScreenLayoutHandler(
             }
         }
 
+        var rulesToSave = new List<(ScreenLayoutRule Rule, int SourceElementId)>();
         foreach (var ruleDto in request.Rules ?? new List<ScreenLayoutRuleDto>())
         {
             ScreenLayoutElement targetElement = null;
@@ -164,10 +128,23 @@ public class SaveScreenLayoutHandler(
                 rule.ElementId = ruleDto.ElementId;
             }
 
-            layout.Rules.Add(rule);
+            rulesToSave.Add((rule, ruleDto.ElementId));
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        Option<ScreenLayout> maybeLayout = await screenLayoutRepository.Save(
+            request.Id,
+            request.Name.Trim(),
+            request.AspectRatio ?? "16:9",
+            newElements,
+            rulesToSave,
+            cancellationToken);
+
+        if (maybeLayout.IsNone)
+        {
+            return BaseError.New($"Screen Layout com ID {request.Id} não encontrado.");
+        }
+
+        ScreenLayout layout = maybeLayout.First();
 
         if (customPageRenderer != null && layout.Elements != null)
         {
@@ -200,7 +177,7 @@ public class SaveScreenLayoutHandler(
         {
             int layoutW = request.AspectRatio == "4:3" ? 1440 : 1920;
             int layoutH = 1080;
-            bool elementsUpdated = false;
+            var updatedPaths = new Dictionary<int, string>();
 
             foreach (var el in layout.Elements)
             {
@@ -215,7 +192,7 @@ public class SaveScreenLayoutHandler(
                         if (!string.IsNullOrWhiteSpace(renderedPath) && el.ContentPath != renderedPath)
                         {
                             el.ContentPath = renderedPath;
-                            elementsUpdated = true;
+                            updatedPaths[el.Id] = renderedPath;
                         }
                     }
                     catch (Exception)
@@ -225,9 +202,9 @@ public class SaveScreenLayoutHandler(
                 }
             }
 
-            if (elementsUpdated)
+            if (updatedPaths.Count > 0)
             {
-                await dbContext.SaveChangesAsync(cancellationToken);
+                await screenLayoutRepository.UpdateElementContentPaths(updatedPaths, cancellationToken);
             }
         }
 

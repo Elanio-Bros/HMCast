@@ -1,12 +1,10 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Core.Interfaces.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Commercials;
 
@@ -21,7 +19,7 @@ public record UpdateCommercialPreset(
     bool StrictDuration,
     PlaybackOrder PlaybackOrder) : IRequest<Either<BaseError, CommercialPresetViewModel>>;
 
-public class UpdateCommercialPresetHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class UpdateCommercialPresetHandler(ICommercialPresetRepository commercialPresetRepository)
     : IRequestHandler<UpdateCommercialPreset, Either<BaseError, CommercialPresetViewModel>>
 {
     public async Task<Either<BaseError, CommercialPresetViewModel>> Handle(
@@ -38,57 +36,53 @@ public class UpdateCommercialPresetHandler(IDbContextFactory<TvContext> dbContex
             return BaseError.New("Selecione uma coleção ou uma mídia específica.");
         }
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<CommercialPreset> maybePreset = await commercialPresetRepository.Update(
+            new CommercialPreset
+            {
+                Id = request.Id,
+                Name = request.Name.Trim(),
+                Kind = request.Kind,
+                CollectionId = request.CollectionId,
+                MediaItemId = request.MediaItemId,
+                TargetDuration = request.TargetDuration,
+                PadSeconds = request.PadSeconds,
+                StrictDuration = request.StrictDuration,
+                PlaybackOrder = request.PlaybackOrder
+            },
+            cancellationToken);
 
-        CommercialPreset preset = await dbContext.CommercialPresets
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
-
-        if (preset == null)
+        foreach (CommercialPreset preset in maybePreset)
         {
-            return BaseError.New($"Comercial com ID {request.Id} não foi encontrado.");
+            string collectionName = null;
+            if (preset.CollectionId.HasValue)
+            {
+                collectionName = await commercialPresetRepository.GetCollectionName(
+                    preset.CollectionId.Value,
+                    cancellationToken);
+            }
+
+            string mediaItemTitle = null;
+            if (preset.MediaItemId.HasValue)
+            {
+                mediaItemTitle = await commercialPresetRepository.GetMediaItemTitle(
+                    preset.MediaItemId.Value,
+                    cancellationToken);
+            }
+
+            return new CommercialPresetViewModel(
+                preset.Id,
+                preset.Name,
+                preset.Kind,
+                preset.CollectionId,
+                collectionName,
+                preset.MediaItemId,
+                mediaItemTitle,
+                preset.TargetDuration,
+                preset.PadSeconds,
+                preset.StrictDuration,
+                preset.PlaybackOrder);
         }
 
-        preset.Name = request.Name.Trim();
-        preset.Kind = request.Kind;
-        preset.CollectionId = request.CollectionId;
-        preset.MediaItemId = request.MediaItemId;
-        preset.TargetDuration = request.TargetDuration;
-        preset.PadSeconds = request.PadSeconds;
-        preset.StrictDuration = request.StrictDuration;
-        preset.PlaybackOrder = request.PlaybackOrder;
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        string collectionName = null;
-        if (preset.CollectionId.HasValue)
-        {
-            collectionName = await dbContext.Collections
-                .AsNoTracking()
-                .Where(c => c.Id == preset.CollectionId.Value)
-                .Select(c => c.Name)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-
-        string mediaItemTitle = null;
-        if (preset.MediaItemId.HasValue)
-        {
-            mediaItemTitle = await CommercialMediaItemHelper.GetMediaItemTitleAsync(
-                dbContext,
-                preset.MediaItemId.Value,
-                cancellationToken);
-        }
-
-        return new CommercialPresetViewModel(
-            preset.Id,
-            preset.Name,
-            preset.Kind,
-            preset.CollectionId,
-            collectionName,
-            preset.MediaItemId,
-            mediaItemTitle,
-            preset.TargetDuration,
-            preset.PadSeconds,
-            preset.StrictDuration,
-            preset.PlaybackOrder);
+        return BaseError.New($"Comercial com ID {request.Id} não foi encontrado.");
     }
 }

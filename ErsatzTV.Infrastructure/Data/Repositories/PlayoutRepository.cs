@@ -1083,4 +1083,102 @@ public class PlayoutRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .Select(p => p.DaysToBuild)
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task ErasePlayoutHistory(int playoutId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playout> maybePlayout = await dbContext.Playouts
+            .Filter(p => p.ScheduleKind == PlayoutScheduleKind.Sequential ||
+                         p.ScheduleKind == PlayoutScheduleKind.Scripted ||
+                         p.ScheduleKind == PlayoutScheduleKind.Classic)
+            .SelectOneAsync(p => p.Id, p => p.Id == playoutId, cancellationToken);
+
+        foreach (Playout playout in maybePlayout)
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            int nextSeed = new Random().Next();
+            playout.Seed = nextSeed;
+
+            // this deletes the owned PlayoutAnchor
+            playout.Anchor = null;
+
+            playout.OnDemandCheckpoint = null;
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            await dbContext.PlayoutItems
+                .Where(pi => pi.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutHistory
+                .Where(ph => ph.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutProgramScheduleItemAnchors
+                .Where(a => a.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutGaps
+                .Where(pg => pg.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutBuildStatus
+                .Where(pb => pb.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+
+    public async Task ErasePlayoutItems(int playoutId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Option<Playout> maybePlayout = await dbContext.Playouts
+            .TagWithCallSite()
+            .AsNoTracking()
+            .Filter(p => p.ScheduleKind == PlayoutScheduleKind.Sequential ||
+                         p.ScheduleKind == PlayoutScheduleKind.Scripted)
+            .SingleOrDefaultAsync(p => p.Id == playoutId, cancellationToken);
+
+        foreach (Playout playout in maybePlayout)
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            // find the earliest item that finishes after "now"
+            Option<PlayoutItem> maybeFirstItem = await dbContext.PlayoutItems
+                .TagWithCallSite()
+                .AsNoTracking()
+                .Where(pi => pi.PlayoutId == playout.Id)
+                .Where(pi => pi.Finish > DateTime.UtcNow)
+                .OrderBy(i => i.Start)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            foreach (PlayoutItem firstItem in maybeFirstItem)
+            {
+                // delete all history starting with that item
+                // importantly, do NOT delete earlier history
+                await dbContext.PlayoutHistory
+                    .Where(ph => ph.PlayoutId == playout.Id)
+                    .Where(ph => ph.When >= firstItem.Start)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
+
+            await dbContext.PlayoutItems
+                .Where(pi => pi.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutGaps
+                .Where(pg => pg.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await dbContext.PlayoutBuildStatus
+                .Where(pb => pb.PlayoutId == playout.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
 }

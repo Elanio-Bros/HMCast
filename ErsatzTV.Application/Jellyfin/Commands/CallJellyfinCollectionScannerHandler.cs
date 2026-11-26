@@ -6,9 +6,6 @@ using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Jellyfin;
@@ -16,19 +13,20 @@ namespace ErsatzTV.Application.Jellyfin;
 public class CallJellyfinCollectionScannerHandler : CallLibraryScannerHandler<SynchronizeJellyfinCollections>,
     IRequestHandler<SynchronizeJellyfinCollections, Either<BaseError, Unit>>
 {
+    private readonly IMediaSourceRepository _mediaSourceRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallJellyfinCollectionScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaSourceRepository mediaSourceRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallJellyfinCollectionScannerHandler> logger) : base(
-        dbContextFactory,
         configElementRepository,
         runtimeInfo,
         logger)
     {
+        _mediaSourceRepository = mediaSourceRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -50,12 +48,11 @@ public class CallJellyfinCollectionScannerHandler : CallLibraryScannerHandler<Sy
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         SynchronizeJellyfinCollections request,
         CancellationToken cancellationToken)
     {
-        DateTime minDateTime = await dbContext.JellyfinMediaSources
-            .SelectOneAsync(l => l.Id, l => l.Id == request.JellyfinMediaSourceId, cancellationToken)
+        DateTime minDateTime = await _mediaSourceRepository
+            .GetJellyfin(request.JellyfinMediaSourceId)
             .Match(l => l.LastCollectionsScan ?? SystemTime.MinValueUtc, () => SystemTime.MaxValueUtc);
 
         return new Tuple<string, DateTimeOffset>(string.Empty, new DateTimeOffset(minDateTime, TimeSpan.Zero));

@@ -7,9 +7,6 @@ using ErsatzTV.Core.Interfaces.Metadata;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Metadata;
 using ErsatzTV.Core.FFmpeg.Engine.Runtime;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Plex;
@@ -17,16 +14,18 @@ namespace ErsatzTV.Application.Plex;
 public class CallPlexNetworkScannerHandler : CallLibraryScannerHandler<SynchronizePlexNetworks>,
     IRequestHandler<SynchronizePlexNetworks, Either<BaseError, Unit>>
 {
+    private readonly IMediaSourceRepository _mediaSourceRepository;
     private readonly IScannerProxyService _scannerProxyService;
 
     public CallPlexNetworkScannerHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IMediaSourceRepository mediaSourceRepository,
         IConfigElementRepository configElementRepository,
         IScannerProxyService scannerProxyService,
         IRuntimeInfo runtimeInfo,
         ILogger<CallPlexNetworkScannerHandler> logger)
-        : base(dbContextFactory, configElementRepository, runtimeInfo, logger)
+        : base(configElementRepository, runtimeInfo, logger)
     {
+        _mediaSourceRepository = mediaSourceRepository;
         _scannerProxyService = scannerProxyService;
     }
 
@@ -48,13 +47,12 @@ public class CallPlexNetworkScannerHandler : CallLibraryScannerHandler<Synchroni
     }
 
     protected override async Task<Tuple<string, DateTimeOffset>> GetLastScan(
-        TvContext dbContext,
         SynchronizePlexNetworks request,
         CancellationToken cancellationToken)
     {
-        DateTime minDateTime = await dbContext.PlexLibraries
-            .Filter(l => l.MediaKind == LibraryMediaKind.Shows)
-            .SelectOneAsync(l => l.Id, l => l.Id == request.PlexLibraryId, cancellationToken)
+        DateTime minDateTime = await _mediaSourceRepository
+            .GetPlexLibrary(request.PlexLibraryId)
+            .FilterT(l => l.MediaKind == LibraryMediaKind.Shows)
             .Match(l => l.LastNetworksScan ?? SystemTime.MinValueUtc, () => SystemTime.MaxValueUtc);
 
         return new Tuple<string, DateTimeOffset>(string.Empty, new DateTimeOffset(minDateTime, TimeSpan.Zero));
