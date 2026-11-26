@@ -1,58 +1,48 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class CheckForOverlappingPlayoutItemsHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
     ILogger<CheckForOverlappingPlayoutItemsHandler> logger)
     : IRequestHandler<CheckForOverlappingPlayoutItems>
 {
     public async Task Handle(CheckForOverlappingPlayoutItems request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        IAsyncEnumerable<PlayoutItemDto> items = dbContext.PlayoutItems
-            .AsNoTracking()
-            .Where(pi => pi.PlayoutId == request.PlayoutId)
-            .OrderBy(pi => pi.Start)
-            .Select(pi => new PlayoutItemDto(pi.Start, pi.Finish))
-            .AsAsyncEnumerable();
+        List<(DateTime Start, DateTime Finish)> items =
+            await playoutRepository.GetPlayoutItemTimes(request.PlayoutId, cancellationToken);
 
         var hasConflict = false;
         DateTime? maxFinish = null;
         var isFirstItem = true;
 
-        await foreach (var item in items.WithCancellation(cancellationToken))
+        foreach ((DateTime start, DateTime finish) in items)
         {
             if (isFirstItem)
             {
-                maxFinish = item.Finish;
+                maxFinish = finish;
                 isFirstItem = false;
                 continue;
             }
 
-            if (item.Start < maxFinish)
+            if (start < maxFinish)
             {
                 hasConflict = true;
                 break;
             }
 
-            if (item.Finish > maxFinish)
+            if (finish > maxFinish)
             {
-                maxFinish = item.Finish;
+                maxFinish = finish;
             }
         }
 
         if (hasConflict)
         {
-            Option<Channel> maybeChannel = await dbContext.Channels
-                .AsNoTracking()
-                .Where(c => c.Playouts.Any(p => p.Id == request.PlayoutId))
-                .FirstOrDefaultAsync(cancellationToken)
-                .Map(Optional);
+            Option<Channel> maybeChannel =
+                await playoutRepository.GetChannelByPlayoutId(request.PlayoutId, cancellationToken);
 
             foreach (Channel channel in maybeChannel)
             {
@@ -62,6 +52,4 @@ public class CheckForOverlappingPlayoutItemsHandler(
             }
         }
     }
-
-    private sealed record PlayoutItemDto(DateTime Start, DateTime Finish);
 }

@@ -3,10 +3,8 @@ using System.Threading.Channels;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
 namespace ErsatzTV.Application.Playouts;
@@ -14,27 +12,27 @@ namespace ErsatzTV.Application.Playouts;
 public class CreateSequentialPlayoutHandler(
     IFileSystem fileSystem,
     ChannelWriter<IBackgroundServiceRequest> channel,
-    IDbContextFactory<TvContext> dbContextFactory)
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository)
     : IRequestHandler<CreateSequentialPlayout, Either<BaseError, CreatePlayoutResponse>>
 {
     public async Task<Either<BaseError, CreatePlayoutResponse>> Handle(
         CreateSequentialPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(playout => PersistPlayout(dbContext, playout, cancellationToken));
+        Validation<BaseError, (Playout Playout, ChannelPlayoutMode PlayoutMode)> validation =
+            await Validate(request, cancellationToken);
+        return await validation.Apply(result => PersistPlayout(result.Playout, result.PlayoutMode, cancellationToken));
     }
 
     private async Task<CreatePlayoutResponse> PersistPlayout(
-        TvContext dbContext,
         Playout playout,
+        ChannelPlayoutMode playoutMode,
         CancellationToken cancellationToken)
     {
-        await dbContext.Playouts.AddAsync(playout, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await playoutRepository.Create(playout, cancellationToken);
         await channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
-        if (playout.Channel.PlayoutMode is ChannelPlayoutMode.OnDemand)
+        if (playoutMode is ChannelPlayoutMode.OnDemand)
         {
             await channel.WriteAsync(
                 new TimeShiftOnDemandPlayout(playout.Id, DateTimeOffset.Now, false),
@@ -45,26 +43,24 @@ public class CreateSequentialPlayoutHandler(
         return new CreatePlayoutResponse(playout.Id);
     }
 
-    private async Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, (Playout Playout, ChannelPlayoutMode PlayoutMode)>> Validate(
         CreateSequentialPlayout request,
         CancellationToken cancellationToken) =>
-        (await ValidateChannel(dbContext, request, cancellationToken), ValidateYamlFile(request), ValidateScheduleKind(request))
-        .Apply((channel, yamlFile, scheduleKind) => new Playout
-        {
-            ChannelId = channel.Id,
-            ScheduleFile = yamlFile,
-            ScheduleKind = scheduleKind,
-            Seed = new Random().Next()
-        });
+        (await ValidateChannel(request, cancellationToken), ValidateYamlFile(request), ValidateScheduleKind(request))
+        .Apply((ch, yamlFile, scheduleKind) => (
+            new Playout
+            {
+                ChannelId = ch.Id,
+                ScheduleFile = yamlFile,
+                ScheduleKind = scheduleKind,
+                Seed = new Random().Next()
+            },
+            ch.PlayoutMode));
 
-    private static Task<Validation<BaseError, Channel>> ValidateChannel(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Channel>> ValidateChannel(
         CreateSequentialPlayout createSequentialPlayout,
         CancellationToken cancellationToken) =>
-        dbContext.Channels
-            .Include(c => c.Playouts)
-            .SelectOneAsync(c => c.Id, c => c.Id == createSequentialPlayout.ChannelId, cancellationToken)
+        channelRepository.GetWithPlayouts(createSequentialPlayout.ChannelId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Channel does not exist"))
             .BindT(ChannelMustNotHavePlayouts);
 

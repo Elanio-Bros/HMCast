@@ -13,6 +13,7 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -111,7 +112,10 @@ public class PlayoutsListTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
         var result = await handler.Handle(new UpdatePlayoutEnabledStatus(101, true), CancellationToken.None);
 
         result.IsRight.ShouldBeTrue();
@@ -153,7 +157,10 @@ public class PlayoutsListTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
         var result = await handler.Handle(new UpdatePlayoutEnabledStatus(102, false), CancellationToken.None);
 
         result.IsRight.ShouldBeTrue();
@@ -180,7 +187,10 @@ public class PlayoutsListTests
     [Test]
     public async Task UpdatePlayoutEnabledStatus_WhenNotFound_ShouldReturnError()
     {
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
         var result = await handler.Handle(new UpdatePlayoutEnabledStatus(9999, true), CancellationToken.None);
 
         result.IsLeft.ShouldBeTrue();
@@ -211,7 +221,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         result.TotalCount.ShouldBe(1);
@@ -251,7 +264,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         result.TotalCount.ShouldBe(1);
@@ -290,7 +306,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         result.TotalCount.ShouldBe(1);
@@ -319,7 +338,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         result.TotalCount.ShouldBe(1);
@@ -365,7 +387,10 @@ public class PlayoutsListTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
         var result = await handler.Handle(new UpdatePlayoutEnabledStatus(111, true), CancellationToken.None);
 
         result.IsLeft.ShouldBeTrue();
@@ -461,7 +486,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         result.Page.Any(p => p.PlayoutId == 205 && p.RuntimeStatus == PlayoutRuntimeStatus.Completed).ShouldBeTrue();
@@ -494,7 +522,10 @@ public class PlayoutsListTests
         }
 
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 
         PlayoutNameViewModel? playoutVm = result.Page.FirstOrDefault(p => p.PlayoutId == 206);

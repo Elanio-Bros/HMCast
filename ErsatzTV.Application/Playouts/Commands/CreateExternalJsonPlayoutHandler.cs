@@ -3,68 +3,50 @@ using System.Threading.Channels;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class CreateExternalJsonPlayoutHandler
+public class CreateExternalJsonPlayoutHandler(
+    IFileSystem fileSystem,
+    ChannelWriter<IBackgroundServiceRequest> channel,
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository)
     : IRequestHandler<CreateExternalJsonPlayout, Either<BaseError, CreatePlayoutResponse>>
 {
-    private readonly IFileSystem _fileSystem;
-    private readonly ChannelWriter<IBackgroundServiceRequest> _channel;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public CreateExternalJsonPlayoutHandler(
-        IFileSystem fileSystem,
-        ChannelWriter<IBackgroundServiceRequest> channel,
-        IDbContextFactory<TvContext> dbContextFactory)
-    {
-        _fileSystem = fileSystem;
-        _channel = channel;
-        _dbContextFactory = dbContextFactory;
-    }
-
     public async Task<Either<BaseError, CreatePlayoutResponse>> Handle(
         CreateExternalJsonPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(playout => PersistPlayout(dbContext, playout));
+        Validation<BaseError, Playout> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(playout => PersistPlayout(playout, cancellationToken));
     }
 
-    private async Task<CreatePlayoutResponse> PersistPlayout(TvContext dbContext, Playout playout)
+    private async Task<CreatePlayoutResponse> PersistPlayout(Playout playout, CancellationToken cancellationToken)
     {
-        await dbContext.Playouts.AddAsync(playout);
-        await dbContext.SaveChangesAsync();
-        await _channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset));
-        await _channel.WriteAsync(new RefreshChannelList());
+        await playoutRepository.Create(playout, cancellationToken);
+        await channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
+        await channel.WriteAsync(new RefreshChannelList(), cancellationToken);
         return new CreatePlayoutResponse(playout.Id);
     }
 
     private async Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
         CreateExternalJsonPlayout request,
         CancellationToken cancellationToken) =>
-        (await ValidateChannel(dbContext, request, cancellationToken), ValidateExternalJsonFile(request), ValidateScheduleKind(request))
-        .Apply((channel, externalJsonFile, scheduleKind) => new Playout
+        (await ValidateChannel(request, cancellationToken), ValidateExternalJsonFile(request), ValidateScheduleKind(request))
+        .Apply((ch, externalJsonFile, scheduleKind) => new Playout
         {
-            ChannelId = channel.Id,
+            ChannelId = ch.Id,
             ScheduleFile = externalJsonFile,
             ScheduleKind = scheduleKind
         });
 
-    private static Task<Validation<BaseError, Channel>> ValidateChannel(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Channel>> ValidateChannel(
         CreateExternalJsonPlayout createExternalJsonPlayout,
         CancellationToken cancellationToken) =>
-        dbContext.Channels
-            .Include(c => c.Playouts)
-            .SelectOneAsync(c => c.Id, c => c.Id == createExternalJsonPlayout.ChannelId, cancellationToken)
+        channelRepository.GetWithPlayouts(createExternalJsonPlayout.ChannelId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Channel does not exist"))
             .BindT(ChannelMustNotHavePlayouts);
 
@@ -76,7 +58,7 @@ public class CreateExternalJsonPlayoutHandler
 
     private Validation<BaseError, string> ValidateExternalJsonFile(CreateExternalJsonPlayout request)
     {
-        if (!_fileSystem.File.Exists(request.ScheduleFile))
+        if (!fileSystem.File.Exists(request.ScheduleFile))
         {
             return BaseError.New("External Json File does not exist!");
         }

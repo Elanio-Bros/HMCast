@@ -4,18 +4,16 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class DeletePlayoutHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
     IFileSystem fileSystem,
     IMediator mediator,
     IChannelStreamingReevaluator channelStreamingReevaluator = null)
@@ -23,24 +21,19 @@ public class DeletePlayoutHandler(
 {
     public async Task<Either<BaseError, Unit>> Handle(DeletePlayout request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<Playout> maybePlayout = await dbContext.Playouts
-            .Include(p => p.Channel)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.PlayoutId, cancellationToken);
+        Option<Playout> maybePlayout =
+            await playoutRepository.GetByIdWithChannel(request.PlayoutId, cancellationToken);
 
         foreach (Playout playout in maybePlayout)
         {
             int channelId = playout.ChannelId;
-            dbContext.Playouts.Remove(playout);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await playoutRepository.Delete(playout.Id, cancellationToken);
 
             // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
-            List<int> siblingIds = await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.ChannelId == channelId && p.Id != playout.Id && p.IsEnabled)
-                .Select(p => p.Id)
-                .ToListAsync(cancellationToken);
+            List<int> siblingIds = await playoutRepository.GetEnabledSiblingPlayoutIds(
+                channelId,
+                playout.Id,
+                cancellationToken);
 
             foreach (int siblingId in siblingIds)
             {

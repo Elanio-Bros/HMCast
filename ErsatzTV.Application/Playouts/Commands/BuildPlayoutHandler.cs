@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using EFCore.BulkExtensions;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Streaming;
 using ErsatzTV.Application.Subtitles;
@@ -8,22 +7,21 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Channel = ErsatzTV.Core.Domain.Channel;
+using Microsoft.Extensions.Logging.Abstractions;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseError, Unit>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IPlayoutRepository _playoutRepository;
+    private readonly IChannelRepository _channelRepository;
     private readonly IEntityLocker _entityLocker;
     private readonly IExternalJsonPlayoutBuilder _externalJsonPlayoutBuilder;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
@@ -37,7 +35,8 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     private readonly IMediator _mediator;
 
     public BuildPlayoutHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IPlayoutRepository playoutRepository,
+        IChannelRepository channelRepository,
         IScriptedPlayoutBuilder scriptedPlayoutBuilder,
         IExternalJsonPlayoutBuilder externalJsonPlayoutBuilder,
         IUniversalPlayoutRouter universalPlayoutRouter,
@@ -50,7 +49,8 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         IChannelStreamingReevaluator channelStreamingReevaluator = null,
         IMediator mediator = null)
     {
-        _dbContextFactory = dbContextFactory;
+        _playoutRepository = playoutRepository;
+        _channelRepository = channelRepository;
         _scriptedPlayoutBuilder = scriptedPlayoutBuilder;
         _externalJsonPlayoutBuilder = externalJsonPlayoutBuilder;
         _universalPlayoutRouter = universalPlayoutRouter;
@@ -69,25 +69,15 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         string channelNumber = null;
         List<string> maybeMirrors = [];
 
-        await using (TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
+        Option<PlayoutBuildInfo> maybePlayoutInfo =
+            await _playoutRepository.GetBuildInfo(request.PlayoutId, cancellationToken);
+
+        foreach (PlayoutBuildInfo playoutInfo in maybePlayoutInfo)
         {
-            var playoutInfo = await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.Id == request.PlayoutId)
-                .Select(p => new { p.CompletedAt, ChannelNumber = p.Channel.Number, ChannelId = p.ChannelId })
-                .FirstOrDefaultAsync(cancellationToken);
+            channelNumber = playoutInfo.ChannelNumber;
+            maybeMirrors = await _channelRepository.GetMirrorChannelNumbers(playoutInfo.ChannelId, cancellationToken);
 
-            if (playoutInfo != null)
-            {
-                channelNumber = playoutInfo.ChannelNumber;
-                maybeMirrors = await dbContext.Channels
-                    .AsNoTracking()
-                    .Where(c => c.MirrorSourceChannelId == playoutInfo.ChannelId)
-                    .Select(c => c.Number)
-                    .ToListAsync(cancellationToken);
-            }
-
-            if (playoutInfo != null && playoutInfo.CompletedAt != null && request.Mode is not PlayoutBuildMode.Reset)
+            if (playoutInfo.CompletedAt != null && request.Mode is not PlayoutBuildMode.Reset)
             {
                 _logger.LogInformation(
                     "Playout {PlayoutId} is completed at {CompletedAt}; skipping build for mode {Mode}",
@@ -109,13 +99,10 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
                 await _playoutTimeShifter.TimeShift(request.PlayoutId, DateTimeOffset.Now, false, cancellationToken);
             }
 
-            {
-                await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-                Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-                result = await validation.Match(
-                    playout => ApplyUpdateRequest(dbContext, request, playout, cancellationToken),
-                    error => Task.FromResult<Either<BaseError, PlayoutBuildResult>>(error.Join()));
-            }
+            Validation<BaseError, Playout> validation = await Validate(request, cancellationToken);
+            result = await validation.Match(
+                playout => ApplyUpdateRequest(request, playout, cancellationToken),
+                error => Task.FromResult<Either<BaseError, PlayoutBuildResult>>(error.Join()));
 
             // after dbcontext is closed
             foreach (PlayoutBuildResult playoutBuildResult in result.RightToSeq())
@@ -149,10 +136,10 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             IChannelStreamingReevaluator reevaluator = _channelStreamingReevaluator ??
                 (_ffmpegSegmenterService != null
                     ? new ChannelStreamingReevaluator(
-                        new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_dbContextFactory),
-                        new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_dbContextFactory),
+                        _channelRepository,
+                        _playoutRepository,
                         _ffmpegSegmenterService,
-                        Microsoft.Extensions.Logging.Abstractions.NullLogger<ChannelStreamingReevaluator>.Instance)
+                        NullLogger<ChannelStreamingReevaluator>.Instance)
                     : null);
 
             if (reevaluator != null)
@@ -174,7 +161,6 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
     }
 
     private async Task<Either<BaseError, PlayoutBuildResult>> ApplyUpdateRequest(
-        TvContext dbContext,
         BuildPlayout request,
         Playout playout,
         CancellationToken cancellationToken)
@@ -188,9 +174,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             playout.Anchor = null;
         }
 
-        await dbContext.PlayoutBuildStatus
-            .Where(pbs => pbs.PlayoutId == playout.Id)
-            .ExecuteDeleteAsync(cancellationToken);
+        await _playoutRepository.ClearBuildStatus(playout.Id, cancellationToken);
 
         var newBuildStatus = new PlayoutBuildStatus
         {
@@ -200,10 +184,9 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
 
         try
         {
-            PlayoutReferenceData referenceData = await GetReferenceData(
-                dbContext,
+            PlayoutReferenceData referenceData = await _playoutRepository.GetReferenceData(
                 playout.Id,
-                playout.ScheduleKind);
+                cancellationToken);
             string channelNumber = referenceData.Channel.Number;
             channelName = referenceData.Channel.Name;
             Either<BaseError, PlayoutBuildResult> buildResult = BaseError.New("Unsupported schedule kind");
@@ -234,71 +217,18 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
             return await buildResult.MatchAsync<Either<BaseError, PlayoutBuildResult>>(
                 async result =>
                 {
-                    var changeCount = 0;
-
-                    if (result.ClearItems)
-                    {
-                        changeCount += await dbContext.PlayoutItems
-                            .Where(pi => pi.PlayoutId == playout.Id)
-                            .ExecuteDeleteAsync(cancellationToken);
-                    }
-
-                    foreach (DateTimeOffset removeBefore in result.RemoveBefore)
-                    {
-                        changeCount += await dbContext.PlayoutItems
-                            .Where(pi => pi.PlayoutId == playout.Id)
-                            .Where(pi => pi.Finish < removeBefore.UtcDateTime - referenceData.MaxPlayoutOffset)
-                            .ExecuteDeleteAsync(cancellationToken);
-                    }
-
-                    foreach (DateTimeOffset removeAfter in result.RemoveAfter)
-                    {
-                        changeCount += await dbContext.PlayoutItems
-                            .Where(pi => pi.PlayoutId == playout.Id)
-                            .Where(pi => pi.Start >= removeAfter.UtcDateTime)
-                            .ExecuteDeleteAsync(cancellationToken);
-                    }
-
-                    if (result.ItemsToRemove.Count > 0)
-                    {
-                        changeCount += await dbContext.PlayoutItems
-                            .Where(pi => result.ItemsToRemove.Contains(pi.Id))
-                            .ExecuteDeleteAsync(cancellationToken);
-                    }
-
-                    if (result.AddedItems.Count > 0)
-                    {
-                        changeCount += 1;
-                        await dbContext.BulkInsertAsync(result.AddedItems, cancellationToken: cancellationToken);
-                    }
-
-                    if (result.HistoryToRemove.Count > 0)
-                    {
-                        changeCount += await dbContext.PlayoutHistory
-                            .Where(ph => result.HistoryToRemove.Contains(ph.Id))
-                            .ExecuteDeleteAsync(cancellationToken);
-                    }
-
-                    if (result.AddedHistory.Count > 0)
-                    {
-                        changeCount += 1;
-                        await dbContext.BulkInsertAsync(result.AddedHistory, cancellationToken: cancellationToken);
-                    }
-
-                    dbContext.Entry(playout).Property(p => p.CompletedAt).IsModified = true;
-                    dbContext.Entry(playout).Property(p => p.OnDemandCheckpoint).IsModified = true;
-
                     // let any active segmenter processes know that the playout has been modified
                     // and therefore the segmenter may need to seek into the next item instead of
                     // starting at the beginning (if already working ahead)
-                    changeCount += await dbContext.SaveChangesAsync(cancellationToken);
+                    int changeCount = await _playoutRepository.ApplyBuildResult(
+                        playout,
+                        result,
+                        referenceData.MaxPlayoutOffset,
+                        cancellationToken);
                     bool hasChanges = changeCount > 0 || referenceData.Channel.PlayoutMode is ChannelPlayoutMode.OnDemand;
 
-                    List<string> maybeMirrors = await dbContext.Channels
-                        .AsNoTracking()
-                        .Filter(c => c.MirrorSourceChannelId == referenceData.Channel.Id)
-                        .Map(c => c.Number)
-                        .ToListAsync(cancellationToken);
+                    List<string> maybeMirrors =
+                        await _channelRepository.GetMirrorChannelNumbers(referenceData.Channel.Id, cancellationToken);
 
                     if (request.Mode is PlayoutBuildMode.Reset || (request.Mode != PlayoutBuildMode.Continue && hasChanges))
                     {
@@ -369,8 +299,7 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         {
             try
             {
-                await dbContext.PlayoutBuildStatus.AddAsync(newBuildStatus, CancellationToken.None);
-                await dbContext.SaveChangesAsync(CancellationToken.None);
+                await _playoutRepository.AddBuildStatus(newBuildStatus, CancellationToken.None);
             }
             catch (Exception)
             {
@@ -379,143 +308,18 @@ public class BuildPlayoutHandler : IRequestHandler<BuildPlayout, Either<BaseErro
         }
     }
 
-    private static Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Playout>> Validate(
         BuildPlayout request,
         CancellationToken cancellationToken) =>
-        PlayoutMustExist(dbContext, request, cancellationToken);
+        PlayoutMustExist(request, cancellationToken);
 
-    private static async Task<Validation<BaseError, Playout>> PlayoutMustExist(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Playout>> PlayoutMustExist(
         BuildPlayout buildPlayout,
         CancellationToken cancellationToken)
     {
-        Option<Playout> maybePlayout = await dbContext.Playouts
-            .Include(p => p.Anchor)
-            .Include(p => p.CalendarRules)
-            .SelectOneAsync(p => p.Id, p => p.Id == buildPlayout.PlayoutId, cancellationToken);
-
-        foreach (Playout playout in maybePlayout)
-        {
-            switch (playout.ScheduleKind)
-            {
-                case PlayoutScheduleKind.Classic:
-                    await dbContext.Entry(playout)
-                        .Collection(p => p.FillGroupIndices)
-                        .LoadAsync(cancellationToken);
-
-                    foreach (PlayoutScheduleItemFillGroupIndex fillGroupIndex in playout.FillGroupIndices)
-                    {
-                        await dbContext.Entry(fillGroupIndex)
-                            .Reference(fgi => fgi.EnumeratorState)
-                            .LoadAsync(cancellationToken);
-                    }
-
-                    await dbContext.Entry(playout)
-                        .Collection(p => p.ProgramScheduleAnchors)
-                        .LoadAsync(cancellationToken);
-
-                    foreach (PlayoutProgramScheduleAnchor anchor in playout.ProgramScheduleAnchors)
-                    {
-                        await dbContext.Entry(anchor)
-                            .Reference(a => a.EnumeratorState)
-                            .LoadAsync(cancellationToken);
-                    }
-
-                    break;
-            }
-        }
+        Option<Playout> maybePlayout =
+            await _playoutRepository.GetPlayoutForBuild(buildPlayout.PlayoutId, cancellationToken);
 
         return maybePlayout.ToValidation<BaseError>("Playout does not exist.");
-    }
-
-    private static async Task<PlayoutReferenceData> GetReferenceData(
-        TvContext dbContext,
-        int playoutId,
-        PlayoutScheduleKind scheduleKind)
-    {
-        Channel channel = await dbContext.Channels
-            .AsNoTracking()
-            .Where(c => c.Playouts.Any(p => p.Id == playoutId))
-            .FirstOrDefaultAsync();
-
-        TimeSpan maxPlayoutOffset = TimeSpan.Zero;
-        List<Channel> mirrorChannels = await dbContext.Channels
-            .AsNoTracking()
-            .Where(c => c.MirrorSourceChannelId == channel.Id)
-            .ToListAsync();
-        foreach (var mirrorChannel in mirrorChannels)
-        {
-            var offset = mirrorChannel.PlayoutOffset ?? TimeSpan.Zero;
-            if (offset > maxPlayoutOffset)
-            {
-                maxPlayoutOffset = offset;
-            }
-        }
-
-        List<PlayoutItem> existingItems = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Where(pi => pi.PlayoutId == playoutId)
-            .OrderBy(pi => pi.Finish)
-            .ToListAsync();
-
-        ProgramSchedule programSchedule = await dbContext.ProgramSchedules
-            .AsNoTracking()
-            .Where(ps => ps.Playouts.Any(p => p.Id == playoutId))
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.Collection)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.MediaItem)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.Commercials)
-            .ThenInclude(c => c.CommercialPreset)
-            .ThenInclude(cp => cp.Collection)
-            .Include(ps => ps.Items)
-            .ThenInclude(psi => psi.Commercials)
-            .ThenInclude(c => c.CommercialPreset)
-            .ThenInclude(cp => cp.MediaItem)
-            .FirstOrDefaultAsync();
-
-        List<ProgramScheduleAlternate> programScheduleAlternates = await dbContext.ProgramScheduleAlternates
-            .AsNoTracking()
-            .Where(pt => pt.PlayoutId == playoutId)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.Collection)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.MediaItem)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.Commercials)
-            .ThenInclude(c => c.CommercialPreset)
-            .ThenInclude(cp => cp.Collection)
-            .Include(a => a.ProgramSchedule)
-            .ThenInclude(ps => ps.Items)
-            .ThenInclude(psi => psi.Commercials)
-            .ThenInclude(c => c.CommercialPreset)
-            .ThenInclude(cp => cp.MediaItem)
-            .ToListAsync();
-
-        List<PlayoutHistory> playoutHistory = await dbContext.PlayoutHistory
-            .AsNoTracking()
-            .Where(h => h.PlayoutId == playoutId)
-            .ToListAsync();
-
-        List<Playout> channelPlayouts = await dbContext.Playouts
-            .AsNoTracking()
-            .Where(p => p.ChannelId == channel.Id)
-            .Include(p => p.CalendarRules)
-            .Include(p => p.ProgramSchedule)
-            .ToListAsync();
-
-        return new PlayoutReferenceData(
-            channel,
-            existingItems,
-            programSchedule,
-            programScheduleAlternates,
-            playoutHistory,
-            maxPlayoutOffset,
-            channelPlayouts);
     }
 }

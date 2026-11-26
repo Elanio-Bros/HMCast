@@ -2,47 +2,33 @@
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class
-    UpdateSequentialPlayoutHandler : IRequestHandler<UpdateSequentialPlayout,
-    Either<BaseError, PlayoutNameViewModel>>
+public class UpdateSequentialPlayoutHandler(
+    IPlayoutRepository playoutRepository,
+    ChannelWriter<IBackgroundServiceRequest> workerChannel)
+    : IRequestHandler<UpdateSequentialPlayout, Either<BaseError, PlayoutNameViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-    private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
-
-    public UpdateSequentialPlayoutHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
-        ChannelWriter<IBackgroundServiceRequest> workerChannel)
-    {
-        _dbContextFactory = dbContextFactory;
-        _workerChannel = workerChannel;
-    }
-
     public async Task<Either<BaseError, PlayoutNameViewModel>> Handle(
         UpdateSequentialPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(playout => ApplyUpdateRequest(dbContext, request, playout, cancellationToken));
+        Validation<BaseError, Playout> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(playout => ApplyUpdateRequest(request, playout, cancellationToken));
     }
 
     private async Task<PlayoutNameViewModel> ApplyUpdateRequest(
-        TvContext dbContext,
         UpdateSequentialPlayout request,
         Playout playout,
         CancellationToken cancellationToken)
     {
         playout.ScheduleFile = request.ScheduleFile;
 
-        if (await dbContext.SaveChangesAsync(cancellationToken) > 0)
+        if (await playoutRepository.UpdateScheduleFile(playout.Id, request.ScheduleFile, cancellationToken))
         {
-            await _workerChannel.WriteAsync(new RefreshChannelData(playout.Channel.Number), cancellationToken);
+            await workerChannel.WriteAsync(new RefreshChannelData(playout.Channel.Number), cancellationToken);
         }
 
         return new PlayoutNameViewModel(
@@ -58,18 +44,14 @@ public class
             ChannelId: playout.ChannelId);
     }
 
-    private static Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Playout>> Validate(
         UpdateSequentialPlayout request,
         CancellationToken cancellationToken) =>
-        PlayoutMustExist(dbContext, request, cancellationToken);
+        PlayoutMustExist(request, cancellationToken);
 
-    private static Task<Validation<BaseError, Playout>> PlayoutMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Playout>> PlayoutMustExist(
         UpdateSequentialPlayout updatePlayout,
         CancellationToken cancellationToken) =>
-        dbContext.Playouts
-            .Include(p => p.Channel)
-            .SelectOneAsync(p => p.Id, p => p.Id == updatePlayout.PlayoutId, cancellationToken)
+        playoutRepository.GetByIdWithChannelAndSchedule(updatePlayout.PlayoutId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Playout does not exist."));
 }

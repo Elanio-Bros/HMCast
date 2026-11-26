@@ -13,6 +13,7 @@ using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.FFmpeg;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
@@ -239,7 +240,8 @@ public class BuildPlayoutHandlerIntegrationTests
         _workerChannel = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>();
 
         _handler = new BuildPlayoutHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _scriptedPlayoutBuilder,
             _externalJsonPlayoutBuilder,
             _universalPlayoutRouter,
@@ -582,7 +584,8 @@ public class BuildPlayoutHandlerIntegrationTests
         // Mutação D14 (Sentido 1): simulando desligamento da reavaliação (segmenter = null)
         var mutatedSegmenter = Substitute.For<IFFmpegSegmenterService>();
         var mutatedHandler = new BuildPlayoutHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _scriptedPlayoutBuilder,
             _externalJsonPlayoutBuilder,
             _universalPlayoutRouter,

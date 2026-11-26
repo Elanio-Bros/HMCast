@@ -1,33 +1,24 @@
 ﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.Playouts.Mapper;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class GetPlayoutAlternateSchedulesHandler(IDbContextFactory<TvContext> dbContextFactory) :
+public class GetPlayoutAlternateSchedulesHandler(IPlayoutRepository playoutRepository) :
     IRequestHandler<GetPlayoutAlternateSchedules, List<PlayoutAlternateScheduleViewModel>>
 {
     public async Task<List<PlayoutAlternateScheduleViewModel>> Handle(
         GetPlayoutAlternateSchedules request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        List<ProgramScheduleAlternate> alternates =
+            await playoutRepository.GetAlternateSchedules(request.PlayoutId, cancellationToken);
 
-        List<PlayoutAlternateScheduleViewModel> result = await dbContext.ProgramScheduleAlternates
-            .AsNoTracking()
-            .Filter(psa => psa.PlayoutId == request.PlayoutId)
-            .Include(psa => psa.ProgramSchedule)
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(ProjectToViewModel).ToList());
+        List<PlayoutAlternateScheduleViewModel> result = alternates.Map(ProjectToViewModel).ToList();
 
-        Option<ProgramSchedule> maybeDefaultSchedule = await dbContext.Playouts
-            .AsNoTracking()
-            .Include(p => p.ProgramSchedule)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.PlayoutId, cancellationToken)
-            .MapT(p => p.ProgramSchedule);
+        Option<ProgramSchedule> maybeDefaultSchedule =
+            await playoutRepository.GetDefaultProgramSchedule(request.PlayoutId, cancellationToken);
 
         foreach (ProgramSchedule defaultSchedule in maybeDefaultSchedule)
         {

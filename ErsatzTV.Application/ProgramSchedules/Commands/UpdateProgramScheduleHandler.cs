@@ -2,32 +2,28 @@
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
 public class UpdateProgramScheduleHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IProgramScheduleRepository programScheduleRepository,
     ChannelWriter<IBackgroundServiceRequest> channel)
-    :
-        IRequestHandler<UpdateProgramSchedule, Either<BaseError, UpdateProgramScheduleResult>>
+    : IRequestHandler<UpdateProgramSchedule, Either<BaseError, UpdateProgramScheduleResult>>
 {
     public async Task<Either<BaseError, UpdateProgramScheduleResult>> Handle(
         UpdateProgramSchedule request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, ProgramSchedule> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(ps => ApplyUpdateRequest(dbContext, ps, request));
+        Validation<BaseError, ProgramSchedule> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(ps => ApplyUpdateRequest(ps, request, cancellationToken));
     }
 
     private async Task<UpdateProgramScheduleResult> ApplyUpdateRequest(
-        TvContext dbContext,
         ProgramSchedule programSchedule,
-        UpdateProgramSchedule request)
+        UpdateProgramSchedule request,
+        CancellationToken cancellationToken)
     {
         // we need to refresh playouts if the playback order or keep multi-episodes has been modified
         bool needToRefreshPlayout =
@@ -45,49 +41,46 @@ public class UpdateProgramScheduleHandler(
         programSchedule.RandomStartPoint = request.RandomStartPoint;
         programSchedule.FixedStartTimeBehavior = request.FixedStartTimeBehavior;
 
-        await dbContext.SaveChangesAsync();
+        await programScheduleRepository.Update(programSchedule, cancellationToken);
 
         if (needToRefreshPlayout)
         {
-            List<int> playoutIds = await dbContext.Playouts
-                .Filter(p => p.ProgramScheduleId == programSchedule.Id)
-                .Map(p => p.Id)
-                .ToListAsync();
+            List<int> playoutIds =
+                await programScheduleRepository.GetPlayoutIdsByScheduleId(programSchedule.Id, cancellationToken);
 
             foreach (int playoutId in playoutIds)
             {
-                await channel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Refresh));
+                await channel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Refresh), cancellationToken);
             }
         }
 
         return new UpdateProgramScheduleResult(programSchedule.Id);
     }
 
-    private static async Task<Validation<BaseError, ProgramSchedule>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, ProgramSchedule>> Validate(
         UpdateProgramSchedule request,
         CancellationToken cancellationToken) =>
-        (await ProgramScheduleMustExist(dbContext, request, cancellationToken), await ValidateName(dbContext, request, cancellationToken))
+        (await ProgramScheduleMustExist(request, cancellationToken), await ValidateName(request, cancellationToken))
         .Apply((programSchedule, _) => programSchedule);
 
-    private static Task<Validation<BaseError, ProgramSchedule>> ProgramScheduleMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, ProgramSchedule>> ProgramScheduleMustExist(
         UpdateProgramSchedule request,
         CancellationToken cancellationToken) =>
-        dbContext.ProgramSchedules
-            .SelectOneAsync(ps => ps.Id, ps => ps.Id == request.ProgramScheduleId, cancellationToken)
+        programScheduleRepository
+            .GetById(request.ProgramScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Schedule does not exist"));
 
-    private static async Task<Validation<BaseError, string>> ValidateName(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, string>> ValidateName(
         UpdateProgramSchedule request,
         CancellationToken cancellationToken)
     {
         Validation<BaseError, string> result1 = request.NotEmpty(c => c.Name)
             .Bind(_ => request.NotLongerThan(50)(c => c.Name));
 
-        bool duplicateName = await dbContext.ProgramSchedules
-            .AnyAsync(c => c.Id != request.ProgramScheduleId && c.Name == request.Name, cancellationToken);
+        bool duplicateName = await programScheduleRepository.ExistsByName(
+            request.Name,
+            request.ProgramScheduleId,
+            cancellationToken);
 
         Validation<BaseError, Unit> result2 = duplicateName
             ? Fail<BaseError, Unit>("Schedule name must be unique")

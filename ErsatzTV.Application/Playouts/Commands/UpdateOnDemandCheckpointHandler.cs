@@ -1,27 +1,20 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class UpdateOnDemandCheckpointHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
     IConfigElementRepository configElementRepository,
     ILogger<UpdateOnDemandCheckpointHandler> logger)
     : IRequestHandler<UpdateOnDemandCheckpoint>
 {
     public async Task Handle(UpdateOnDemandCheckpoint request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<Playout> maybePlayout = await dbContext.Playouts
-            .Include(p => p.Channel)
-            .Include(p => p.Items)
-            .SelectOneAsync(p => p.Channel.Number, p => p.Channel.Number == request.ChannelNumber, cancellationToken);
+        Option<Playout> maybePlayout =
+            await playoutRepository.GetByChannelNumberWithChannelAndItems(request.ChannelNumber, cancellationToken);
 
         foreach (Playout playout in maybePlayout)
         {
@@ -30,7 +23,7 @@ public class UpdateOnDemandCheckpointHandler(
                 return;
             }
 
-            playout.OnDemandCheckpoint ??= SystemTime.MinValueUtc;
+            DateTimeOffset checkpoint = playout.OnDemandCheckpoint ?? SystemTime.MinValueUtc;
 
             int timeout = await (await configElementRepository.GetValue<int>(
                     ConfigElementKey.FFmpegSegmenterTimeout,
@@ -39,9 +32,9 @@ public class UpdateOnDemandCheckpointHandler(
 
             // don't move checkpoint back in time
             DateTimeOffset newCheckpoint = request.Checkpoint - TimeSpan.FromSeconds(timeout);
-            if (newCheckpoint > playout.OnDemandCheckpoint)
+            if (newCheckpoint > checkpoint)
             {
-                playout.OnDemandCheckpoint = newCheckpoint;
+                checkpoint = newCheckpoint;
             }
 
             // don't checkpoint before the first item
@@ -49,9 +42,9 @@ public class UpdateOnDemandCheckpointHandler(
             if (playout.Items.Count > 0)
             {
                 DateTimeOffset minStart = playout.Items.Min(p => p.StartOffset);
-                if (playout.OnDemandCheckpoint < minStart)
+                if (checkpoint < minStart)
                 {
-                    playout.OnDemandCheckpoint = minStart;
+                    checkpoint = minStart;
                 }
             }
 
@@ -59,9 +52,9 @@ public class UpdateOnDemandCheckpointHandler(
                 "Updating on demand checkpoint for channel {Number} - {Name} to {Checkpoint}",
                 playout.Channel.Number,
                 playout.Channel.Name,
-                playout.OnDemandCheckpoint);
+                checkpoint);
 
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await playoutRepository.UpdateOnDemandCheckpoint(playout.Id, checkpoint, cancellationToken);
         }
     }
 }

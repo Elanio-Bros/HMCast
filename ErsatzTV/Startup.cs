@@ -939,6 +939,7 @@ public class Startup
 
         services.AddScoped<IChannelRepository, ChannelRepository>();
         services.AddScoped<IPlayoutRepository, PlayoutRepository>();
+        services.AddScoped<IProgramScheduleRepository, ProgramScheduleRepository>();
         services.AddScoped<IResolutionRepository, ResolutionRepository>();
         services.AddScoped<IFFmpegProfileRepository, FFmpegProfileRepository>();
         services.AddScoped<IMediaSourceRepository, MediaSourceRepository>();

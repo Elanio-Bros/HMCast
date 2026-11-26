@@ -1,22 +1,14 @@
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class GetPlayoutModeByChannelNumberHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPlayoutModeByChannelNumberHandler(IChannelRepository channelRepository)
     : IRequestHandler<GetPlayoutModeByChannelNumber, Option<PlayoutModeViewModel>>
 {
-    public async Task<Option<PlayoutModeViewModel>> Handle(
+    public Task<Option<PlayoutModeViewModel>> Handle(
         GetPlayoutModeByChannelNumber request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        return await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.Playouts)
-            .SingleOrDefaultAsync(c => c.Number == request.ChannelNumber, cancellationToken)
-            .Map(Optional)
+        CancellationToken cancellationToken) =>
+        channelRepository
+            .GetByNumberWithPlayouts(request.ChannelNumber, cancellationToken)
             .Map(Mapper.ProjectToModeViewModel);
-    }
 }

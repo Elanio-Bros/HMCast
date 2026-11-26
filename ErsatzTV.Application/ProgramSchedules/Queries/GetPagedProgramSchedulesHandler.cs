@@ -1,33 +1,23 @@
 ﻿using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public class GetPagedProgramSchedulesHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPagedProgramSchedulesHandler(IProgramScheduleRepository programScheduleRepository)
     : IRequestHandler<GetPagedProgramSchedules, PagedProgramSchedulesViewModel>
 {
     public async Task<PagedProgramSchedulesViewModel> Handle(
         GetPagedProgramSchedules request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        int count = await dbContext.ProgramSchedules.CountAsync(cancellationToken);
+        (int count, List<ProgramSchedule> items) = await programScheduleRepository.GetPaged(
+            request.Query,
+            request.PageNum,
+            request.PageSize,
+            cancellationToken);
 
-        IQueryable<ProgramSchedule> query = dbContext.ProgramSchedules.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            query = query.Where(ps => EF.Functions.Like(ps.Name, $"%{request.Query}%"));
-        }
-
-        List<ProgramScheduleViewModel> page = await query
-            .OrderBy(ps => ps.Name)
-            .Skip(request.PageNum * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken)
-            .Map(list => list.Map(ProjectToViewModel).ToList());
+        List<ProgramScheduleViewModel> page = items.Map(ProjectToViewModel).ToList();
 
         return new PagedProgramSchedulesViewModel(count, page);
     }

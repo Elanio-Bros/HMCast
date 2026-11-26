@@ -13,6 +13,7 @@ using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using ErsatzTV.Infrastructure.Scheduling;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
@@ -121,7 +122,8 @@ public class SyncNextPlayoutHandlerTests
             _playoutItemConverter,
             _fileSystem,
             _localFileSystem,
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _fallbackSlateService,
             NullLogger<SyncNextPlayoutHandler>.Instance);
     }

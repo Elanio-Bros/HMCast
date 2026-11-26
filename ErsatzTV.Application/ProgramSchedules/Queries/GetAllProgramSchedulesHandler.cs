@@ -1,25 +1,17 @@
-﻿using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
+using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public class GetAllProgramSchedulesHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetAllProgramSchedulesHandler(IProgramScheduleRepository programScheduleRepository)
     : IRequestHandler<GetAllProgramSchedules, List<ProgramScheduleViewModel>>
 {
     public async Task<List<ProgramScheduleViewModel>> Handle(
         GetAllProgramSchedules request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.ProgramSchedules
-            .Map(ps => new ProgramScheduleViewModel(
-                ps.Id,
-                ps.Name,
-                ps.KeepMultiPartEpisodesTogether,
-                ps.TreatCollectionsAsShows,
-                ps.ShuffleScheduleItems,
-                ps.RandomStartPoint,
-                ps.FixedStartTimeBehavior))
-            .ToListAsync(cancellationToken);
+        List<ProgramSchedule> schedules = await programScheduleRepository.GetAll(cancellationToken);
+        return schedules.Map(ProjectToViewModel).ToList();
     }
 }

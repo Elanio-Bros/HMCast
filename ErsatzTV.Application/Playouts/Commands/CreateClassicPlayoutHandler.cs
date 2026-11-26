@@ -2,71 +2,65 @@
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class CreateClassicPlayoutHandler : IRequestHandler<CreateClassicPlayout, Either<BaseError, CreatePlayoutResponse>>
+public class CreateClassicPlayoutHandler(
+    ChannelWriter<IBackgroundServiceRequest> channel,
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository,
+    IProgramScheduleRepository programScheduleRepository)
+    : IRequestHandler<CreateClassicPlayout, Either<BaseError, CreatePlayoutResponse>>
 {
-    private readonly ChannelWriter<IBackgroundServiceRequest> _channel;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public CreateClassicPlayoutHandler(
-        ChannelWriter<IBackgroundServiceRequest> channel,
-        IDbContextFactory<TvContext> dbContextFactory)
-    {
-        _channel = channel;
-        _dbContextFactory = dbContextFactory;
-    }
-
     public async Task<Either<BaseError, CreatePlayoutResponse>> Handle(
         CreateClassicPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(playout => PersistPlayout(dbContext, playout));
+        Validation<BaseError, (Playout Playout, ChannelPlayoutMode PlayoutMode)> validation =
+            await Validate(request, cancellationToken);
+        return await validation.Apply(result => PersistPlayout(result.Playout, result.PlayoutMode, cancellationToken));
     }
 
-    private async Task<CreatePlayoutResponse> PersistPlayout(TvContext dbContext, Playout playout)
+    private async Task<CreatePlayoutResponse> PersistPlayout(
+        Playout playout,
+        ChannelPlayoutMode playoutMode,
+        CancellationToken cancellationToken)
     {
-        await dbContext.Playouts.AddAsync(playout);
-        await dbContext.SaveChangesAsync();
-        await _channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset));
-        if (playout.Channel.PlayoutMode is ChannelPlayoutMode.OnDemand)
+        await playoutRepository.Create(playout, cancellationToken);
+        await channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
+        if (playoutMode is ChannelPlayoutMode.OnDemand)
         {
-            await _channel.WriteAsync(new TimeShiftOnDemandPlayout(playout.Id, DateTimeOffset.Now, false));
+            await channel.WriteAsync(
+                new TimeShiftOnDemandPlayout(playout.Id, DateTimeOffset.Now, false),
+                cancellationToken);
         }
 
-        await _channel.WriteAsync(new RefreshChannelList());
+        await channel.WriteAsync(new RefreshChannelList(), cancellationToken);
         return new CreatePlayoutResponse(playout.Id);
     }
 
-    private static async Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, (Playout Playout, ChannelPlayoutMode PlayoutMode)>> Validate(
         CreateClassicPlayout request,
         CancellationToken cancellationToken) =>
-        (await ValidateChannel(dbContext, request, cancellationToken),
-            await ValidateProgramSchedule(dbContext, request, cancellationToken),
+        (await ValidateChannel(request, cancellationToken),
+            await ValidateProgramSchedule(request, cancellationToken),
             ValidateScheduleKind(request))
-        .Apply((channel, programSchedule, scheduleKind) => new Playout
-        {
-            ChannelId = channel.Id,
-            ProgramScheduleId = programSchedule.Id,
-            ScheduleKind = scheduleKind
-        });
+        .Apply((ch, programSchedule, scheduleKind) => (
+            new Playout
+            {
+                ChannelId = ch.Id,
+                ProgramScheduleId = programSchedule.Id,
+                ScheduleKind = scheduleKind
+            },
+            ch.PlayoutMode));
 
-    private static Task<Validation<BaseError, Channel>> ValidateChannel(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Channel>> ValidateChannel(
         CreateClassicPlayout createClassicPlayout,
         CancellationToken cancellationToken) =>
-        dbContext.Channels
-            .Include(c => c.Playouts)
-            .SelectOneAsync(c => c.Id, c => c.Id == createClassicPlayout.ChannelId, cancellationToken)
+        channelRepository.GetWithPlayouts(createClassicPlayout.ChannelId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Channel does not exist"))
             .BindT(ChannelMustNotHavePlayouts);
 
@@ -76,13 +70,10 @@ public class CreateClassicPlayoutHandler : IRequestHandler<CreateClassicPlayout,
             .Map(_ => channel)
             .ToValidation<BaseError>("Channel already has one playout");
 
-    private static Task<Validation<BaseError, ProgramSchedule>> ValidateProgramSchedule(
-        TvContext dbContext,
+    private Task<Validation<BaseError, ProgramSchedule>> ValidateProgramSchedule(
         CreateClassicPlayout createClassicPlayout,
         CancellationToken cancellationToken) =>
-        dbContext.ProgramSchedules
-            .Include(ps => ps.Items)
-            .SelectOneAsync(ps => ps.Id, ps => ps.Id == createClassicPlayout.ProgramScheduleId, cancellationToken)
+        programScheduleRepository.GetByIdWithItems(createClassicPlayout.ProgramScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Program schedule does not exist"))
             .BindT(ProgramScheduleMustHaveItems);
 

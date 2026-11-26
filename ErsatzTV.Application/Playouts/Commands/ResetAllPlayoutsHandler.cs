@@ -1,23 +1,20 @@
 using System.Threading.Channels;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Locking;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class ResetAllPlayoutsHandler(
     IEntityLocker locker,
     ChannelWriter<IBackgroundServiceRequest> channel,
-    IDbContextFactory<TvContext> dbContextFactory)
+    IPlayoutRepository playoutRepository)
     : IRequestHandler<ResetAllPlayouts>
 {
     public async Task Handle(ResetAllPlayouts request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        foreach (Playout playout in await dbContext.Playouts.ToListAsync(cancellationToken))
+        foreach (Playout playout in await playoutRepository.GetAll(cancellationToken))
         {
             switch (playout.ScheduleKind)
             {

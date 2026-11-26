@@ -126,7 +126,11 @@ public class UniversalPlayoutCollisionHandlerTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         var command = new CreateUniversalPlayout(
             _testChannel.Id,
@@ -181,7 +185,11 @@ public class UniversalPlayoutCollisionHandlerTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         var command = new CreateUniversalPlayout(
             _testChannel.Id,
@@ -242,7 +250,11 @@ public class UniversalPlayoutCollisionHandlerTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         // Tenta editar p2 ativando-o (IsEnabled = true) em 24/7
         var command = new UpdateUniversalPlayout(
@@ -308,7 +320,10 @@ public class UniversalPlayoutCollisionHandlerTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
 
         Either<BaseError, Unit> result = await handler.Handle(new UpdatePlayoutEnabledStatus(102, true), cts.Token);
 
@@ -362,7 +377,10 @@ public class UniversalPlayoutCollisionHandlerTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
 
         Either<BaseError, Unit> result = await handler.Handle(new TogglePlayoutEnabled(102, true), cts.Token);
 

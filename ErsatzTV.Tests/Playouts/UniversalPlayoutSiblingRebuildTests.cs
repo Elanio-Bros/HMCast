@@ -134,7 +134,11 @@ public class UniversalPlayoutSiblingRebuildTests
         while (_workerChannel.Reader.TryRead(out _)) { }
 
         // Criar novo playout no mesmo canal: Sáb e Dom (sem colisão)
-        var handler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
         var command = new CreateUniversalPlayout(
             _testChannel.Id,
             ProgramScheduleSourceKind.Schedule,
@@ -224,7 +228,11 @@ public class UniversalPlayoutSiblingRebuildTests
 
         while (_workerChannel.Reader.TryRead(out _)) { }
 
-        var handler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
         var command = new UpdateUniversalPlayout(
             20,
             ProgramScheduleSourceKind.Schedule,
@@ -314,7 +322,10 @@ public class UniversalPlayoutSiblingRebuildTests
 
         while (_workerChannel.Reader.TryRead(out _)) { }
 
-        var handler = new UpdatePlayoutEnabledStatusHandler(_contextFactory, _workerChannel.Writer);
+        var handler = new UpdatePlayoutEnabledStatusHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            _workerChannel.Writer);
         var command = new UpdatePlayoutEnabledStatus(20, false);
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -386,7 +397,11 @@ public class UniversalPlayoutSiblingRebuildTests
 
         while (_workerChannel.Reader.TryRead(out _)) { }
 
-        var handler = new DeletePlayoutHandler(_workerChannel.Writer, _contextFactory, _fileSystem, _mediator);
+        var handler = new DeletePlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            _fileSystem,
+            _mediator);
         var command = new DeletePlayout(20);
 
         var result = await handler.Handle(command, CancellationToken.None);

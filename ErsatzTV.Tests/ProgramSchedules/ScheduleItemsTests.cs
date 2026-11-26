@@ -10,6 +10,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +25,7 @@ public class ScheduleItemsTests
     private DbConnection _connection;
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
+    private ProgramScheduleRepository _programScheduleRepository;
     private System.Threading.Channels.Channel<IBackgroundServiceRequest> _channel;
 
     [SetUp]
@@ -41,6 +43,7 @@ public class ScheduleItemsTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
+        _programScheduleRepository = new ProgramScheduleRepository(_contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -68,7 +71,7 @@ public class ScheduleItemsTests
             await dbContext.ScreenLayouts.AddAsync(layout);
             await dbContext.SaveChangesAsync();
 
-            var handler = new ReplaceProgramScheduleItemsHandler(_contextFactory, _channel.Writer);
+            var handler = new ReplaceProgramScheduleItemsHandler(_programScheduleRepository, _channel.Writer);
 
             var item = new ReplaceProgramScheduleItem(
                 Index: 0,
@@ -132,7 +135,7 @@ public class ScheduleItemsTests
         }
 
         // Recarrega do banco via GetProgramScheduleItemsHandler e valida que todos os campos foram mantidos intactos
-        var getHandler = new GetProgramScheduleItemsHandler(_contextFactory);
+        var getHandler = new GetProgramScheduleItemsHandler(_programScheduleRepository);
         await using (TvContext dbContext = _contextFactory.CreateDbContext())
         {
             var schedule = await dbContext.ProgramSchedules.FirstAsync();
@@ -173,7 +176,7 @@ public class ScheduleItemsTests
             await dbContext.Playlists.AddAsync(playlist);
             await dbContext.SaveChangesAsync();
 
-            var handler = new ReplaceProgramScheduleItemsHandler(_contextFactory, _channel.Writer);
+            var handler = new ReplaceProgramScheduleItemsHandler(_programScheduleRepository, _channel.Writer);
 
             var item = new ReplaceProgramScheduleItem(
                 Index: 0,
@@ -217,7 +220,7 @@ public class ScheduleItemsTests
             result.IsRight.ShouldBeTrue();
         }
 
-        var getHandler = new GetProgramScheduleItemsHandler(_contextFactory);
+        var getHandler = new GetProgramScheduleItemsHandler(_programScheduleRepository);
         await using (TvContext dbContext = _contextFactory.CreateDbContext())
         {
             var schedule = await dbContext.ProgramSchedules.FirstAsync();
@@ -265,7 +268,7 @@ public class ScheduleItemsTests
             preset1Id = preset1.Id;
             preset2Id = preset2.Id;
 
-            var handler = new ReplaceProgramScheduleItemsHandler(_contextFactory, _channel.Writer);
+            var handler = new ReplaceProgramScheduleItemsHandler(_programScheduleRepository, _channel.Writer);
 
             var commercials = new List<ReplaceProgramScheduleItemCommercial>
             {
@@ -329,7 +332,7 @@ public class ScheduleItemsTests
             });
         }
 
-        var getHandler = new GetProgramScheduleItemsHandler(_contextFactory);
+        var getHandler = new GetProgramScheduleItemsHandler(_programScheduleRepository);
         var reloaded = await getHandler.Handle(new GetProgramScheduleItems(scheduleId), CancellationToken.None);
 
         reloaded.Count.ShouldBe(1);

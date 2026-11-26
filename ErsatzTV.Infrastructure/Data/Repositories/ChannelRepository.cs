@@ -530,4 +530,119 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
 
         return "Mídia";
     }
+
+    public async Task<Option<Channel>> GetWithPlayouts(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Include(c => c.Playouts)
+            .SelectOneAsync(c => c.Id, c => c.Id == id, cancellationToken);
+    }
+
+    public async Task<Option<Channel>> GetByNumberWithPlayouts(string number, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Include(c => c.Playouts)
+            .SingleOrDefaultAsync(c => c.Number == number, cancellationToken)
+            .Map(Optional);
+    }
+
+    public async Task<List<string>> GetMirrorChannelNumbers(int sourceChannelId, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Where(c => c.MirrorSourceChannelId == sourceChannelId)
+            .Select(c => c.Number)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<string>> GetNumbersByIds(IEnumerable<int> ids, CancellationToken cancellationToken)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return [];
+        }
+
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Where(c => idList.Contains(c.Id))
+            .Select(c => c.Number)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Dictionary<int, string>> GetPlaylistNames(
+        IEnumerable<int> ids,
+        CancellationToken cancellationToken)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Playlists
+            .AsNoTracking()
+            .Where(pl => idList.Contains(pl.Id))
+            .ToDictionaryAsync(pl => pl.Id, pl => pl.Name, cancellationToken);
+    }
+
+    public async Task<Dictionary<int, string>> GetLibraryNames(
+        IEnumerable<int> ids,
+        CancellationToken cancellationToken)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Libraries
+            .AsNoTracking()
+            .Where(l => idList.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken);
+    }
+
+    public async Task<Dictionary<int, string>> GetCollectionNames(
+        IEnumerable<int> ids,
+        CancellationToken cancellationToken)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Collections
+            .AsNoTracking()
+            .Where(c => idList.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
+    }
+
+    public async Task<Option<Channel>> GetForSyncNextPlayout(
+        string channelNumber,
+        CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Include(c => c.Artwork)
+            .Include(c => c.FFmpegProfile)
+                .ThenInclude(ff => ff.Resolution)
+            .Include(c => c.FallbackSlate)
+            .Include(c => c.MirrorSourceChannel)
+                .ThenInclude(m => m.FallbackSlate)
+            .Include(c => c.ScreenLayout)
+                .ThenInclude(sl => sl.Elements)
+            .SingleOrDefaultAsync(c => c.Number == channelNumber, cancellationToken)
+            .Map(Optional);
+    }
 }

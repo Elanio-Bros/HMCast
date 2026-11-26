@@ -150,7 +150,8 @@ public class PlayoutDisableHandlerTests
             .Returns(x => { x[1] = mockWorker; return true; });
 
         var handler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             _ffmpegSegmenterService,
             _mediator);
@@ -223,7 +224,8 @@ public class PlayoutDisableHandlerTests
             .Returns(x => { x[1] = mockWorker; return true; });
 
         var handler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             _ffmpegSegmenterService,
             _mediator);
@@ -318,7 +320,8 @@ public class PlayoutDisableHandlerTests
         _ffmpegSegmenterService.ClearReceivedCalls();
 
         var handler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             _ffmpegSegmenterService,
             _mediator);
@@ -355,7 +358,8 @@ public class PlayoutDisableHandlerTests
 
         // Handler sem o serviço de streaming conectado (simulando mutação/desligamento)
         var mutatedHandler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             ffmpegSegmenterService: null,
             _mediator);
@@ -429,7 +433,8 @@ public class PlayoutDisableHandlerTests
         }
 
         var handler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             _ffmpegSegmenterService,
             _mediator);
@@ -498,7 +503,8 @@ public class PlayoutDisableHandlerTests
 
         var timelineHandler = new GetChannelTimelineHandler(new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory));
         var disableHandler = new UpdatePlayoutEnabledStatusHandler(
-            _contextFactory,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
             _workerChannel.Writer,
             _ffmpegSegmenterService,
             _mediator);

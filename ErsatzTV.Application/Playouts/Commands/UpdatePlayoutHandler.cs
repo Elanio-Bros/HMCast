@@ -1,29 +1,21 @@
 ﻿using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class UpdatePlayoutHandler : IRequestHandler<UpdatePlayout, Either<BaseError, PlayoutNameViewModel>>
+public class UpdatePlayoutHandler(IPlayoutRepository playoutRepository)
+    : IRequestHandler<UpdatePlayout, Either<BaseError, PlayoutNameViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public UpdatePlayoutHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<Either<BaseError, PlayoutNameViewModel>> Handle(
         UpdatePlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Playout> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(playout => ApplyUpdateRequest(dbContext, request, playout, cancellationToken));
+        Validation<BaseError, Playout> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(playout => ApplyUpdateRequest(request, playout, cancellationToken));
     }
 
-    private static async Task<PlayoutNameViewModel> ApplyUpdateRequest(
-        TvContext dbContext,
+    private async Task<PlayoutNameViewModel> ApplyUpdateRequest(
         UpdatePlayout request,
         Playout playout,
         CancellationToken cancellationToken)
@@ -35,7 +27,7 @@ public class UpdatePlayoutHandler : IRequestHandler<UpdatePlayout, Either<BaseEr
             playout.DailyRebuildTime = dailyRebuildTime;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await playoutRepository.UpdateDailyRebuildTime(playout.Id, playout.DailyRebuildTime, cancellationToken);
 
         return new PlayoutNameViewModel(
             playout.Id,
@@ -50,19 +42,14 @@ public class UpdatePlayoutHandler : IRequestHandler<UpdatePlayout, Either<BaseEr
             ChannelId: playout.ChannelId);
     }
 
-    private static Task<Validation<BaseError, Playout>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Playout>> Validate(
         UpdatePlayout request,
         CancellationToken cancellationToken) =>
-        PlayoutMustExist(dbContext, request, cancellationToken);
+        PlayoutMustExist(request, cancellationToken);
 
-    private static Task<Validation<BaseError, Playout>> PlayoutMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, Playout>> PlayoutMustExist(
         UpdatePlayout updatePlayout,
         CancellationToken cancellationToken) =>
-        dbContext.Playouts
-            .Include(p => p.Channel)
-            .Include(p => p.ProgramSchedule)
-            .SelectOneAsync(p => p.Id, p => p.Id == updatePlayout.PlayoutId, cancellationToken)
+        playoutRepository.GetByIdWithChannelAndSchedule(updatePlayout.PlayoutId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Playout does not exist."));
 }

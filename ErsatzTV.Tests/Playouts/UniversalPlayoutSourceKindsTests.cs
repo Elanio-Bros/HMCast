@@ -146,8 +146,13 @@ public class UniversalPlayoutSourceKindsTests
     [Test]
     public async Task Create_And_GetById_Should_Persist_And_Restore_Each_Of_The_6_Sources()
     {
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         // 1. Origem Schedule
         var cmdSchedule = new CreateUniversalPlayout(
@@ -318,9 +323,18 @@ public class UniversalPlayoutSourceKindsTests
     [Test]
     public async Task UpdateUniversalPlayout_Should_Switch_Between_Different_Sources_And_Maintain_Values()
     {
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var updateHandler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var updateHandler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         // Cria inicialmente com Schedule
         var createCmd = new CreateUniversalPlayout(

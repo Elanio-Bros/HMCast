@@ -3,32 +3,30 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class CreateUniversalPlayoutHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IDbContextFactory<TvContext> dbContextFactory)
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository,
+    IProgramScheduleRepository programScheduleRepository)
     : IRequestHandler<CreateUniversalPlayout, Either<BaseError, CreatePlayoutResponse>>
 {
     public async Task<Either<BaseError, CreatePlayoutResponse>> Handle(
         CreateUniversalPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Channel channel = await dbContext.Channels
-            .FirstOrDefaultAsync(c => c.Id == request.ChannelId, cancellationToken);
-
-        if (channel == null)
+        Option<Channel> maybeChannel = await channelRepository.GetChannel(request.ChannelId);
+        if (maybeChannel.IsNone)
         {
             return BaseError.New($"Channel with ID {request.ChannelId} not found.");
         }
+
+        Channel channel = (Channel)maybeChannel;
 
         PlayoutScheduleKind scheduleKind = request.SourceKind switch
         {
@@ -84,20 +82,22 @@ public class CreateUniversalPlayoutHandler(
             }).ToList() ?? new List<PlayoutCalendarRule>()
         };
 
-        if (programScheduleId.HasValue)
-        {
-            playout.ProgramSchedule = await dbContext.ProgramSchedules
-                .FirstOrDefaultAsync(ps => ps.Id == programScheduleId.Value, cancellationToken);
-        }
-
         if (playout.IsEnabled)
         {
-            List<Playout> existingActivePlayouts = await dbContext.Playouts
-                .AsNoTracking()
-                .Include(p => p.ProgramSchedule)
-                .Include(p => p.CalendarRules)
-                .Where(p => p.ChannelId == channel.Id && p.IsEnabled && p.CompletedAt == null)
-                .ToListAsync(cancellationToken);
+            if (programScheduleId.HasValue)
+            {
+                Option<ProgramSchedule> maybeSchedule =
+                    await programScheduleRepository.GetById(programScheduleId.Value, cancellationToken);
+                foreach (ProgramSchedule schedule in maybeSchedule)
+                {
+                    playout.ProgramSchedule = schedule;
+                }
+            }
+
+            List<Playout> existingActivePlayouts = await playoutRepository.GetActivePlayoutsByChannelId(
+                channel.Id,
+                null,
+                cancellationToken);
 
             Option<PlayoutCollisionResult> collision = PlayoutCollision.Find(playout, existingActivePlayouts);
             if (collision.IsSome)
@@ -105,10 +105,12 @@ public class CreateUniversalPlayoutHandler(
                 PlayoutCollisionResult conflict = (PlayoutCollisionResult)collision;
                 return BaseError.New($"Conflito de agendamento: o playout colide com '{PlayoutCollision.GetPlayoutName(conflict.ConflictingPlayout)}' no canal {channel.Name}.");
             }
+
+            // Evitar tentar re-inserir ProgramSchedule existente ao salvar o novo Playout
+            playout.ProgramSchedule = null;
         }
 
-        await dbContext.Playouts.AddAsync(playout, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await playoutRepository.Create(playout, cancellationToken);
 
         if (playout.IsEnabled)
         {
@@ -116,11 +118,10 @@ public class CreateUniversalPlayoutHandler(
         }
 
         // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
-        List<int> siblingIds = await dbContext.Playouts
-            .AsNoTracking()
-            .Where(p => p.ChannelId == channel.Id && p.Id != playout.Id && p.IsEnabled)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
+        List<int> siblingIds = await playoutRepository.GetEnabledSiblingPlayoutIds(
+            channel.Id,
+            playout.Id,
+            cancellationToken);
 
         foreach (int siblingId in siblingIds)
         {

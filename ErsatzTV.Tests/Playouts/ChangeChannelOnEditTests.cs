@@ -13,6 +13,7 @@ using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure;
@@ -240,7 +241,11 @@ public class ChangeChannelOnEditTests
         // Drenar mensagens pendentes do canal
         while (_workerChannel.Reader.TryRead(out _)) { }
 
-        var handler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            new ProgramScheduleRepository(_contextFactory));
         var command = new UpdateUniversalPlayout(
             20,
             ProgramScheduleSourceKind.Schedule,
@@ -358,7 +363,11 @@ public class ChangeChannelOnEditTests
 
         while (_workerChannel.Reader.TryRead(out _)) { }
 
-        var handler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            new ProgramScheduleRepository(_contextFactory));
         var command = new UpdateUniversalPlayout(
             20,
             ProgramScheduleSourceKind.Schedule,

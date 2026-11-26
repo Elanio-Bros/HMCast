@@ -119,8 +119,13 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Create_And_GetById_SempreAtivo_WithDailyWindow_Should_Persist_And_Restore()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         var dailyStart = new TimeSpan(14, 30, 0);
         var dailyEnd = new TimeSpan(18, 0, 0);
@@ -160,8 +165,13 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Create_And_GetById_DiasDaSemana_WithOvernightDailyWindow_Should_Persist_And_Restore()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         // Janela que cruza a meia-noite (22:00 às 02:00)
         var dailyStart = new TimeSpan(22, 0, 0);
@@ -210,8 +220,13 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Create_And_GetById_DatasEspecificas_WithYear_Should_Persist_And_Restore()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         var startDate = new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);
         var endDate = new DateTimeOffset(2026, 12, 25, 0, 0, 0, TimeSpan.Zero);
@@ -269,8 +284,13 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Create_And_GetById_DatasEspecificas_RecurringEveryYear_Should_Persist_And_Restore()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         var recurringRule = new PlayoutCalendarRuleDto
         {
@@ -321,9 +341,18 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Update_Should_Switch_Between_CalendarModes_And_Maintain_Values()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var updateHandler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var updateHandler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         // 1. Cria com Datas Específicas Com Ano
         var dateRule = new PlayoutCalendarRuleDto
@@ -410,8 +439,13 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Create_ScheduleSource_Should_Ignore_Or_Clear_DailyWindow()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
-        var getByIdHandler = new GetUniversalPlayoutByIdHandler(_contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
+        var getByIdHandler = new GetUniversalPlayoutByIdHandler(
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory));
 
         var createCmd = new CreateUniversalPlayout(
             ChannelId: _testChannel.Id,
@@ -447,7 +481,11 @@ public class UniversalPlayoutExhibitionTabTests
     public async Task Collision_Duplicate_SempreAtivo_OnSameChannel_Should_Return_CollisionError_WithConflictingName()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var createHandler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var createHandler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         // 1. Cria primeiro Playout Sempre Ativo (24/7) no canal
         var firstCmd = new CreateUniversalPlayout(

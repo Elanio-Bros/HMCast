@@ -1,20 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using ErsatzTV.Core.Domain;
+﻿using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using LanguageExt;
-using MediatR;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.Playouts.Mapper;
 
 namespace ErsatzTV.Application.Playouts;
 
 public class GetPagedPlayoutsHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository,
     IPlayoutCalendarEvaluator calendarEvaluator)
     : IRequestHandler<GetPagedPlayouts, PagedPlayoutsViewModel>
 {
@@ -22,52 +15,43 @@ public class GetPagedPlayoutsHandler(
         GetPagedPlayouts request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        int count = await dbContext.Playouts.CountAsync(cancellationToken);
-
-        IQueryable<Playout> query = dbContext.Playouts
-            .AsNoTracking()
-            .Include(p => p.Channel)
-            .Include(p => p.ProgramSchedule)
-            .Include(p => p.BuildStatus)
-            .Include(p => p.CalendarRules)
-            .Filter(p => p.Channel != null);
-
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            query = query.Where(p => EF.Functions.Like(p.Channel.Name, $"%{request.Query}%"));
-        }
+        (int count, List<Playout> playouts) = await playoutRepository.GetPaged(
+            request.Query,
+            request.PageNum,
+            request.PageSize,
+            cancellationToken);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        List<Playout> playouts = await query
-            .OrderBy(p => p.Channel.SortNumber)
-            .Skip(request.PageNum * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
+        var playlistIds = playouts
+            .Where(p => p.SourceKind == ProgramScheduleSourceKind.Playlist && p.SourceId.HasValue)
+            .Select(p => p.SourceId.Value)
+            .Distinct()
+            .ToList();
+        var libraryIds = playouts
+            .Where(p => p.SourceKind == ProgramScheduleSourceKind.Library && p.SourceId.HasValue)
+            .Select(p => p.SourceId.Value)
+            .Distinct()
+            .ToList();
+        var collectionIds = playouts
+            .Where(p => p.SourceKind == ProgramScheduleSourceKind.Collection && p.SourceId.HasValue)
+            .Select(p => p.SourceId.Value)
+            .Distinct()
+            .ToList();
 
-        var playlistIds = playouts.Where(p => p.SourceKind == ProgramScheduleSourceKind.Playlist && p.SourceId.HasValue).Select(p => p.SourceId.Value).Distinct().ToList();
-        var libraryIds = playouts.Where(p => p.SourceKind == ProgramScheduleSourceKind.Library && p.SourceId.HasValue).Select(p => p.SourceId.Value).Distinct().ToList();
-        var collectionIds = playouts.Where(p => p.SourceKind == ProgramScheduleSourceKind.Collection && p.SourceId.HasValue).Select(p => p.SourceId.Value).Distinct().ToList();
-
-        var playlistNames = playlistIds.Count > 0
-            ? await dbContext.Playlists.Where(pl => playlistIds.Contains(pl.Id)).ToDictionaryAsync(pl => pl.Id, pl => pl.Name, cancellationToken)
-            : new Dictionary<int, string>();
-
-        var libraryNames = libraryIds.Count > 0
-            ? await dbContext.Libraries.Where(l => libraryIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken)
-            : new Dictionary<int, string>();
-
-        var collectionNames = collectionIds.Count > 0
-            ? await dbContext.Collections.Where(c => collectionIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken)
-            : new Dictionary<int, string>();
+        Dictionary<int, string> playlistNames =
+            await channelRepository.GetPlaylistNames(playlistIds, cancellationToken);
+        Dictionary<int, string> libraryNames =
+            await channelRepository.GetLibraryNames(libraryIds, cancellationToken);
+        Dictionary<int, string> collectionNames =
+            await channelRepository.GetCollectionNames(collectionIds, cancellationToken);
 
         var page = new List<PlayoutNameViewModel>();
         foreach (Playout p in playouts)
         {
             string sourceName = p.SourceKind switch
             {
-                ProgramScheduleSourceKind.Schedule => p.ProgramSchedule?.Name ?? (!string.IsNullOrWhiteSpace(p.ScheduleFile) ? System.IO.Path.GetFileName(p.ScheduleFile) : null),
+                ProgramScheduleSourceKind.Schedule => p.ProgramSchedule?.Name ?? (!string.IsNullOrWhiteSpace(p.ScheduleFile) ? Path.GetFileName(p.ScheduleFile) : null),
                 ProgramScheduleSourceKind.Folder => !string.IsNullOrWhiteSpace(p.Folder) ? p.Folder : null,
                 ProgramScheduleSourceKind.Playlist => p.SourceId.HasValue && playlistNames.TryGetValue(p.SourceId.Value, out var n) ? n : null,
                 ProgramScheduleSourceKind.Library => p.SourceId.HasValue && libraryNames.TryGetValue(p.SourceId.Value, out var n) ? n : null,

@@ -2,15 +2,14 @@ using System.Threading.Channels;
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
 public class ReplaceProgramScheduleItemsHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IProgramScheduleRepository programScheduleRepository,
     ChannelWriter<IBackgroundServiceRequest> channel) : ProgramScheduleItemCommandBase,
     IRequestHandler<ReplaceProgramScheduleItems, Either<BaseError, IEnumerable<ProgramScheduleItemViewModel>>>
 {
@@ -18,28 +17,24 @@ public class ReplaceProgramScheduleItemsHandler(
         ReplaceProgramScheduleItems request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, ProgramSchedule> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(ps => PersistItems(dbContext, request, ps, cancellationToken));
+        Validation<BaseError, ProgramSchedule> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(ps => PersistItems(request, ps, cancellationToken));
     }
 
     private async Task<IEnumerable<ProgramScheduleItemViewModel>> PersistItems(
-        TvContext dbContext,
         ReplaceProgramScheduleItems request,
         ProgramSchedule programSchedule,
         CancellationToken cancellationToken)
     {
-        dbContext.RemoveRange(programSchedule.Items);
-
         // reset index starting with zero
-        programSchedule.Items = [];
+        var newItems = new List<ProgramScheduleItem>();
         var orderedItems = request.Items.OrderBy(i => i.Index).ToList();
         for (var i = 0; i < orderedItems.Count; i++)
         {
-            programSchedule.Items.Add(BuildItem(programSchedule, i, orderedItems[i]));
+            newItems.Add(BuildItem(programSchedule, i, orderedItems[i]));
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await programScheduleRepository.ReplaceItems(programSchedule.Id, newItems, cancellationToken);
 
         // refresh any playouts that use this schedule
         foreach (Playout playout in programSchedule.Playouts)
@@ -47,41 +42,16 @@ public class ReplaceProgramScheduleItemsHandler(
             await channel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Refresh), cancellationToken);
         }
 
-        List<ProgramScheduleItem> allItems = await dbContext.ProgramScheduleItems
-            .AsNoTracking()
-            .Where(psi => psi.ProgramScheduleId == programSchedule.Id)
-            .OrderBy(psi => psi.Index)
-            .Include(i => i.Collection)
-            .Include(i => i.SmartCollection)
-            .Include(i => i.Playlist)
-            .Include(i => i.ScreenLayout)
-            .Include(i => i.Commercials)
-                .ThenInclude(c => c.CommercialPreset)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Movie).MovieMetadata)
-            .ThenInclude(mm => mm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Season).SeasonMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Season).Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Show).ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Artist).ArtistMetadata)
-            .ToListAsync(cancellationToken);
+        List<ProgramScheduleItem> allItems =
+            await programScheduleRepository.GetItemsWithDetails(programSchedule.Id, cancellationToken);
 
         return allItems.Map(ProjectToViewModel);
     }
 
-    private static Task<Validation<BaseError, ProgramSchedule>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, ProgramSchedule>> Validate(
         ReplaceProgramScheduleItems request,
         CancellationToken cancellationToken) =>
-        ProgramScheduleMustExist(dbContext, request.ProgramScheduleId, cancellationToken)
+        ProgramScheduleMustExist(programScheduleRepository, request.ProgramScheduleId, cancellationToken)
             .BindT(programSchedule => PlayoutModesMustBeValid(request, programSchedule))
             .BindT(programSchedule => CollectionTypesMustBeValid(request, programSchedule))
             .BindT(programSchedule => PlaybackOrdersMustBeValid(request, programSchedule));

@@ -1,29 +1,22 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
 public class
-    CopyProgramScheduleHandler : IRequestHandler<CopyProgramSchedule, Either<BaseError, ProgramScheduleViewModel>>
+    CopyProgramScheduleHandler(IProgramScheduleRepository programScheduleRepository)
+    : IRequestHandler<CopyProgramSchedule, Either<BaseError, ProgramScheduleViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public CopyProgramScheduleHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<Either<BaseError, ProgramScheduleViewModel>> Handle(
         CopyProgramSchedule request,
         CancellationToken cancellationToken)
     {
         try
         {
-            await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            Validation<BaseError, ProgramSchedule> validation = await Validate(dbContext, request, cancellationToken);
-            return await validation.Apply(p => PerformCopy(dbContext, p, request, cancellationToken));
+            Validation<BaseError, ProgramSchedule> validation = await Validate(request, cancellationToken);
+            return await validation.Apply(p => PerformCopy(p, request, cancellationToken));
         }
         catch (Exception ex)
         {
@@ -31,13 +24,12 @@ public class
         }
     }
 
-    private static async Task<ProgramScheduleViewModel> PerformCopy(
-        TvContext dbContext,
+    private async Task<ProgramScheduleViewModel> PerformCopy(
         ProgramSchedule schedule,
         CopyProgramSchedule request,
         CancellationToken cancellationToken)
     {
-        DetachEntity(dbContext, schedule);
+        schedule.Id = 0;
         schedule.Name = request.Name;
 
         // no playouts, no alternates
@@ -46,43 +38,34 @@ public class
 
         foreach (ProgramScheduleItem item in schedule.Items)
         {
-            DetachEntity(dbContext, item);
+            item.Id = 0;
             item.ProgramScheduleId = 0;
             item.ProgramSchedule = schedule;
         }
 
-        await dbContext.ProgramSchedules.AddAsync(schedule, cancellationToken);
-        await dbContext.ProgramScheduleItems.AddRangeAsync(schedule.Items, cancellationToken);
-
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await programScheduleRepository.Create(schedule, cancellationToken);
 
         return ProjectToViewModel(schedule);
     }
 
-    private static async Task<Validation<BaseError, ProgramSchedule>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, ProgramSchedule>> Validate(
         CopyProgramSchedule request,
         CancellationToken cancellationToken) =>
-        (await ScheduleMustExist(dbContext, request, cancellationToken), await ValidateName(dbContext, request))
+        (await ScheduleMustExist(request, cancellationToken), await ValidateName(request, cancellationToken))
         .Apply((programSchedule, _) => programSchedule);
 
-    private static Task<Validation<BaseError, ProgramSchedule>> ScheduleMustExist(
-        TvContext dbContext,
+    private Task<Validation<BaseError, ProgramSchedule>> ScheduleMustExist(
         CopyProgramSchedule request,
         CancellationToken cancellationToken) =>
-        dbContext.ProgramSchedules
-            .AsNoTracking()
-            .Include(ps => ps.Items)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.ProgramScheduleId, cancellationToken)
+        programScheduleRepository
+            .GetByIdWithItems(request.ProgramScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("Schedule does not exist."));
 
-    private static async Task<Validation<BaseError, string>> ValidateName(
-        TvContext dbContext,
-        CopyProgramSchedule request)
+    private async Task<Validation<BaseError, string>> ValidateName(
+        CopyProgramSchedule request,
+        CancellationToken cancellationToken)
     {
-        List<string> allNames = await dbContext.ProgramSchedules
-            .Map(ps => ps.Name)
-            .ToListAsync();
+        List<string> allNames = await programScheduleRepository.GetAllNames(cancellationToken);
 
         Validation<BaseError, string> result1 = request.NotEmpty(c => c.Name)
             .Bind(_ => request.NotLongerThan(50)(c => c.Name));
@@ -92,14 +75,5 @@ public class
             .ToValidation<BaseError>("Schedule name must be unique");
 
         return (result1, result2).Apply((_, _) => request.Name);
-    }
-
-    private static void DetachEntity<T>(TvContext db, T entity) where T : class
-    {
-        db.Entry(entity).State = EntityState.Detached;
-        if (entity.GetType().GetProperty("Id") is not null)
-        {
-            entity.GetType().GetProperty("Id")!.SetValue(entity, 0);
-        }
     }
 }

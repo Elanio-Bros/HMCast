@@ -1,49 +1,25 @@
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public class GetProgramScheduleItemsHandler(IDbContextFactory<TvContext> dbContextFactory) :
+public class GetProgramScheduleItemsHandler(IProgramScheduleRepository programScheduleRepository) :
     IRequestHandler<GetProgramScheduleItems, List<ProgramScheduleItemViewModel>>
 {
     public async Task<List<ProgramScheduleItemViewModel>> Handle(
         GetProgramScheduleItems request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         Option<ProgramSchedule> maybeProgramSchedule =
-            await dbContext.ProgramSchedules.SelectOneAsync(ps => ps.Id, ps => ps.Id == request.Id, cancellationToken);
+            await programScheduleRepository.GetById(request.Id, cancellationToken);
 
-        return await dbContext.ProgramScheduleItems
-            .Filter(psi => psi.ProgramScheduleId == request.Id)
-            .Include(i => i.Collection)
-            .Include(i => i.SmartCollection)
-            .Include(i => i.Playlist)
-            .Include(i => i.ScreenLayout)
-            .Include(i => i.Commercials)
-                .ThenInclude(c => c.CommercialPreset)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Movie).MovieMetadata)
-            .ThenInclude(mm => mm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Season).SeasonMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Season).Show)
-            .ThenInclude(s => s.ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Show).ShowMetadata)
-            .ThenInclude(sm => sm.Artwork)
-            .Include(i => i.MediaItem)
-            .ThenInclude(i => (i as Artist).ArtistMetadata)
-            .ToListAsync(cancellationToken)
-            .Map(programScheduleItems => programScheduleItems.Map(ProjectToViewModel)
-                .Map(psi => EnforceProperties(maybeProgramSchedule, psi)).ToList());
+        List<ProgramScheduleItem> items =
+            await programScheduleRepository.GetItemsWithDetails(request.Id, cancellationToken);
+
+        return items.Map(ProjectToViewModel)
+            .Map(psi => EnforceProperties(maybeProgramSchedule, psi))
+            .ToList();
     }
 
     // shuffled schedule items supports a limited set of property values

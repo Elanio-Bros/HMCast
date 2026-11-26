@@ -1,15 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class ProcessSchedulingContextHandler(IProgramScheduleRepository programScheduleRepository)
     : IRequestHandler<ProcessSchedulingContext, Option<string>>
 {
     private static readonly JsonSerializerOptions Options = new()
@@ -45,44 +43,33 @@ public class ProcessSchedulingContextHandler(IDbContextFactory<TvContext> dbCont
         ClassicSchedulingContext classicContext,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<ProgramSchedule> maybeSchedule =
+            await programScheduleRepository.GetById(classicContext.ScheduleId, cancellationToken);
+        string scheduleName = maybeSchedule.Match(s => s.Name, () => string.Empty);
 
-        string scheduleName = await dbContext.ProgramSchedules
-            .Where(s => s.Id == classicContext.ScheduleId)
-            .Select(s => s.Name)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        var scheduleItem = await dbContext.ProgramScheduleItems
-            .AsNoTracking()
-            .AsSplitQuery()
-            .Include(si => si.Collection)
-            .Include(si => si.Playlist)
-            .Include(si => si.SmartCollection)
-            .SingleOrDefaultAsync(si => si.Id == classicContext.ItemId, cancellationToken);
+        Option<ProgramScheduleItem> maybeScheduleItem =
+            await programScheduleRepository.GetItemWithCollectionsById(classicContext.ItemId, cancellationToken);
 
         var name = "Classic";
 
-        ClassicContextScheduleItem item;
-        if (scheduleItem is not null)
-        {
-            string collectionName = scheduleItem.CollectionType switch
+        ClassicContextScheduleItem item = maybeScheduleItem.Match(
+            scheduleItem =>
             {
-                CollectionType.Collection => scheduleItem.Collection.Name,
-                CollectionType.Playlist => scheduleItem.Playlist.Name,
-                CollectionType.SmartCollection => scheduleItem.SmartCollection.Name,
-                _ => null
-            };
+                string collectionName = scheduleItem.CollectionType switch
+                {
+                    CollectionType.Collection => scheduleItem.Collection.Name,
+                    CollectionType.Playlist => scheduleItem.Playlist.Name,
+                    CollectionType.SmartCollection => scheduleItem.SmartCollection.Name,
+                    _ => null
+                };
 
-            item = new ClassicContextScheduleItem(scheduleItem.Id, scheduleItem.CollectionType, collectionName);
-        }
-        else
-        {
-            item = new ClassicContextScheduleItem(classicContext.ItemId, null, null);
-        }
+                return new ClassicContextScheduleItem(scheduleItem.Id, scheduleItem.CollectionType, collectionName);
+            },
+            () => new ClassicContextScheduleItem(classicContext.ItemId, null, null));
 
         var context = new ClassicContext(
             new ContextScheduler(name, classicContext.Scheduler),
-            new ClassicContextSchedule(classicContext.ScheduleId, scheduleName ?? string.Empty),
+            new ClassicContextSchedule(classicContext.ScheduleId, scheduleName),
             item,
             new ContextEnumerator(classicContext.Enumerator, classicContext.Seed, classicContext.Index));
 

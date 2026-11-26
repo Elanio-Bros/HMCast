@@ -8,55 +8,38 @@ using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Notifications;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class UpdateUniversalPlayoutHandler :
-    IRequestHandler<UpdateUniversalPlayout, Either<BaseError, Unit>>
+public class UpdateUniversalPlayoutHandler(
+    ChannelWriter<IBackgroundServiceRequest> workerChannel,
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository,
+    IProgramScheduleRepository programScheduleRepository,
+    IFFmpegSegmenterService ffmpegSegmenterService = null,
+    IMediator mediator = null,
+    IChannelStreamingReevaluator channelStreamingReevaluator = null)
+    : IRequestHandler<UpdateUniversalPlayout, Either<BaseError, Unit>>
 {
-    private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-    private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
-    private readonly IChannelStreamingReevaluator _channelStreamingReevaluator;
-    private readonly IMediator _mediator;
-
-    public UpdateUniversalPlayoutHandler(
-        ChannelWriter<IBackgroundServiceRequest> workerChannel,
-        IDbContextFactory<TvContext> dbContextFactory,
-        IFFmpegSegmenterService ffmpegSegmenterService = null,
-        IMediator mediator = null,
-        IChannelStreamingReevaluator channelStreamingReevaluator = null)
-    {
-        _workerChannel = workerChannel;
-        _dbContextFactory = dbContextFactory;
-        _ffmpegSegmenterService = ffmpegSegmenterService;
-        _mediator = mediator;
-        _channelStreamingReevaluator = channelStreamingReevaluator;
-    }
-
     public async Task<Either<BaseError, Unit>> Handle(
         UpdateUniversalPlayout request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Playout> maybePlayout =
+            await playoutRepository.GetByIdWithCalendarRulesAndSchedule(request.PlayoutId, cancellationToken);
 
-        Playout playout = await dbContext.Playouts
-            .Include(p => p.CalendarRules)
-            .Include(p => p.ProgramSchedule)
-            .FirstOrDefaultAsync(p => p.Id == request.PlayoutId, cancellationToken);
-
-        if (playout == null)
+        if (maybePlayout.IsNone)
         {
             return BaseError.New($"Playout with ID {request.PlayoutId} not found.");
         }
+
+        Playout playout = (Playout)maybePlayout;
 
         int oldChannelId = playout.ChannelId;
         int targetChannelId = request.ChannelId ?? oldChannelId;
@@ -81,18 +64,20 @@ public class UpdateUniversalPlayoutHandler :
 
         if (request.IsEnabled)
         {
-            List<Playout> otherActivePlayouts = await dbContext.Playouts
-                .AsNoTracking()
-                .Include(p => p.ProgramSchedule)
-                .Include(p => p.CalendarRules)
-                .Where(p => p.ChannelId == targetChannelId && p.Id != playout.Id && p.IsEnabled && p.CompletedAt == null)
-                .ToListAsync(cancellationToken);
+            List<Playout> otherActivePlayouts = await playoutRepository.GetActivePlayoutsByChannelId(
+                targetChannelId,
+                playout.Id,
+                cancellationToken);
 
             ProgramSchedule schedule = null;
             if (programScheduleId.HasValue)
             {
-                schedule = await dbContext.ProgramSchedules
-                    .FirstOrDefaultAsync(ps => ps.Id == programScheduleId.Value, cancellationToken);
+                Option<ProgramSchedule> maybeSchedule =
+                    await programScheduleRepository.GetById(programScheduleId.Value, cancellationToken);
+                foreach (ProgramSchedule s in maybeSchedule)
+                {
+                    schedule = s;
+                }
             }
 
             var candidate = new Playout
@@ -146,25 +131,7 @@ public class UpdateUniversalPlayoutHandler :
             playout.Anchor = null;
             playout.OnDemandCheckpoint = null;
 
-            await dbContext.PlayoutItems
-                .Where(pi => pi.PlayoutId == playout.Id)
-                .ExecuteDeleteAsync(cancellationToken);
-
-            await dbContext.PlayoutGaps
-                .Where(pg => pg.PlayoutId == playout.Id)
-                .ExecuteDeleteAsync(cancellationToken);
-
-            await dbContext.PlayoutProgramScheduleItemAnchors
-                .Where(a => a.PlayoutId == playout.Id)
-                .ExecuteDeleteAsync(cancellationToken);
-
-            await dbContext.PlayoutHistory
-                .Where(ph => ph.PlayoutId == playout.Id)
-                .ExecuteDeleteAsync(cancellationToken);
-
-            await dbContext.PlayoutBuildStatus
-                .Where(pb => pb.PlayoutId == playout.Id)
-                .ExecuteDeleteAsync(cancellationToken);
+            await playoutRepository.ClearPlayoutDataForChannelChange(playout.Id, cancellationToken);
 
             playout.ChannelId = targetChannelId;
         }
@@ -188,9 +155,7 @@ public class UpdateUniversalPlayoutHandler :
         playout.CalendarMode = request.CalendarMode;
         playout.IsEnabled = request.IsEnabled;
 
-        // Atualizar regras de calendário
-        dbContext.PlayoutCalendarRules.RemoveRange(playout.CalendarRules);
-        playout.CalendarRules = request.CalendarRules?.Select(r => new PlayoutCalendarRule
+        List<PlayoutCalendarRule> calendarRules = request.CalendarRules?.Select(r => new PlayoutCalendarRule
         {
             PlayoutId = playout.Id,
             Index = r.Index,
@@ -205,61 +170,58 @@ public class UpdateUniversalPlayoutHandler :
             DailyEndTime = r.DailyEndTime
         }).ToList() ?? new List<PlayoutCalendarRule>();
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await playoutRepository.UpdateUniversalPlayout(playout, calendarRules, cancellationToken);
 
         if (playout.IsEnabled)
         {
-            await _workerChannel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
+            await workerChannel.WriteAsync(new BuildPlayout(playout.Id, PlayoutBuildMode.Reset), cancellationToken);
         }
 
         if (channelChanged)
         {
             // Reconstruir os irmãos dos DOIS canais:
             // Buscar irmãos ativos do canal antigo (oldChannelId)
-            List<int> oldSiblingIds = await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.ChannelId == oldChannelId && p.Id != playout.Id && p.IsEnabled)
-                .Select(p => p.Id)
-                .ToListAsync(cancellationToken);
+            List<int> oldSiblingIds = await playoutRepository.GetEnabledSiblingPlayoutIds(
+                oldChannelId,
+                playout.Id,
+                cancellationToken);
 
             foreach (int siblingId in oldSiblingIds)
             {
-                await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
             }
 
             // Buscar irmãos ativos do canal novo (targetChannelId) exceto o próprio playout
-            List<int> newSiblingIds = await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.ChannelId == targetChannelId && p.Id != playout.Id && p.IsEnabled)
-                .Select(p => p.Id)
-                .ToListAsync(cancellationToken);
+            List<int> newSiblingIds = await playoutRepository.GetEnabledSiblingPlayoutIds(
+                targetChannelId,
+                playout.Id,
+                cancellationToken);
 
             foreach (int siblingId in newSiblingIds)
             {
-                await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
             }
 
-            await _workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+            await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
         }
         else
         {
             // Reconstruir os outros playouts do mesmo canal (janelas efetivas mudam, T11.7)
-            List<int> siblingIds = await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.ChannelId == playout.ChannelId && p.Id != playout.Id && p.IsEnabled)
-                .Select(p => p.Id)
-                .ToListAsync(cancellationToken);
+            List<int> siblingIds = await playoutRepository.GetEnabledSiblingPlayoutIds(
+                playout.ChannelId,
+                playout.Id,
+                cancellationToken);
 
             foreach (int siblingId in siblingIds)
             {
-                await _workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
+                await workerChannel.WriteAsync(new BuildPlayout(siblingId, PlayoutBuildMode.Reset), cancellationToken);
             }
 
-            await _workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+            await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
         }
 
         // Notificar streaming dos canais afetados (T11.18)
-        if (_ffmpegSegmenterService != null)
+        if (ffmpegSegmenterService != null)
         {
             var channelIdsToNotify = new System.Collections.Generic.HashSet<int> { targetChannelId };
             if (channelChanged)
@@ -267,28 +229,25 @@ public class UpdateUniversalPlayoutHandler :
                 channelIdsToNotify.Add(oldChannelId);
             }
 
-            List<string> channelNumbers = await dbContext.Channels
-                .AsNoTracking()
-                .Where(c => channelIdsToNotify.Contains(c.Id))
-                .Select(c => c.Number)
-                .ToListAsync(cancellationToken);
+            List<string> channelNumbers =
+                await channelRepository.GetNumbersByIds(channelIdsToNotify, cancellationToken);
 
             foreach (string number in channelNumbers)
             {
-                _ffmpegSegmenterService.PlayoutUpdated(number);
-                await _workerChannel.WriteAsync(new SyncNextPlayout(number), cancellationToken);
+                ffmpegSegmenterService.PlayoutUpdated(number);
+                await workerChannel.WriteAsync(new SyncNextPlayout(number), cancellationToken);
 
-                if (_channelStreamingReevaluator != null)
+                if (channelStreamingReevaluator != null)
                 {
-                    await _channelStreamingReevaluator.ReevaluateChannelIfNeeded(number, cancellationToken);
+                    await channelStreamingReevaluator.ReevaluateChannelIfNeeded(number, cancellationToken);
                 }
             }
         }
 
         // Notificar UI sem F5
-        if (_mediator != null)
+        if (mediator != null)
         {
-            await _mediator.Publish(new PlayoutUpdatedNotification(playout.Id, false), cancellationToken);
+            await mediator.Publish(new PlayoutUpdatedNotification(playout.Id, false), cancellationToken);
         }
 
         return Unit.Default;

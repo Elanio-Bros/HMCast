@@ -54,7 +54,7 @@ public class ChannelTimelineUiTests
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
         _channelTimelineHandler = new GetChannelTimelineHandler(new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory));
-        _playoutDetailTimelineHandler = new GetFuturePlayoutItemsByIdHandler(_contextFactory);
+        _playoutDetailTimelineHandler = new GetFuturePlayoutItemsByIdHandler(new PlayoutRepository(_contextFactory));
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();
         await dbContext.Database.EnsureCreatedAsync();
@@ -273,7 +273,10 @@ public class ChannelTimelineUiTests
     public async Task PlayoutNameViewModel_ShouldContainChannelId_ForHeaderChannelTimelineAction()
     {
         var calendarEvaluator = new PlayoutCalendarEvaluator();
-        var handler = new GetPagedPlayoutsHandler(_contextFactory, calendarEvaluator);
+        var handler = new GetPagedPlayoutsHandler(
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            calendarEvaluator);
 
         PagedPlayoutsViewModel result = await handler.Handle(new GetPagedPlayouts(null, 0, 10), CancellationToken.None);
 

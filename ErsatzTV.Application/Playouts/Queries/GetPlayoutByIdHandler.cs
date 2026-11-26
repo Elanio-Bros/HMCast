@@ -1,22 +1,15 @@
-﻿using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+﻿using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Playouts;
 
-public class GetPlayoutByIdHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetPlayoutByIdHandler(IPlayoutRepository playoutRepository)
     : IRequestHandler<GetPlayoutById, Option<PlayoutNameViewModel>>
 {
-    public async Task<Option<PlayoutNameViewModel>> Handle(
+    public Task<Option<PlayoutNameViewModel>> Handle(
         GetPlayoutById request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Playouts
-            .AsNoTracking()
-            .Include(p => p.ProgramSchedule)
-            .Include(p => p.Channel)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.PlayoutId, cancellationToken)
+        CancellationToken cancellationToken) =>
+        playoutRepository
+            .GetByIdWithChannelAndSchedule(request.PlayoutId, cancellationToken)
             .MapT(p => new PlayoutNameViewModel(
                 p.Id,
                 p.ScheduleKind,
@@ -28,5 +21,4 @@ public class GetPlayoutByIdHandler(IDbContextFactory<TvContext> dbContextFactory
                 p.DailyRebuildTime,
                 p.BuildStatus,
                 ChannelId: p.ChannelId));
-    }
 }

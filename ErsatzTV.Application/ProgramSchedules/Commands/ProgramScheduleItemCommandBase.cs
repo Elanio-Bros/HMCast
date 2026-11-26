@@ -1,22 +1,17 @@
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
 public abstract class ProgramScheduleItemCommandBase
 {
     protected static Task<Validation<BaseError, ProgramSchedule>> ProgramScheduleMustExist(
-        TvContext dbContext,
+        IProgramScheduleRepository programScheduleRepository,
         int programScheduleId,
         CancellationToken cancellationToken) =>
-        dbContext.ProgramSchedules
-            .Include(ps => ps.Items)
-                .ThenInclude(i => i.Commercials)
-            .Include(ps => ps.Playouts)
-            .SelectOneAsync(ps => ps.Id, ps => ps.Id == programScheduleId, cancellationToken)
+        programScheduleRepository
+            .GetByIdWithItemsAndPlayouts(programScheduleId, cancellationToken)
             .Map(o => o.ToValidation<BaseError>("[ProgramScheduleId] does not exist."));
 
     protected static Validation<BaseError, ProgramSchedule> PlayoutModeMustBeValid(

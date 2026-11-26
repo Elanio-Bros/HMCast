@@ -1,36 +1,32 @@
 ﻿using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.ProgramSchedules;
 
-public class CreateProgramScheduleHandler(IDbContextFactory<TvContext> dbContextFactory) :
+public class CreateProgramScheduleHandler(IProgramScheduleRepository programScheduleRepository) :
     IRequestHandler<CreateProgramSchedule, Either<BaseError, CreateProgramScheduleResult>>
 {
     public async Task<Either<BaseError, CreateProgramScheduleResult>> Handle(
         CreateProgramSchedule request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Validation<BaseError, ProgramSchedule> validation = await Validate(dbContext, request);
-        return await validation.Apply(ps => PersistProgramSchedule(dbContext, ps));
+        Validation<BaseError, ProgramSchedule> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(ps => PersistProgramSchedule(ps, cancellationToken));
     }
 
-    private static async Task<CreateProgramScheduleResult> PersistProgramSchedule(
-        TvContext dbContext,
-        ProgramSchedule programSchedule)
+    private async Task<CreateProgramScheduleResult> PersistProgramSchedule(
+        ProgramSchedule programSchedule,
+        CancellationToken cancellationToken)
     {
-        await dbContext.ProgramSchedules.AddAsync(programSchedule);
-        await dbContext.SaveChangesAsync();
-        return new CreateProgramScheduleResult(programSchedule.Id);
+        int id = await programScheduleRepository.Create(programSchedule, cancellationToken);
+        return new CreateProgramScheduleResult(id);
     }
 
-    private static Task<Validation<BaseError, ProgramSchedule>> Validate(
-        TvContext dbContext,
-        CreateProgramSchedule request) =>
-        ValidateName(dbContext, request).MapT(name =>
+    private Task<Validation<BaseError, ProgramSchedule>> Validate(
+        CreateProgramSchedule request,
+        CancellationToken cancellationToken) =>
+        ValidateName(request, cancellationToken).MapT(name =>
         {
             bool keepMultiPartEpisodesTogether = request.KeepMultiPartEpisodesTogether;
             return new ProgramSchedule
@@ -44,15 +40,17 @@ public class CreateProgramScheduleHandler(IDbContextFactory<TvContext> dbContext
             };
         });
 
-    private static async Task<Validation<BaseError, string>> ValidateName(
-        TvContext dbContext,
-        CreateProgramSchedule createProgramSchedule)
+    private async Task<Validation<BaseError, string>> ValidateName(
+        CreateProgramSchedule createProgramSchedule,
+        CancellationToken cancellationToken)
     {
         Validation<BaseError, string> result1 = createProgramSchedule.NotEmpty(c => c.Name)
             .Bind(_ => createProgramSchedule.NotLongerThan(50)(c => c.Name));
 
-        bool duplicateName = await dbContext.ProgramSchedules
-            .AnyAsync(ps => ps.Name == createProgramSchedule.Name);
+        bool duplicateName = await programScheduleRepository.ExistsByName(
+            createProgramSchedule.Name,
+            null,
+            cancellationToken);
 
         Validation<BaseError, Unit> result2 = duplicateName
             ? Fail<BaseError, Unit>("Schedule name must be unique")

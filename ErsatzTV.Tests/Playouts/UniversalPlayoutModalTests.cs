@@ -127,7 +127,11 @@ public class UniversalPlayoutModalTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         // Tentativa de criar outro playout 24/7 no mesmo canal
         var command = new CreateUniversalPlayout(
@@ -197,7 +201,11 @@ public class UniversalPlayoutModalTests
             await dbContext.SaveChangesAsync(cts.Token);
         }
 
-        var handler = new UpdateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        var handler = new UpdateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_contextFactory),
+            new ErsatzTV.Infrastructure.Data.Repositories.ProgramScheduleRepository(_contextFactory));
 
         // Edição do playout 202 tentando ativá-lo como Sempre Ativo (colidindo com o 201)
         var command = new UpdateUniversalPlayout(

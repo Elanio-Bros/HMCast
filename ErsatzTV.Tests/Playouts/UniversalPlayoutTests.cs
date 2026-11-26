@@ -13,6 +13,7 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
@@ -127,7 +128,11 @@ public class UniversalPlayoutTests
         await dbContext.SaveChangesAsync();
 
         _workerChannel = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>();
-        _handler = new CreateUniversalPlayoutHandler(_workerChannel.Writer, _contextFactory);
+        _handler = new CreateUniversalPlayoutHandler(
+            _workerChannel.Writer,
+            new PlayoutRepository(_contextFactory),
+            new ChannelRepository(_contextFactory),
+            new ProgramScheduleRepository(_contextFactory));
     }
 
     [TearDown]

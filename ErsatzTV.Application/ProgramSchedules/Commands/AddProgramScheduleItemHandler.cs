@@ -2,9 +2,8 @@
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.ProgramSchedules.Mapper;
 
 namespace ErsatzTV.Application.ProgramSchedules;
@@ -13,13 +12,13 @@ public class AddProgramScheduleItemHandler : ProgramScheduleItemCommandBase,
     IRequestHandler<AddProgramScheduleItem, Either<BaseError, ProgramScheduleItemViewModel>>
 {
     private readonly ChannelWriter<IBackgroundServiceRequest> _channel;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IProgramScheduleRepository _programScheduleRepository;
 
     public AddProgramScheduleItemHandler(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IProgramScheduleRepository programScheduleRepository,
         ChannelWriter<IBackgroundServiceRequest> channel)
     {
-        _dbContextFactory = dbContextFactory;
+        _programScheduleRepository = programScheduleRepository;
         _channel = channel;
     }
 
@@ -27,13 +26,11 @@ public class AddProgramScheduleItemHandler : ProgramScheduleItemCommandBase,
         AddProgramScheduleItem request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, ProgramSchedule> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(ps => PersistItem(dbContext, request, ps, cancellationToken));
+        Validation<BaseError, ProgramSchedule> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(ps => PersistItem(request, ps, cancellationToken));
     }
 
     private async Task<ProgramScheduleItemViewModel> PersistItem(
-        TvContext dbContext,
         AddProgramScheduleItem request,
         ProgramSchedule programSchedule,
         CancellationToken cancellationToken)
@@ -41,9 +38,7 @@ public class AddProgramScheduleItemHandler : ProgramScheduleItemCommandBase,
         int nextIndex = programSchedule.Items.Select(i => i.Index).DefaultIfEmpty(0).Max() + 1;
 
         ProgramScheduleItem item = BuildItem(programSchedule, nextIndex, request);
-        programSchedule.Items.Add(item);
-
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _programScheduleRepository.AddItem(programSchedule.Id, item, cancellationToken);
 
         // refresh any playouts that use this schedule
         foreach (Playout playout in programSchedule.Playouts)
@@ -54,10 +49,9 @@ public class AddProgramScheduleItemHandler : ProgramScheduleItemCommandBase,
         return ProjectToViewModel(item);
     }
 
-    private static Task<Validation<BaseError, ProgramSchedule>> Validate(
-        TvContext dbContext,
+    private Task<Validation<BaseError, ProgramSchedule>> Validate(
         AddProgramScheduleItem request,
         CancellationToken cancellationToken) =>
-        ProgramScheduleMustExist(dbContext, request.ProgramScheduleId, cancellationToken)
+        ProgramScheduleMustExist(_programScheduleRepository, request.ProgramScheduleId, cancellationToken)
             .BindT(programSchedule => PlayoutModeMustBeValid(request, programSchedule));
 }

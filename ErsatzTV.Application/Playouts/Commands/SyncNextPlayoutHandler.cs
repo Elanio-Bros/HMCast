@@ -9,14 +9,11 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.Interfaces.Metadata;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Scheduling;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Next;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using ErsatzTV.Infrastructure.Scheduling;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CommandResult = CliWrap.CommandResult;
 using Playout = ErsatzTV.Core.Domain.Playout;
@@ -28,7 +25,8 @@ public partial class SyncNextPlayoutHandler(
     IPlayoutItemConverter playoutItemConverter,
     IFileSystem fileSystem,
     ILocalFileSystem localFileSystem,
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
+    IChannelRepository channelRepository,
     IChannelFallbackSlateService fallbackSlateService,
     ILogger<SyncNextPlayoutHandler> logger,
     IChannelStreamingReevaluator channelStreamingReevaluator = null,
@@ -182,22 +180,10 @@ public partial class SyncNextPlayoutHandler(
 
     private async Task WriteAllJsonTo(string channelNumber, string targetFolder, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
         TimeSpan playoutOffset = TimeSpan.Zero;
         string mirrorChannelNumber = null;
-        Option<Channel> maybeChannel = await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.Artwork)
-            .Include(c => c.FFmpegProfile)
-                .ThenInclude(ff => ff.Resolution)
-            .Include(c => c.FallbackSlate)
-            .Include(c => c.MirrorSourceChannel)
-                .ThenInclude(m => m.FallbackSlate)
-            .Include(c => c.ScreenLayout)
-                .ThenInclude(sl => sl.Elements)
-            .SingleOrDefaultAsync(c => c.Number == channelNumber, cancellationToken)
-            .Map(Optional);
+        Option<Channel> maybeChannel =
+            await channelRepository.GetForSyncNextPlayout(channelNumber, cancellationToken);
 
         foreach (Channel channel in maybeChannel)
         {
@@ -208,26 +194,13 @@ public partial class SyncNextPlayoutHandler(
             }
         }
 
-        List<Playout> channelPlayouts = await dbContext.Playouts
-            .AsNoTracking()
-            .Where(p => p.Channel.Number == (mirrorChannelNumber ?? channelNumber))
-            .Where(p => p.IsEnabled)
-            .Include(p => p.CalendarRules)
-            .Include(p => p.ScreenLayout)
-                .ThenInclude(sl => sl.Elements)
-            .Include(p => p.ProgramSchedule)
-                .ThenInclude(ps => ps.Items)
-                    .ThenInclude(psi => psi.ScreenLayout)
-                        .ThenInclude(sl => sl.Elements)
-            .ToListAsync(cancellationToken);
+        string effectiveChannelNumber = mirrorChannelNumber ?? channelNumber;
 
-        List<PlayoutItem> rawPlayoutItems = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Where(i => i.Playout.Channel.Number == (mirrorChannelNumber ?? channelNumber))
-            .Where(i => i.Playout.IsEnabled)
-            .IncludeForNextPlayout()
-            .AsSplitQuery()
-            .ToListAsync(cancellationToken);
+        List<Playout> channelPlayouts =
+            await playoutRepository.GetEnabledPlayoutsForNextPlayout(effectiveChannelNumber, cancellationToken);
+
+        List<PlayoutItem> rawPlayoutItems =
+            await playoutRepository.GetPlayoutItemsForNextPlayoutByChannel(effectiveChannelNumber, cancellationToken);
 
         logger.LogDebug("Located {Count} local playout items", rawPlayoutItems.Count);
 
@@ -250,11 +223,7 @@ public partial class SyncNextPlayoutHandler(
 
         int daysToBuild = channelPlayouts.Count > 0
             ? channelPlayouts.Max(p => p.DaysToBuild)
-            : await dbContext.Playouts
-                .AsNoTracking()
-                .Where(p => p.Channel.Number == (mirrorChannelNumber ?? channelNumber))
-                .Select(p => p.DaysToBuild)
-                .FirstOrDefaultAsync(cancellationToken);
+            : await playoutRepository.GetDaysToBuildByChannelNumber(effectiveChannelNumber, cancellationToken);
 
         if (daysToBuild <= 0)
         {
@@ -691,7 +660,7 @@ public partial class SyncNextPlayoutHandler(
             return false;
         }
 
-        if (item is DynamicPlayoutItem)
+        if (item.GetType().Name == "DynamicPlayoutItem")
         {
             return false;
         }
