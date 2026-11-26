@@ -8,17 +8,10 @@
 @using ErsatzTV.Application.Plex
 @using ErsatzTV.Core
 @using ErsatzTV.Core.Domain
-@using ErsatzTV.Core.Interfaces.Metadata
-@using ErsatzTV.Core.Metadata
 @using ErsatzTV.Shared
-@using MediatR.Courier
 @using PlexLibraryViewModel = ErsatzTV.Application.Libraries.PlexLibraryViewModel
 @implements IDisposable
 @inject IMediator Mediator
-@inject IEntityLocker Locker
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
-@inject ICourier Courier
-@inject IScannerProxyService ScannerProxyService
 @inject NavigationManager NavigationManager
 @inject IDialogService Dialog
 @inject ISnackbar Snackbar
@@ -127,7 +120,7 @@
                             {
                                 <MudMenu Icon="@Icons.Material.Filled.Refresh"
                                          Dense="true"
-                                         Disabled="@(context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : Locker.IsLibraryLocked(context.Library.Id))"
+                                         Disabled="@(context.IsExternalCollection ? AreCollectionsLocked(context.Library.LibraryKind) : _lockedLibraryIds.Contains(context.Library.Id))"
                                          AriaLabel="@Loc["Tooltip_Scan"]">
                                     <MudMenuItem Icon="@Icons.Material.Filled.Refresh"
                                                  OnClick="@(_ => context.IsExternalCollection ? ScanExternalCollections(context.Library, false) : ScanLibrary(context.Library, false))">
@@ -153,7 +146,7 @@
                             {
                                 <MudTooltip Text="@Loc["Tooltip_EditSettings"]">
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                                   Disabled="@Locker.IsLibraryLocked(localLibrary.Id)"
+                                                   Disabled="@_lockedLibraryIds.Contains(localLibrary.Id)"
                                                    OnClick="@(() => OpenEditLibraryDialogAsync(localLibrary.Id))">
                                     </MudIconButton>
                                 </MudTooltip>
@@ -161,7 +154,7 @@
                                 <MudTooltip Text="@Loc["Tooltip_Delete"]">
                                     <MudIconButton Icon="@Icons.Material.Filled.Delete"
                                                    Color="Color.Error"
-                                                   Disabled="@Locker.IsLibraryLocked(localLibrary.Id)"
+                                                   Disabled="@_lockedLibraryIds.Contains(localLibrary.Id)"
                                                    OnClick="@(() => DeleteLibraryAsync(localLibrary))">
                                     </MudIconButton>
                                 </MudTooltip>
@@ -196,14 +189,11 @@
         (string.IsNullOrWhiteSpace(_filterLibraryName) || l.Library.Name.Contains(_filterLibraryName, StringComparison.OrdinalIgnoreCase))
     );
 
-    protected override void OnInitialized()
-    {
-        Locker.OnLibraryChanged += LockChanged;
-        Locker.OnEmbyCollectionsChanged += LockChanged;
-        Locker.OnJellyfinCollectionsChanged += LockChanged;
-        Locker.OnPlexCollectionsChanged += LockChanged;
-        Courier.Subscribe<LibraryScanProgress>(HandleScanProgress);
-    }
+    private System.Threading.Timer _pollTimer;
+    private System.Collections.Generic.HashSet<int> _lockedLibraryIds = [];
+    private bool _areEmbyCollectionsLocked;
+    private bool _areJellyfinCollectionsLocked;
+    private bool _arePlexCollectionsLocked;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -234,11 +224,61 @@
             .Concat(externalCollections.Select(c => new UnifiedLibrary(c, true)))
             .ToList();
 
-        foreach (var library in libraries)
+        await RefreshLockAndProgressAsync(token);
+    }
+
+    private async Task RefreshLockAndProgressAsync(CancellationToken token)
+    {
+        List<int> libraryIds = _allLibraries
+            .Where(l => !l.IsExternalCollection)
+            .Select(l => l.Library.Id)
+            .ToList();
+
+        LibrariesLockAndProgressResult state = await Mediator.Send(
+            new GetLibrariesLockAndProgressQuery(libraryIds),
+            token);
+
+        _lockedLibraryIds = state.LockedLibraryIds;
+        _areEmbyCollectionsLocked = state.AreEmbyCollectionsLocked;
+        _areJellyfinCollectionsLocked = state.AreJellyfinCollectionsLocked;
+        _arePlexCollectionsLocked = state.ArePlexCollectionsLocked;
+
+        foreach (KeyValuePair<int, int> entry in state.ProgressByLibrary)
         {
-            decimal progress = ScannerProxyService.GetProgress(library.Id).IfNone(0);
-            _progressByLibrary[library.Id] = (int)(progress * 100);
+            _progressByLibrary[entry.Key] = entry.Value;
         }
+
+        if (_lockedLibraryIds.Count > 0 || _areEmbyCollectionsLocked || _areJellyfinCollectionsLocked || _arePlexCollectionsLocked)
+        {
+            EnsurePollTimer();
+        }
+        else
+        {
+            _pollTimer?.Dispose();
+            _pollTimer = null;
+        }
+    }
+
+    private void EnsurePollTimer()
+    {
+        _pollTimer ??= new System.Threading.Timer(async _ =>
+        {
+            try
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (_cts is not null && !_cts.IsCancellationRequested)
+                    {
+                        await RefreshLockAndProgressAsync(_cts.Token);
+                        StateHasChanged();
+                    }
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(1.5));
     }
 
     private async Task RefreshData()
@@ -340,30 +380,21 @@
             return;
         }
 
-        if (Locker.LockLibrary(library.Id))
+        var token = _cts?.Token ?? CancellationToken.None;
+        ScannerActionKind? action = library switch
         {
-            var token = _cts?.Token ?? CancellationToken.None;
+            LocalLibraryViewModel => ScannerActionKind.ScanLocalLibrary,
+            PlexLibraryViewModel => ScannerActionKind.ForceSynchronizePlexLibrary,
+            JellyfinLibraryViewModel => ScannerActionKind.ForceSynchronizeJellyfinLibrary,
+            EmbyLibraryViewModel => ScannerActionKind.ForceSynchronizeEmbyLibrary,
+            _ => null
+        };
 
-            switch (library)
-            {
-                case LocalLibraryViewModel:
-                    await ScannerWorkerChannel.WriteAsync(new ForceScanLocalLibrary(library.Id, deepScan), token);
-                    break;
-                case PlexLibraryViewModel:
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizePlexLibraries(library.MediaSourceId), token);
-                    await ScannerWorkerChannel.WriteAsync(new ForceSynchronizePlexLibraryById(library.Id, deepScan), token);
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizePlexNetworks(library.Id, true), token);
-                    break;
-                case JellyfinLibraryViewModel:
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizeJellyfinLibraries(library.MediaSourceId), token);
-                    await ScannerWorkerChannel.WriteAsync(new ForceSynchronizeJellyfinLibraryById(library.Id, deepScan), token);
-                    break;
-                case EmbyLibraryViewModel:
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizeEmbyLibraries(library.MediaSourceId), token);
-                    await ScannerWorkerChannel.WriteAsync(new ForceSynchronizeEmbyLibraryById(library.Id, deepScan), token);
-                    break;
-            }
-
+        if (action.HasValue && await Mediator.Send(
+                new TriggerScannerCommand(action.Value, library.MediaSourceId, library.Id, deepScan),
+                token))
+        {
+            await RefreshLockAndProgressAsync(token);
             StateHasChanged();
         }
     }
@@ -376,29 +407,20 @@
         }
 
         var token = _cts?.Token ?? CancellationToken.None;
-        switch (library.LibraryKind.ToLowerInvariant())
+        ScannerActionKind? action = library.LibraryKind.ToLowerInvariant() switch
         {
-            case "emby":
-                if (Locker.LockEmbyCollections())
-                {
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizeEmbyCollections(library.MediaSourceId, true, deepScan), token);
-                }
+            "emby" => ScannerActionKind.SynchronizeEmbyCollections,
+            "jellyfin" => ScannerActionKind.SynchronizeJellyfinCollections,
+            "plex" => ScannerActionKind.SynchronizePlexCollections,
+            _ => null
+        };
 
-                break;
-            case "jellyfin":
-                if (Locker.LockJellyfinCollections())
-                {
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizeJellyfinCollections(library.MediaSourceId, true, deepScan), token);
-                }
-
-                break;
-            case "plex":
-                if (Locker.LockPlexCollections())
-                {
-                    await ScannerWorkerChannel.WriteAsync(new SynchronizePlexCollections(library.MediaSourceId, true, deepScan), token);
-                }
-
-                break;
+        if (action.HasValue && await Mediator.Send(
+                new TriggerScannerCommand(action.Value, library.MediaSourceId, DeepScan: deepScan),
+                token))
+        {
+            await RefreshLockAndProgressAsync(token);
+            StateHasChanged();
         }
     }
 
@@ -411,41 +433,15 @@
         return result is { Canceled: false };
     }
 
-    private void LockChanged(object sender, EventArgs e) =>
-        InvokeAsync(StateHasChanged);
-
     private bool AreCollectionsLocked(string libraryKind)
     {
-        switch (libraryKind.ToLowerInvariant())
+        return libraryKind.ToLowerInvariant() switch
         {
-            case "emby":
-                return Locker.AreEmbyCollectionsLocked();
-            case "jellyfin":
-                return Locker.AreJellyfinCollectionsLocked();
-            case "plex":
-                return Locker.ArePlexCollectionsLocked();
-        }
-
-        return false;
-    }
-
-    private async Task HandleScanProgress(LibraryScanProgress libraryScanProgress, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await InvokeAsync(() =>
-            {
-                if (_progressByLibrary != null && _progressByLibrary.ContainsKey(libraryScanProgress.LibraryId))
-                {
-                    _progressByLibrary[libraryScanProgress.LibraryId] = (int)(libraryScanProgress.Progress * 100);
-                    StateHasChanged();
-                }
-            });
-        }
-        catch (Exception)
-        {
-            // ignore
-        }
+            "emby" => _areEmbyCollectionsLocked,
+            "jellyfin" => _areJellyfinCollectionsLocked,
+            "plex" => _arePlexCollectionsLocked,
+            _ => false
+        };
     }
 
     private string StringForMediaKind(LibraryMediaKind kind) =>
@@ -463,19 +459,14 @@
 
     void IDisposable.Dispose()
     {
-        Locker.OnLibraryChanged -= LockChanged;
-        Locker.OnEmbyCollectionsChanged -= LockChanged;
-        Locker.OnJellyfinCollectionsChanged -= LockChanged;
-        Locker.OnPlexCollectionsChanged -= LockChanged;
-        Courier.UnSubscribe<LibraryScanProgress>(HandleScanProgress);
-
+        _pollTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }
 
     private bool IsLibraryLocked(int libraryId)
     {
-        if (Locker.IsLibraryLocked(libraryId))
+        if (_lockedLibraryIds.Contains(libraryId))
         {
             return true;
         }

@@ -5,14 +5,12 @@
 @using ErsatzTV.Application.Channels
 @using ErsatzTV.Application.Configuration
 @using ErsatzTV.Application.FFmpegProfiles
-@using ErsatzTV.Core.Interfaces.FFmpeg
 @using ErsatzTV.Shared
 @implements IDisposable
 @inject IDialogService Dialog
 @inject IJSRuntime JsRuntime
 @inject IMediator Mediator
 @inject NavigationManager NavigationManager
-@inject IFFmpegSegmenterService SegmenterService
 @inject IStringLocalizer<ErsatzTV.Locals.Pages.Channels> Loc;
 @inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc;
 @inject IStringLocalizer<ErsatzTV.Locals.Shared.MainLayout> MainLayoutLoc;
@@ -154,7 +152,7 @@
                                     </MudIconButton>
                                 </MudTooltip>
                             }
-                            @if (SegmenterService.IsActive(context.Number))
+                            @if (_activeChannelNumbers.Contains(context.Number))
                             {
                                 <MudTooltip Text="@Loc["ButtonStopTranscodeHelp"]">
                                     <MudIconButton Icon="@Icons.Material.Filled.Stop"
@@ -201,9 +199,12 @@
 
 @code {
     private CancellationTokenSource _cts;
+    private System.Threading.Timer _sessionTimer;
 
     private MudTable<ChannelViewModel> _table;
     private List<FFmpegProfileViewModel> _ffmpegProfiles = [];
+    private List<string> _visibleChannelNumbers = [];
+    private System.Collections.Generic.HashSet<string> _activeChannelNumbers = [];
     private readonly System.Collections.Generic.HashSet<int> _channelsThatCanPreview = [];
     private readonly Dictionary<int, bool> _ffmpegProfilesThatCanPreview = [];
     private bool _showDisabled;
@@ -222,15 +223,38 @@
         }
     }
 
-    protected override void OnInitialized() => SegmenterService.OnWorkersChanged += WorkersChanged;
+    protected override void OnInitialized()
+    {
+        _sessionTimer = new System.Threading.Timer(async _ =>
+        {
+            if (_visibleChannelNumbers.Count == 0)
+            {
+                return;
+            }
 
-    private void WorkersChanged(object sender, EventArgs e) =>
-        InvokeAsync(StateHasChanged);
+            try
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (_cts is not null && !_cts.IsCancellationRequested)
+                    {
+                        _activeChannelNumbers = await Mediator.Send(
+                            new GetActiveChannelSessionsQuery(_visibleChannelNumbers),
+                            _cts.Token);
+                        StateHasChanged();
+                    }
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
 
     public void Dispose()
     {
-        SegmenterService.OnWorkersChanged -= WorkersChanged;
-
+        _sessionTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }
@@ -306,7 +330,11 @@
     private async Task StopChannel(ChannelViewModel channel)
     {
         using var cts = new CancellationTokenSource();
-        await SegmenterService.ReevaluateChannel(channel.Number, cts.Token);
+        await Mediator.Send(new ReevaluateChannelCommand(channel.Number), cts.Token);
+        _activeChannelNumbers = await Mediator.Send(
+            new GetActiveChannelSessionsQuery(_visibleChannelNumbers),
+            cts.Token);
+        StateHasChanged();
     }
 
     private bool CanPreviewChannel(ChannelViewModel channel)
@@ -442,6 +470,11 @@
                 _channelsThatCanPreview.Add(channel.Id);
             }
         }
+
+        _visibleChannelNumbers = processedChannels.Map(c => c.Number).ToList();
+        _activeChannelNumbers = await Mediator.Send(
+            new GetActiveChannelSessionsQuery(_visibleChannelNumbers),
+            cancellationToken);
 
         return new TableData<ChannelViewModel>
         {

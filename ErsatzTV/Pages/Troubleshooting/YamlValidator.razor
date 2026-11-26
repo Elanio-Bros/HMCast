@@ -1,7 +1,7 @@
 @page "/system/troubleshooting/sequential-schedule"
-@using ErsatzTV.Core.Interfaces.Scheduling
+@using ErsatzTV.Application.Scheduling
 @implements IDisposable
-@inject ISequentialScheduleValidator SequentialScheduleValidator
+@inject IMediator Mediator
 
 <MudForm Style="max-height: 100%">
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
@@ -99,10 +99,10 @@
             _yamlText = await File.ReadAllTextAsync(_yamlFile, _cts.Token);
             try
             {
-                _jsonText = SequentialScheduleValidator.ToJson(_yamlText);
-                IList<string> messages = await SequentialScheduleValidator.GetValidationMessages(_yamlText, _isImport);
-                _messagesCount = messages.Count;
-                _messages = string.Join("\n", messages);
+                YamlValidationResult result = await Mediator.Send(new ValidateYamlScheduleCommand(_yamlText, _isImport), _cts.Token);
+                _jsonText = result.JsonText;
+                _messagesCount = result.Messages.Count;
+                _messages = string.Join("\n", result.Messages);
 
                 StateHasChanged();
             }

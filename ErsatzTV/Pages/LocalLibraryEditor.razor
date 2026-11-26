@@ -1,10 +1,10 @@
 ﻿@page "/media/libraries/{Id:int}/edit"
 @page "/media/libraries/add"
 @using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.Locking
 @using ErsatzTV.Core.Libraries
 @implements IDisposable
 @inject IDialogService Dialog
-@inject IEntityLocker Locker
 @inject IMediator Mediator
 @inject ILogger<LocalLibraryEditor> Logger
 @inject ISnackbar Snackbar
@@ -67,7 +67,7 @@
                         <div style="align-items: center; display: flex;">
                             <MudTooltip Text="Move Library Path">
                                 <MudIconButton Icon="@Icons.Material.Filled.DriveFileMove"
-                                               Disabled="@(_model.Id == 0 || context.Id == 0 || Locker.IsLibraryLocked(_model.Id))"
+                                               Disabled="@(_model.Id == 0 || context.Id == 0 || _isLocked)"
                                                OnClick="@(() => MoveLibraryPath(context))">
                                 </MudIconButton>
                             </MudTooltip>
@@ -116,6 +116,7 @@
                         _model.Name = library.Name;
                         _model.MediaKind = library.MediaKind;
 
+                        await RefreshLockStateAsync(token);
                         await LoadLibraryPaths();
                     },
                     () =>
@@ -138,10 +139,12 @@
         }
     }
 
-    protected override void OnInitialized() => Locker.OnLibraryChanged += LockChanged;
+    private bool _isLocked;
 
-    private void LockChanged(object sender, EventArgs e) =>
-        InvokeAsync(StateHasChanged);
+    private async Task RefreshLockStateAsync(CancellationToken token)
+    {
+        _isLocked = Id > 0 && await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.Library, Id), token);
+    }
 
     private async Task LoadLibraryPaths()
     {
@@ -266,8 +269,6 @@
 
     void IDisposable.Dispose()
     {
-        Locker.OnLibraryChanged -= LockChanged;
-
         _cts?.Cancel();
         _cts?.Dispose();
     }

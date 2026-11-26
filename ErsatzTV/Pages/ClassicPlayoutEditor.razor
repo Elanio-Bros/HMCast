@@ -1,11 +1,11 @@
 ﻿@page "/playouts/classic/{Id:int}"
 @using ErsatzTV.Application.Channels
+@using ErsatzTV.Application.Locking
 @using ErsatzTV.Application.Scheduling
 @implements IDisposable
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
-@inject IEntityLocker EntityLocker;
 
 <MudForm Style="max-height: 100%">
     <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
@@ -26,7 +26,7 @@
                 }
                 else
                 {
-                    <MudButton Disabled="@EntityLocker.IsPlayoutLocked(Id)" Variant="Variant.Filled" Color="Color.Primary" Href="@($"playouts/{Id}/alternate-schedules")" StartIcon="@Icons.Material.Filled.Edit">
+                    <MudButton Disabled="@_isLocked" Variant="Variant.Filled" Color="Color.Primary" Href="@($"playouts/{Id}/alternate-schedules")" StartIcon="@Icons.Material.Filled.Edit">
                         Edit Alternate Schedules
                     </MudButton>
                 }
@@ -37,7 +37,7 @@
                 <div class="d-flex">
                     <MudText>Playout Items and History</MudText>
                 </div>
-                <MudButton Disabled="@EntityLocker.IsPlayoutLocked(Id)" Variant="Variant.Filled" Color="Color.Error" OnClick="@(_ => EraseItemsAndHistory())" StartIcon="@Icons.Material.Filled.Delete">
+                <MudButton Disabled="@_isLocked" Variant="Variant.Filled" Color="Color.Error" OnClick="@(_ => EraseItemsAndHistory())" StartIcon="@Icons.Material.Filled.Delete">
                     Erase Items and History
                 </MudButton>
             </MudStack>
@@ -48,6 +48,7 @@
 @code {
     private CancellationTokenSource _cts;
     private ChannelPlayoutMode _playoutMode;
+    private bool _isLocked;
 
     [Parameter]
     public int Id { get; set; }
@@ -69,6 +70,7 @@
 
         try
         {
+            _isLocked = await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.Playout, Id), token);
             Option<ChannelViewModel> maybeChannel = await Mediator.Send(new GetChannelByPlayoutId(Id), token);
             if (maybeChannel.IsNone)
             {

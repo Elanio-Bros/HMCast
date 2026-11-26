@@ -1,15 +1,14 @@
 @page "/media/sources/plex"
+@using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.Locking
+@using ErsatzTV.Application.MediaSources
 @using ErsatzTV.Application.Plex
-@using ErsatzTV.Core.Interfaces.Plex
 @implements IDisposable
 @inject IDialogService Dialog
 @inject IMediator Mediator
-@inject IEntityLocker Locker
 @inject ISnackbar Snackbar
 @inject ILogger<PlexMediaSources> Logger
 @inject IJSRuntime JsRuntime
-@inject IPlexSecretStore PlexSecretStore
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
 
 <MudForm Style="max-height: 100%">
     <MudPaper Square="true" Style="display: flex; height: 64px; min-height: 64px; width: 100%; z-index: 100; align-items: center">
@@ -18,7 +17,7 @@
             <MudButton Variant="Variant.Filled"
                        Color="Color.Error"
                        OnClick="@(_ => SignOutOfPlex())"
-                       Disabled="@Locker.IsPlexLocked()"
+                       Disabled="@_isPlexLocked"
                        Class="ml-8">
                 Sign out of plex
             </MudButton>
@@ -27,7 +26,7 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Secondary"
                            OnClick="@(_ => AddPlexMediaSource(forceNewCredentials: true))"
-                           Disabled="@Locker.IsPlexLocked()"
+                           Disabled="@_isPlexLocked"
                            Class="ml-4">
                     Re-authenticate with Plex
                 </MudButton>
@@ -38,7 +37,7 @@
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
                        OnClick="@(_ => AddPlexMediaSource(forceNewCredentials: false))"
-                       Disabled="@Locker.IsPlexLocked()"
+                       Disabled="@_isPlexLocked"
                        Class="ml-8">
                 Sign in to plex
             </MudButton>
@@ -94,7 +93,7 @@
                         <div style="align-items: center; display: flex;">
                             <MudTooltip Text="Refresh Libraries">
                                 <MudIconButton Icon="@Icons.Material.Filled.Refresh"
-                                               Disabled="@(Locker.IsPlexLocked() || context.MissingSince is not null)"
+                                               Disabled="@(_isPlexLocked || context.MissingSince is not null)"
                                                OnClick="@(_ => RefreshLibraries(context.Id))">
                                 </MudIconButton>
                             </MudTooltip>
@@ -112,7 +111,7 @@
                             {
                                 <MudTooltip Text="Remove Server">
                                     <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                                   Disabled="@Locker.IsPlexLocked()"
+                                                   Disabled="@_isPlexLocked"
                                                    OnClick="@(_ => RemoveMediaSource(context))">
                                     </MudIconButton>
                                 </MudTooltip>
@@ -129,16 +128,50 @@
     private List<PlexMediaSourceViewModel> _mediaSources = new();
 
     private bool _isSignedIn;
+    private bool _isPlexLocked;
+    private System.Threading.Timer _lockPollTimer;
 
     protected override async Task OnParametersSetAsync() => await LoadMediaSources();
 
-    protected override void OnInitialized() =>
-        Locker.OnPlexChanged += PlexChanged;
-
     private async Task LoadMediaSources()
     {
-        _isSignedIn = await PlexSecretStore.GetUserAuthTokens().Map(list => Optional(list).Flatten().Any());
+        _isPlexLocked = await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.Plex));
+        _isSignedIn = await Mediator.Send(new GetMediaSourceAuthorizedQuery(MediaSourceAuthKind.Plex));
         _mediaSources = await Mediator.Send(new GetAllPlexMediaSources());
+
+        if (_isPlexLocked)
+        {
+            EnsureLockPollTimer();
+        }
+        else
+        {
+            StopLockPollTimer();
+        }
+    }
+
+    private void EnsureLockPollTimer()
+    {
+        _lockPollTimer ??= new System.Threading.Timer(async _ =>
+        {
+            try
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadMediaSources();
+                    StateHasChanged();
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(1.5));
+    }
+
+    private void StopLockPollTimer()
+    {
+        _lockPollTimer?.Dispose();
+        _lockPollTimer = null;
     }
 
     private async Task SignOutOfPlex()
@@ -148,9 +181,8 @@
         DialogResult result = await dialog.Result;
         if (result is { Canceled: false })
         {
-            if (Locker.LockPlex())
+            if (await Mediator.Send(new SignOutOfPlexWithLockCommand()))
             {
-                await Mediator.Send(new SignOutOfPlex());
                 await LoadMediaSources();
             }
         }
@@ -180,47 +212,31 @@
 
     private async Task AddPlexMediaSource(bool forceNewCredentials)
     {
-        if (Locker.LockPlex())
-        {
-            Either<BaseError, string> maybeUrl = await Mediator.Send(new StartPlexPinFlow(forceNewCredentials));
-            await maybeUrl.Match(
-                async url =>
+        Either<BaseError, string> maybeUrl = await Mediator.Send(new StartPlexAuthWithLockCommand(forceNewCredentials));
+        await maybeUrl.Match(
+            async url =>
+            {
+                await LoadMediaSources();
+                try
                 {
-                    try
-                    {
-                        await JsRuntime.InvokeAsync<object>("open", [url, "_blank"]);
-                    }
-                    catch (Exception)
-                    {
-                        // ignored
-                    }
-                },
-                error =>
+                    await JsRuntime.InvokeAsync<object>("open", [url, "_blank"]);
+                }
+                catch (Exception)
                 {
-                    Locker.UnlockPlex();
-                    Snackbar.Add(error.Value, Severity.Error);
-                    Logger.LogError("Unexpected error generating plex auth app url: {Error}", error.Value);
-                    return Task.CompletedTask;
-                });
-        }
-    }
-
-    private async void PlexChanged(object sender, EventArgs e)
-    {
-        try
-        {
-            await InvokeAsync(LoadMediaSources);
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (Exception)
-        {
-            // do nothing
-        }
+                    // ignored
+                }
+            },
+            error =>
+            {
+                Snackbar.Add(error.Value, Severity.Error);
+                Logger.LogError("Unexpected error generating plex auth app url: {Error}", error.Value);
+                return Task.CompletedTask;
+            });
     }
 
     private async Task RefreshLibraries(int mediaSourceId) =>
-        await ScannerWorkerChannel.WriteAsync(new SynchronizePlexLibraries(mediaSourceId));
+        await Mediator.Send(new TriggerScannerCommand(ScannerActionKind.SynchronizePlexLibraries, mediaSourceId));
 
-    void IDisposable.Dispose() => Locker.OnPlexChanged -= PlexChanged;
+    void IDisposable.Dispose() => StopLockPollTimer();
 
 }

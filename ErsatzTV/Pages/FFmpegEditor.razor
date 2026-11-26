@@ -7,13 +7,11 @@
 @using ErsatzTV.Core.FFmpeg.Engine.Format
 @using ErsatzTV.Validators
 @using FluentValidation.Results
-@using Microsoft.Extensions.Caching.Memory
 @implements IDisposable
 @inject NavigationManager NavigationManager
 @inject ILogger<FFmpegEditor> Logger
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
-@inject IMemoryCache MemoryCache
 @inject PersistentComponentState ApplicationState
 
 <MudForm Model="@_model" @ref="@_form" Validation="@(_validator.ValidateValue)" ValidationDelay="0" Style="max-height: 100%">
@@ -265,17 +263,9 @@
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                if (!MemoryCache.TryGetValue("ffmpeg.vaapi_devices", out List<string> vaapiDevices))
-                {
-                    vaapiDevices = ["/dev/dri/renderD128"];
-                }
-                _vaapiDevices = vaapiDevices.OrderBy(s => s).ToList();
-
-                if (!MemoryCache.TryGetValue("ffmpeg.vaapi_displays", out List<string> vaapiDisplays))
-                {
-                    vaapiDisplays = ["drm"];
-                }
-                _vaapiDisplays = vaapiDisplays.OrderBy(s => s).ToList();
+                VaapiCapabilitiesViewModel vaapi = await Mediator.Send(new GetVaapiCapabilitiesQuery(), token);
+                _vaapiDevices = vaapi.Devices;
+                _vaapiDisplays = vaapi.Displays;
             }
 
             if (IsEdit)

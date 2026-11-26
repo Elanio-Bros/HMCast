@@ -1,8 +1,8 @@
 ﻿@page "/media/sources/plex/{Id:int}/libraries"
+@using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaSources
 @using ErsatzTV.Application.Plex
 @inject IMediator Mediator
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
 
 <RemoteMediaSourceLibrariesEditor
     Id="@Id"
@@ -28,7 +28,7 @@
         await Mediator.Send(new GetPlexMediaSourceById(Id), cancellationToken)
             .MapT(vm => new RemoteMediaSourceViewModel(vm.Id, vm.Name, vm.Address));
 
-    private RemoteMediaSourceLibraryEditViewModel ProjectToEditViewModel(PlexLibraryViewModel library) => new()
+    private RemoteMediaSourceLibraryEditViewModel ProjectToEditViewModel(ErsatzTV.Application.Plex.PlexLibraryViewModel library) => new()
     {
         Id = library.Id,
         Name = library.Name,
@@ -38,8 +38,12 @@
 
     private async Task<Unit> SynchronizeLibraryByIdIfNeeded(RemoteMediaSourceLibrariesEditor.SynchronizeParameters parameters, CancellationToken cancellationToken)
     {
-        await ScannerWorkerChannel.WriteAsync(new SynchronizePlexLibraryByIdIfNeeded(parameters.LibraryId), cancellationToken);
-        await ScannerWorkerChannel.WriteAsync(new SynchronizePlexNetworks(parameters.LibraryId, false), cancellationToken);
+        await Mediator.Send(
+            new TriggerScannerCommand(
+                ScannerActionKind.SynchronizePlexLibraryIfNeeded,
+                parameters.MediaSourceId,
+                parameters.LibraryId),
+            cancellationToken);
         return Unit.Default;
     }
 

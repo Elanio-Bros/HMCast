@@ -1,12 +1,12 @@
 ﻿@page "/playouts/sequential/{Id:int}"
 @using ErsatzTV.Application.Channels
+@using ErsatzTV.Application.Locking
 @using ErsatzTV.Application.Playouts
 @using ErsatzTV.Application.Scheduling
 @implements IDisposable
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @inject IMediator Mediator
-@inject IEntityLocker EntityLocker;
 @inject ILogger<SequentialPlayoutEditor> Logger
 
 <MudForm Style="max-height: 100%">
@@ -34,7 +34,7 @@
                 <div class="d-flex">
                     <MudText>Playout Items and History</MudText>
                 </div>
-                <MudButton Disabled="@EntityLocker.IsPlayoutLocked(Id)" Variant="Variant.Filled" Color="Color.Error" OnClick="@(_ => EraseItems(eraseHistory: true))" StartIcon="@Icons.Material.Filled.Delete">
+                <MudButton Disabled="@_isLocked" Variant="Variant.Filled" Color="Color.Error" OnClick="@(_ => EraseItems(eraseHistory: true))" StartIcon="@Icons.Material.Filled.Delete">
                     Erase Items and History
                 </MudButton>
             </MudStack>
@@ -45,6 +45,7 @@
 @code {
     private CancellationTokenSource _cts;
     private PlayoutNameViewModel _playout;
+    private bool _isLocked;
 
     [Parameter]
     public int Id { get; set; }
@@ -66,6 +67,7 @@
 
         try
         {
+            _isLocked = await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.Playout, Id), token);
             Option<string> maybeName = await Mediator.Send(new GetChannelNameByPlayoutId(Id), token);
             if (maybeName.IsNone)
             {

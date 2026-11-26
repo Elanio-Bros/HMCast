@@ -1,9 +1,9 @@
 ﻿@page "/media/sources/emby"
 @using ErsatzTV.Application.Emby
+@using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.MediaSources
 @using ErsatzTV.Core.Emby
-@using ErsatzTV.Core.Interfaces.Emby
-@inject IEmbySecretStore EmbySecretStore
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
+@inject IMediator Mediator
 
 <RemoteMediaSources
     TViewModel="EmbyMediaSourceViewModel"
@@ -13,10 +13,12 @@
     GetAllMediaSourcesCommand="@(new GetAllEmbyMediaSources())"
     DisconnectCommand="@(new DisconnectEmby())"
     RefreshLibrariesCommand="@RefreshLibraries"
-    SecretStore="@EmbySecretStore"
+    IsAuthorizedQuery="@(new GetMediaSourceAuthorizedQuery(MediaSourceAuthKind.Emby))"
     CanEdit="true"/>
 
 @code {
     private async Task RefreshLibraries(int mediaSourceId, CancellationToken cancellationToken) =>
-        await ScannerWorkerChannel.WriteAsync(new SynchronizeEmbyLibraries(mediaSourceId), cancellationToken);
+        await Mediator.Send(
+            new TriggerScannerCommand(ScannerActionKind.SynchronizeEmbyLibraries, mediaSourceId),
+            cancellationToken);
 }

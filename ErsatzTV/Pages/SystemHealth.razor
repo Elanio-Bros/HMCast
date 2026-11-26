@@ -1,20 +1,13 @@
 @page "/system/health"
 @using ErsatzTV.Application.Health
 @using ErsatzTV.Core.Health
-@using System.Reflection
-@using System.Text.RegularExpressions
-@using ErsatzTV.Core.Interfaces.GitHub
-@using Microsoft.Extensions.Caching.Memory
 @implements IDisposable
-@inject IGitHubApiClient GitHubApiClient
-@inject IMemoryCache MemoryCache
 @inject IMediator Mediator
-@inject SystemStartup SystemStartup;
 
 <MudForm Style="max-height: 100%">
     <div class="d-flex flex-column" style="height: 100vh; overflow-x: auto">
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-8">
-            @if (!SystemStartup.IsDatabaseReady)
+            @if (!_isDatabaseReady)
             {
                 <MudCard>
                     <MudCardHeader>
@@ -31,7 +24,7 @@
                     </MudCardActions>
                 </MudCard>
             }
-            else if (!SystemStartup.IsSearchIndexReady)
+            else if (!_isSearchIndexReady)
             {
                 <MudCard>
                     <MudCardHeader>
@@ -152,38 +145,21 @@
 
 @code {
     private CancellationTokenSource _cts;
+    private System.Threading.Timer _startupTimer;
 
     private MudTable<HealthCheckResult> _healthCheckTable;
 
     private bool _refreshHealthChecks;
+    private bool _isDatabaseReady;
+    private bool _isSearchIndexReady;
 
     private string _releaseNotes;
 
-    protected override void OnInitialized()
-    {
-        SystemStartup.OnDatabaseReady += OnStartupProgress;
-        SystemStartup.OnSearchIndexReady += OnStartupProgress;
-    }
-
     public void Dispose()
     {
-        SystemStartup.OnDatabaseReady -= OnStartupProgress;
-        SystemStartup.OnSearchIndexReady -= OnStartupProgress;
-
+        _startupTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
-    }
-
-    private async void OnStartupProgress(object sender, EventArgs e)
-    {
-        try
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (Exception)
-        {
-            // do nothing
-        }
     }
 
     protected override async Task OnParametersSetAsync()
@@ -193,61 +169,44 @@
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
+        await LoadHealthStatusAsync(token);
+
+        if ((!_isDatabaseReady || !_isSearchIndexReady) && _startupTimer is null)
+        {
+            _startupTimer = new System.Threading.Timer(async _ =>
+            {
+                try
+                {
+                    await InvokeAsync(async () =>
+                    {
+                        if (_cts is not null && !_cts.IsCancellationRequested)
+                        {
+                            await LoadHealthStatusAsync(_cts.Token);
+                            StateHasChanged();
+                        }
+                    });
+                }
+                catch (Exception)
+                {
+                    // ignore
+                }
+            }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        }
+    }
+
+    private async Task LoadHealthStatusAsync(CancellationToken token)
+    {
         try
         {
-            if (MemoryCache.TryGetValue("Index.ReleaseNotesHtml", out string releaseNotesHtml))
+            SystemHealthStatusViewModel status = await Mediator.Send(new GetSystemHealthStatusQuery(), token);
+            _isDatabaseReady = status.IsDatabaseReady;
+            _isSearchIndexReady = status.IsSearchIndexReady;
+            _releaseNotes = status.ReleaseNotes;
+
+            if (_isDatabaseReady && _isSearchIndexReady)
             {
-                _releaseNotes = releaseNotesHtml;
-            }
-            else
-            {
-                var assembly = Assembly.GetEntryAssembly();
-                if (assembly != null)
-                {
-                    string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-                    if (version != null)
-                    {
-                        Either<BaseError, string> maybeNotes;
-
-                        Match developBuild = Regex.Match(version, @"^v?(\d+\.\d+\.\d+)-([0-9a-f]{8})-");
-                        if (developBuild.Success)
-                        {
-                            string developTag = $"v{developBuild.Groups[1].Value}-{developBuild.Groups[2].Value}-develop";
-                            maybeNotes = await GitHubApiClient.GetDevelopReleaseNotes(developTag, token);
-                            foreach (string notes in maybeNotes.RightToSeq())
-                            {
-                                _releaseNotes = notes;
-                            }
-                        }
-                        else if (version != "develop")
-                        {
-                            string gitHubVersion = version.Split("-").Head();
-                            if (!gitHubVersion.StartsWith("v"))
-                            {
-                                gitHubVersion = $"v{gitHubVersion}";
-                            }
-
-                            maybeNotes = await GitHubApiClient.GetReleaseNotes(gitHubVersion, token);
-                            foreach (string notes in maybeNotes.RightToSeq())
-                            {
-                                _releaseNotes = notes;
-                            }
-                        }
-                        else
-                        {
-                            maybeNotes = await GitHubApiClient.GetLatestReleaseNotes(token);
-                            foreach (string notes in maybeNotes.RightToSeq())
-                            {
-                                _releaseNotes = notes;
-                            }
-                        }
-                    }
-                }
-
-                if (_releaseNotes != null)
-                {
-                    MemoryCache.Set("Index.ReleaseNotesHtml", _releaseNotes);
-                }
+                _startupTimer?.Dispose();
+                _startupTimer = null;
             }
         }
         catch (Exception)

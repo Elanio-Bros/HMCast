@@ -1,23 +1,18 @@
 @page "/system/troubleshooting/playback"
 @using System.Globalization
-@using System.IO.Abstractions
 @using ErsatzTV.Application.Channels
 @using ErsatzTV.Application.FFmpegProfiles
+@using ErsatzTV.Application.Locking
 @using ErsatzTV.Application.MediaItems
 @using ErsatzTV.Application.Templates
 @using ErsatzTV.Application.Troubleshooting
 @using ErsatzTV.Application.Troubleshooting.Queries
-@using ErsatzTV.Core.Notifications
-@using MediatR.Courier
 @using Microsoft.AspNetCore.WebUtilities
 @implements IDisposable
 @inject IMediator Mediator
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JsRuntime
-@inject IEntityLocker Locker
-@inject ICourier Courier;
 @inject ISnackbar Snackbar;
-@inject IFileSystem FileSystem;
 @inject IDialogService Dialog;
 
 <MudForm Style="max-height: 100%">
@@ -27,7 +22,7 @@
                        Color="Color.Secondary"
                        Class="ml-6"
                        StartIcon="@Icons.Material.Filled.Download"
-                       Disabled="@(!_hasPlayed || Locker.IsTroubleshootingPlaybackLocked())"
+                       Disabled="@(!_hasPlayed || _isLocked)"
                        OnClick="@DownloadResults">
                 Download Results
             </MudButton>
@@ -35,7 +30,7 @@
                        Color="Color.Secondary"
                        Class="ml-6"
                        StartIcon="@Icons.Material.Filled.CloudUpload"
-                       Disabled="@(!_hasPlayed || Locker.IsTroubleshootingPlaybackLocked())"
+                       Disabled="@(!_hasPlayed || _isLocked)"
                        OnClick="@UploadResults">
                 Upload Results
             </MudButton>
@@ -157,11 +152,11 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.PlayCircle"
-                           Disabled="@(Locker.IsTroubleshootingPlaybackLocked() || (_channelMode && !_start.HasValue))"
+                           Disabled="@(_isLocked || (_channelMode && !_start.HasValue))"
                            OnClick="@PreviewChannel">
                     Play
                 </MudButton>
-                @if (Locker.IsTroubleshootingPlaybackLocked())
+                @if (_isLocked)
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary align-self-center">
                         Playback is unavailable while a troubleshooting session is running.
@@ -210,6 +205,9 @@
 
 @code {
     private CancellationTokenSource _cts;
+    private System.Threading.Timer _pollTimer;
+    private bool _isLocked;
+    private bool _wasLocked;
 
     private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
     private readonly List<FFmpegProfileViewModel> _ffmpegProfiles = [];
@@ -241,17 +239,9 @@
 
     public void Dispose()
     {
+        _pollTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
-
-        Locker.OnTroubleshootingPlaybackChanged -= LockChanged;
-        Courier.UnSubscribe<PlaybackTroubleshootingCompletedNotification>(HandleTroubleshootingCompleted);
-    }
-
-    protected override void OnInitialized()
-    {
-        Locker.OnTroubleshootingPlaybackChanged += LockChanged;
-        Courier.Subscribe<PlaybackTroubleshootingCompletedNotification>(HandleTroubleshootingCompleted);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -263,6 +253,12 @@
 
         try
         {
+            _isLocked = await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.TroubleshootingPlayback), token);
+            _wasLocked = _isLocked;
+            if (_isLocked)
+            {
+                EnsurePollTimer();
+            }
             _ffmpegProfiles.Clear();
             _ffmpegProfiles.AddRange(await Mediator.Send(new GetAllFFmpegProfiles(), token));
             if (_ffmpegProfiles.Count > 0)
@@ -304,7 +300,55 @@
         _seekSeconds = value ? 0 : (int)Math.Round((_info?.Duration.TotalSeconds ?? 0) / 2.0);
     }
 
-    private void LockChanged(object sender, EventArgs e) => InvokeAsync(StateHasChanged);
+    private void EnsurePollTimer()
+    {
+        _pollTimer ??= new System.Threading.Timer(async _ =>
+        {
+            try
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (_cts is null || _cts.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    bool lockedNow = await Mediator.Send(
+                        new GetEntityLockStateQuery(EntityLockKind.TroubleshootingPlayback),
+                        _cts.Token);
+                    _isLocked = lockedNow;
+
+                    if (_wasLocked && !lockedNow)
+                    {
+                        await LoadTroubleshootingLogAsync(_cts.Token);
+                    }
+
+                    _wasLocked = lockedNow;
+                    if (!lockedNow && _hasPlayed)
+                    {
+                        await LoadTroubleshootingLogAsync(_cts.Token);
+                        _pollTimer?.Dispose();
+                        _pollTimer = null;
+                    }
+
+                    StateHasChanged();
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task LoadTroubleshootingLogAsync(CancellationToken token)
+    {
+        Option<string> maybeLog = await Mediator.Send(new GetTroubleshootingFileQuery("logs.txt"), token);
+        foreach (string text in maybeLog)
+        {
+            await _logsField.SetTextAsync(text);
+        }
+    }
 
     private async Task PreviewChannel()
     {
@@ -361,6 +405,9 @@
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         _hasPlayed = true;
+        _isLocked = await Mediator.Send(new GetEntityLockStateQuery(EntityLockKind.TroubleshootingPlayback), _cts.Token);
+        _wasLocked = _isLocked;
+        EnsurePollTimer();
     }
 
     private async Task LoadMediaItem(int mediaItemId, CancellationToken cancellationToken)
@@ -433,48 +480,6 @@
     private async Task DownloadSample()
     {
         await JsRuntime.InvokeVoidAsync("window.open", $"api/troubleshoot/playback/sample/{MediaItemId}");
-    }
-
-    private async Task HandleTroubleshootingCompleted(PlaybackTroubleshootingCompletedNotification result)
-    {
-        try
-        {
-            await InvokeAsync(async () => { await _logsField.SetTextAsync(string.Empty); });
-            _lastSpeed = null;
-
-            foreach (double speed in result.MaybeSpeed)
-            {
-                _lastSpeed = speed;
-            }
-
-            if (result.ExitCode == 0)
-            {
-                Snackbar.Add("FFmpeg troubleshooting process exited successfully", Severity.Success);
-            }
-            else
-            {
-                Snackbar.Add($"FFmpeg troubleshooting process exited with code {result.ExitCode}", Severity.Warning);
-            }
-
-            string logFileName = Path.Combine(FileSystemLayout.TranscodeTroubleshootingFolder, "logs.txt");
-            if (FileSystem.File.Exists(logFileName))
-            {
-                string text = await File.ReadAllTextAsync(logFileName);
-                await InvokeAsync(async () => { await _logsField.SetTextAsync(text); });
-            }
-            else
-            {
-                foreach (var exception in result.MaybeException)
-                {
-                    string text = exception.Message + Environment.NewLine + Environment.NewLine + exception;
-                    await InvokeAsync(async () => { await _logsField.SetTextAsync(text); });
-                }
-            }
-        }
-        catch (Exception)
-        {
-            // ignore
-        }
     }
 
     private static string GetSpeedClass(double speed)

@@ -1,9 +1,9 @@
 ﻿@page "/media/sources/jellyfin"
 @using ErsatzTV.Application.Jellyfin
-@using ErsatzTV.Core.Interfaces.Jellyfin
+@using ErsatzTV.Application.Libraries
+@using ErsatzTV.Application.MediaSources
 @using ErsatzTV.Core.Jellyfin
-@inject IJellyfinSecretStore JellyfinSecretStore
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
+@inject IMediator Mediator
 
 <RemoteMediaSources
     TViewModel="JellyfinMediaSourceViewModel"
@@ -13,10 +13,12 @@
     GetAllMediaSourcesCommand="@(new GetAllJellyfinMediaSources())"
     DisconnectCommand="@(new DisconnectJellyfin())"
     RefreshLibrariesCommand="@RefreshLibraries"
-    SecretStore="@JellyfinSecretStore"
+    IsAuthorizedQuery="@(new GetMediaSourceAuthorizedQuery(MediaSourceAuthKind.Jellyfin))"
     CanEdit="true"/>
 
 @code {
     private async Task RefreshLibraries(int mediaSourceId, CancellationToken cancellationToken) =>
-        await ScannerWorkerChannel.WriteAsync(new SynchronizeJellyfinLibraries(mediaSourceId), cancellationToken);
+        await Mediator.Send(
+            new TriggerScannerCommand(ScannerActionKind.SynchronizeJellyfinLibraries, mediaSourceId),
+            cancellationToken);
 }

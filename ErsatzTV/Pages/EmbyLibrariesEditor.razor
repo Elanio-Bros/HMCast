@@ -1,8 +1,8 @@
 ﻿@page "/media/sources/emby/{Id:int}/libraries"
 @using ErsatzTV.Application.Emby
+@using ErsatzTV.Application.Libraries
 @using ErsatzTV.Application.MediaSources
 @inject IMediator Mediator
-@inject ChannelWriter<IScannerBackgroundServiceRequest> ScannerWorkerChannel
 
 <RemoteMediaSourceLibrariesEditor
     Id="@Id"
@@ -38,8 +38,12 @@
 
     private async Task<Unit> SynchronizeLibraryByIdIfNeeded(RemoteMediaSourceLibrariesEditor.SynchronizeParameters parameters, CancellationToken cancellationToken)
     {
-        await ScannerWorkerChannel.WriteAsync(new SynchronizeEmbyLibraries(parameters.MediaSourceId), cancellationToken);
-        await ScannerWorkerChannel.WriteAsync(new SynchronizeEmbyLibraryByIdIfNeeded(parameters.LibraryId), cancellationToken);
+        await Mediator.Send(
+            new TriggerScannerCommand(
+                ScannerActionKind.SynchronizeEmbyLibraryIfNeeded,
+                parameters.MediaSourceId,
+                parameters.LibraryId),
+            cancellationToken);
         return Unit.Default;
     }
 

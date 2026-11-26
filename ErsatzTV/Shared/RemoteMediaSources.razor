@@ -1,7 +1,6 @@
 ﻿@typeparam TViewModel
 @typeparam TSecrets
 @implements IDisposable
-@using ErsatzTV.Core.Interfaces.MediaSources
 @typeparam TMediaSource
 @inject IMediator Mediator
 @inject IDialogService Dialog
@@ -112,7 +111,7 @@
     public Func<int, CancellationToken, Task> RefreshLibrariesCommand { get; set; }
 
     [Parameter]
-    public IRemoteMediaSourceSecretStore<TSecrets> SecretStore { get; set; }
+    public IRequest<bool> IsAuthorizedQuery { get; set; }
 
     [Parameter]
     public bool CanEdit { get; set; }
@@ -146,8 +145,7 @@
 
     private async Task LoadMediaSources(CancellationToken cancellationToken)
     {
-        _isAuthorized = await SecretStore.ReadSecrets()
-            .Map(secrets => !string.IsNullOrWhiteSpace(secrets.Address) && !string.IsNullOrWhiteSpace(secrets.ApiKey));
+        _isAuthorized = IsAuthorizedQuery is not null && await Mediator.Send(IsAuthorizedQuery, cancellationToken);
         _mediaSources = await Mediator.Send(GetAllMediaSourcesCommand, cancellationToken);
     }
 

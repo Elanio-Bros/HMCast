@@ -3,25 +3,18 @@
 @page "/playouts/{Id:int}"
 @using System.Globalization
 @using System.IO
-@using System.Threading.Channels
 @using ErsatzTV.Application.Configuration
+@using ErsatzTV.Application.Locking
 @using ErsatzTV.Application.Playouts
 @using ErsatzTV.Application.ProgramSchedules
 @using ErsatzTV.Core.Domain
 @using ErsatzTV.Core.Domain.Scheduling
-@using ErsatzTV.Core.Interfaces.Locking
-@using ErsatzTV.Core.Notifications
-@using ErsatzTV.Core.Scheduling
 @using ErsatzTV.Formatters
 @using ErsatzTV.Shared
-@using MediatR.Courier
 @implements IDisposable
 @inject IDialogService Dialog
 @inject IMediator Mediator
 @inject NavigationManager NavigationManager
-@inject ChannelWriter<IBackgroundServiceRequest> WorkerChannel
-@inject IEntityLocker EntityLocker
-@inject ICourier Courier
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ErsatzTV.Locals.Pages.Playouts> Loc
 @inject IStringLocalizer<ErsatzTV.Locals.Shared.Common> CommonLoc
@@ -307,11 +300,13 @@
 
 @code {
     private System.Threading.Timer _refreshTimer;
+    private System.Threading.Timer _lockPollTimer;
     private readonly CancellationTokenSource _timerCts = new();
     private CancellationTokenSource _cts;
     private readonly DateTimeFormatInfo _dtf = CultureInfo.CurrentCulture.DateTimeFormat;
     private readonly List<PlayoutNameViewModel> _currentPage = [];
     private readonly System.Collections.Generic.HashSet<int> _rebuildingPlayoutIds = [];
+    private System.Collections.Generic.HashSet<int> _lockedPlayoutIds = [];
     private MudTable<PlayoutItemViewModel> _detailTable;
     private int _detailRowsPerPage = 10;
     private string _searchString = string.Empty;
@@ -321,7 +316,7 @@
     private bool _loading = true;
 
     private bool IsPlayoutRebuildingOrLocked(int playoutId) =>
-        EntityLocker.IsPlayoutLocked(playoutId) || _rebuildingPlayoutIds.Contains(playoutId);
+        _lockedPlayoutIds.Contains(playoutId) || _rebuildingPlayoutIds.Contains(playoutId);
 
     private bool ShowFiller
     {
@@ -341,7 +336,6 @@
 
     protected override void OnInitialized()
     {
-        Courier.Subscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
         StartPeriodicRefreshTimer();
     }
 
@@ -380,43 +374,67 @@
 
     public void Dispose()
     {
-        Courier.UnSubscribe<PlayoutUpdatedNotification>(HandlePlayoutUpdated);
         _timerCts.Cancel();
         _timerCts.Dispose();
+        _lockPollTimer?.Dispose();
         _refreshTimer?.Change(Timeout.Infinite, 0);
         _refreshTimer?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }
 
-    public async Task HandlePlayoutUpdated(PlayoutUpdatedNotification notification, CancellationToken cancellationToken)
+    private void EnsureLockPollTimer()
     {
-        try
+        _lockPollTimer ??= new System.Threading.Timer(async _ =>
         {
-            if (!notification.IsLocked)
+            if (_timerCts.IsCancellationRequested)
             {
-                _rebuildingPlayoutIds.Remove(notification.PlayoutId);
-                await InvokeAsync(LoadPlayoutsAsync);
+                return;
+            }
 
-                if (notification.PlayoutId == _selectedPlayoutId)
+            try
+            {
+                await InvokeAsync(async () =>
                 {
-                    if (_detailTable != null)
+                    if (_timerCts.IsCancellationRequested || _cts is null || _cts.IsCancellationRequested)
                     {
-                        await InvokeAsync(() => _detailTable.ReloadServerData());
+                        return;
                     }
-                }
-            }
-            else
-            {
-                _rebuildingPlayoutIds.Add(notification.PlayoutId);
-            }
 
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (Exception)
-        {
-            // ignore
-        }
+                    List<int> ids = _currentPage.Map(p => p.PlayoutId).ToList();
+                    System.Collections.Generic.HashSet<int> lockedNow = await Mediator.Send(new GetLockedPlayoutsQuery(ids), _cts.Token);
+                    List<int> finishedRebuilds = _rebuildingPlayoutIds.Where(id => !lockedNow.Contains(id)).ToList();
+
+                    _lockedPlayoutIds = lockedNow;
+                    if (finishedRebuilds.Count > 0)
+                    {
+                        foreach (int id in finishedRebuilds)
+                        {
+                            _rebuildingPlayoutIds.Remove(id);
+                        }
+
+                        await LoadPlayoutsAsync();
+
+                        if (_selectedPlayoutId.HasValue && finishedRebuilds.Contains(_selectedPlayoutId.Value) && _detailTable != null)
+                        {
+                            await _detailTable.ReloadServerData();
+                        }
+                    }
+
+                    if (_lockedPlayoutIds.Count == 0 && _rebuildingPlayoutIds.Count == 0)
+                    {
+                        _lockPollTimer?.Dispose();
+                        _lockPollTimer = null;
+                    }
+
+                    StateHasChanged();
+                });
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+        }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
     }
 
     protected override async Task OnParametersSetAsync()
@@ -513,6 +531,14 @@
             PagedPlayoutsViewModel data = await Mediator.Send(new GetPagedPlayouts(_searchString, 0, 500), _cts.Token);
             _currentPage.Clear();
             _currentPage.AddRange(data.Page);
+            _lockedPlayoutIds = await Mediator.Send(
+                new GetLockedPlayoutsQuery(_currentPage.Map(p => p.PlayoutId).ToList()),
+                _cts.Token);
+
+            if (_lockedPlayoutIds.Count > 0 || _rebuildingPlayoutIds.Count > 0)
+            {
+                EnsureLockPollTimer();
+            }
         }
         finally
         {
@@ -577,7 +603,8 @@
     {
         _rebuildingPlayoutIds.Add(playout.PlayoutId);
         StateHasChanged();
-        await WorkerChannel.WriteAsync(new BuildPlayout(playout.PlayoutId, PlayoutBuildMode.Reset), _cts.Token);
+        await Mediator.Send(new TriggerPlayoutRebuildCommand(playout.PlayoutId), _cts.Token);
+        EnsureLockPollTimer();
         Snackbar.Add(string.Format(Loc["Msg_RebuildStarted"], playout.ChannelNumber, playout.ChannelName), Severity.Info);
     }
 
