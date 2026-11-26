@@ -1,14 +1,14 @@
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.FFmpeg.Engine;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Channels;
 
 public class GetChannelFramerateHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IChannelRepository channelRepository,
+    IPlayoutRepository playoutRepository,
     ILogger<GetChannelFramerateHandler> logger)
     : IRequestHandler<GetChannelFramerate, Option<FrameRate>>
 {
@@ -16,43 +16,20 @@ public class GetChannelFramerateHandler(
     {
         try
         {
-            await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-            FFmpegProfile ffmpegProfile = await dbContext.Channels
-                .AsNoTracking()
-                .Filter(c => c.Number == request.ChannelNumber)
-                .Include(c => c.FFmpegProfile)
-                .Map(c => c.FFmpegProfile)
-                .SingleAsync(cancellationToken);
+            Option<Channel> maybeChannel = await channelRepository.GetByNumberWithProfile(
+                request.ChannelNumber,
+                cancellationToken);
+            if (maybeChannel.IsNone)
+            {
+                return None;
+            }
 
             // NormalizeFramerate column removed; always calculate channel framerate
             logger.LogDebug("Checking frame rates for channel {ChannelNumber}", request.ChannelNumber);
 
-            List<Playout> playouts = await dbContext.Playouts
-                .AsNoTracking()
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as Movie).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as Episode).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as Song).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as OtherVideo).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as Image).MediaVersions)
-                .Include(p => p.Items)
-                .ThenInclude(pi => pi.MediaItem)
-                .ThenInclude(mi => (mi as RemoteStream).MediaVersions)
-                .Filter(p => p.Channel.Number == request.ChannelNumber)
-                .ToListAsync(cancellationToken);
+            List<Playout> playouts = await playoutRepository.GetPlayoutsForFramerate(
+                request.ChannelNumber,
+                cancellationToken);
 
             var frameRates = playouts.Map(p => p.Items.Map(i => i.MediaItem.GetHeadVersion()))
                 .Flatten()

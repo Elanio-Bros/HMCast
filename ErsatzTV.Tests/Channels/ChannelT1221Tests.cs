@@ -77,7 +77,7 @@ public class ChannelT1221Tests
     [Test]
     public async Task CreateChannel_And_UpdateChannel_Without_StreamingEngine_Or_StreamingMode_Succeeds()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
 
         var createCmd = new CreateChannel(
             Name: "Canal Teste T12.21",
@@ -121,7 +121,7 @@ public class ChannelT1221Tests
             c.IdleBehavior.ShouldBe(ChannelIdleBehavior.PreCache);
         }
 
-        var updateHandler = new UpdateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var updateHandler = new UpdateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory), _searchTargets);
         var updateCmd = new UpdateChannel(
             ChannelId: createdId,
             Name: "Canal Teste T12.21 Atualizado",

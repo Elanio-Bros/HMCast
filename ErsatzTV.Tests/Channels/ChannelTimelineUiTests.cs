@@ -12,6 +12,7 @@ using ErsatzTV.Core.Domain.Scheduling;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,7 @@ public class ChannelTimelineUiTests
             .Options;
 
         _contextFactory = new TestDbContextFactory(_contextOptions);
-        _channelTimelineHandler = new GetChannelTimelineHandler(_contextFactory);
+        _channelTimelineHandler = new GetChannelTimelineHandler(new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory));
         _playoutDetailTimelineHandler = new GetFuturePlayoutItemsByIdHandler(_contextFactory);
 
         await using TvContext dbContext = _contextFactory.CreateDbContext();

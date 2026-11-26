@@ -7,6 +7,7 @@ using ErsatzTV.Application.Channels.Queries;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -142,7 +143,7 @@ public class DashboardStatusCalculationTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new GetBroadcastDashboardHandler(_contextFactory);
+        var handler = new GetBroadcastDashboardHandler(new ChannelRepository(_contextFactory));
         BroadcastDashboardModel result = await handler.Handle(new GetBroadcastDashboard(), CancellationToken.None);
 
         result.Channels.Count.ShouldBe(1);
@@ -174,7 +175,7 @@ public class DashboardStatusCalculationTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new GetBroadcastDashboardHandler(_contextFactory);
+        var handler = new GetBroadcastDashboardHandler(new ChannelRepository(_contextFactory));
         BroadcastDashboardModel result = await handler.Handle(new GetBroadcastDashboard(), CancellationToken.None);
 
         result.Channels.Count.ShouldBe(1);
@@ -206,7 +207,7 @@ public class DashboardStatusCalculationTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new GetBroadcastDashboardHandler(_contextFactory);
+        var handler = new GetBroadcastDashboardHandler(new ChannelRepository(_contextFactory));
         BroadcastDashboardModel result = await handler.Handle(new GetBroadcastDashboard(), CancellationToken.None);
 
         result.Channels.Count.ShouldBe(1);
@@ -275,7 +276,7 @@ public class DashboardStatusCalculationTests
             await dbContext.SaveChangesAsync();
         }
 
-        var handler = new GetBroadcastDashboardHandler(_contextFactory);
+        var handler = new GetBroadcastDashboardHandler(new ChannelRepository(_contextFactory));
         BroadcastDashboardModel result = await handler.Handle(new GetBroadcastDashboard(), CancellationToken.None);
 
         result.TotalChannelsCount.ShouldBe(3);

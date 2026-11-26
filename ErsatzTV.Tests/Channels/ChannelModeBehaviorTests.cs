@@ -142,7 +142,7 @@ public class ChannelModeBehaviorTests
     [Test]
     public async Task CreateChannelHandler_ShouldPersist_TelevisionMode_WithVisualFields()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "10.1",
             "Television Channel",
@@ -168,7 +168,7 @@ public class ChannelModeBehaviorTests
     [Test]
     public async Task CreateChannelHandler_ShouldClearVisualFields_WhenRadioMode()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "10.2",
             "Radio Web Channel",
@@ -194,7 +194,7 @@ public class ChannelModeBehaviorTests
     [Test]
     public async Task UpdateChannelHandler_TransitionFromTelevisionToRadio_ShouldClearVisualFields()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel createRequest = BuildCreateChannelRequest(
             "10.3",
             "TV To Radio Channel",
@@ -206,7 +206,7 @@ public class ChannelModeBehaviorTests
         Either<BaseError, CreateChannelResult> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         int channelId = createResult.Match(s => s.ChannelId, _ => 0);
 
-        var updateHandler = new UpdateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var updateHandler = new UpdateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory), _searchTargets);
         UpdateChannel updateRequest = BuildUpdateChannelRequest(
             channelId,
             "10.3",
@@ -230,7 +230,7 @@ public class ChannelModeBehaviorTests
     [Test]
     public async Task UpdateChannelHandler_TransitionFromRadioToTelevision_ShouldPersistVisualFields()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel createRequest = BuildCreateChannelRequest(
             "10.4",
             "Radio To TV Channel",
@@ -242,7 +242,7 @@ public class ChannelModeBehaviorTests
         Either<BaseError, CreateChannelResult> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
         int channelId = createResult.Match(s => s.ChannelId, _ => 0);
 
-        var updateHandler = new UpdateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var updateHandler = new UpdateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory), _searchTargets);
         UpdateChannel updateRequest = BuildUpdateChannelRequest(
             channelId,
             "10.4",
@@ -266,7 +266,7 @@ public class ChannelModeBehaviorTests
     [Test]
     public async Task ChannelRepository_GetAll_And_GetChannel_ShouldInclude_Mode_And_ScreenLayout()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "10.5",
             "Repo TV Channel",

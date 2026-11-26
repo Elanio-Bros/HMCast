@@ -99,7 +99,11 @@ public class UpdatePlayoutEnabledStatusHandler :
 
             IChannelStreamingReevaluator reevaluator = _channelStreamingReevaluator ??
                 (_ffmpegSegmenterService != null
-                    ? new ChannelStreamingReevaluator(_dbContextFactory, _ffmpegSegmenterService, Microsoft.Extensions.Logging.Abstractions.NullLogger<ChannelStreamingReevaluator>.Instance)
+                    ? new ChannelStreamingReevaluator(
+                        new ErsatzTV.Infrastructure.Data.Repositories.ChannelRepository(_dbContextFactory),
+                        new ErsatzTV.Infrastructure.Data.Repositories.PlayoutRepository(_dbContextFactory),
+                        _ffmpegSegmenterService,
+                        Microsoft.Extensions.Logging.Abstractions.NullLogger<ChannelStreamingReevaluator>.Instance)
                     : null);
 
             if (reevaluator != null)

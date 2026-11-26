@@ -2,6 +2,31 @@ using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Core.Interfaces.Repositories;
 
+public sealed record ChannelGuideListEntry(string Number, string Name, string Categories, string ArtworkPath);
+
+public sealed record BroadcastDashboardData(
+    int ActiveChannels,
+    int TotalChannels,
+    int ActivePlayouts,
+    int PreCacheChannels,
+    double TotalLibraryHours,
+    List<BroadcastDashboardChannelData> Channels);
+
+public sealed record BroadcastDashboardChannelData(
+    Channel Channel,
+    PlayoutItem CurrentItem,
+    PlayoutItem NextItem);
+
+public sealed record FallbackMediaItemEntry(
+    int Id,
+    string KindLabel,
+    string Title,
+    int? Year,
+    string ShowTitle,
+    int SeasonNumber,
+    int EpisodeNumber,
+    string Path);
+
 public interface IChannelRepository
 {
     Task<Option<Channel>> GetChannel(int id);
@@ -10,4 +35,20 @@ public interface IChannelRepository
     Task<List<string>> GetAllNumbers(CancellationToken cancellationToken);
     Task<int> CountByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken);
     Task<List<string>> GetNumbersByFFmpegProfileId(int ffmpegProfileId, CancellationToken cancellationToken);
+    Task<bool> ExistsByNumber(string number, CancellationToken cancellationToken);
+    Task<Option<int>> GetIdByNumber(string number, CancellationToken cancellationToken);
+    Task<Option<Channel>> GetForUpdate(int id, CancellationToken cancellationToken);
+    Task<int> Create(Channel channel, CancellationToken cancellationToken);
+    Task Update(Channel channel, CancellationToken cancellationToken);
+    Task Delete(int id, CancellationToken cancellationToken);
+    Task<Option<Channel>> GetByNumberWithMirror(string number, CancellationToken cancellationToken);
+    Task<Option<Channel>> GetByNumberWithProfile(string number, CancellationToken cancellationToken);
+    Task<List<string>> GetHiddenChannelNumbers(CancellationToken cancellationToken);
+    Task<List<ChannelGuideListEntry>> GetChannelGuideList(CancellationToken cancellationToken);
+    Task<BroadcastDashboardData> GetBroadcastDashboardData(DateTime utcNow, CancellationToken cancellationToken);
+    Task<List<FallbackMediaItemEntry>> GetFallbackMediaItems(CancellationToken cancellationToken);
+    Task<string> GetPlaylistName(int id, CancellationToken cancellationToken);
+    Task<string> GetLibraryName(int id, CancellationToken cancellationToken);
+    Task<string> GetCollectionName(int id, CancellationToken cancellationToken);
+    Task<string> GetMediaItemTitle(int mediaItemId, CancellationToken cancellationToken);
 }

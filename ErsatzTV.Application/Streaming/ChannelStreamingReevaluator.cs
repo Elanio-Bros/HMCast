@@ -5,28 +5,30 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Core.Streaming;
-using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Streaming;
 
 public class ChannelStreamingReevaluator : IChannelStreamingReevaluator
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IChannelRepository _channelRepository;
+    private readonly IPlayoutRepository _playoutRepository;
     private readonly IFFmpegSegmenterService _ffmpegSegmenterService;
     private readonly ILogger<ChannelStreamingReevaluator> _logger;
 
     public ChannelStreamingReevaluator(
-        IDbContextFactory<TvContext> dbContextFactory,
+        IChannelRepository channelRepository,
+        IPlayoutRepository playoutRepository,
         IFFmpegSegmenterService ffmpegSegmenterService,
         ILogger<ChannelStreamingReevaluator> logger)
     {
-        _dbContextFactory = dbContextFactory;
+        _channelRepository = channelRepository;
+        _playoutRepository = playoutRepository;
         _ffmpegSegmenterService = ffmpegSegmenterService;
         _logger = logger;
     }
@@ -73,17 +75,14 @@ public class ChannelStreamingReevaluator : IChannelStreamingReevaluator
 
     public async Task<ChannelAirState> CalculateExpectedAirState(string channelNumber, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Channel> maybeChannel = await _channelRepository.GetByNumberWithMirror(channelNumber, cancellationToken);
 
-        Channel channel = await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.MirrorSourceChannel)
-            .FirstOrDefaultAsync(c => c.Number == channelNumber, cancellationToken);
-
-        if (channel == null)
+        if (maybeChannel.IsNone)
         {
             return ChannelAirState.Fallback();
         }
+
+        var channel = (Channel)maybeChannel;
 
         string targetChannelNumber = channelNumber;
         if (channel.PlayoutSource == ChannelPlayoutSource.Mirror && channel.MirrorSourceChannel != null)
@@ -91,11 +90,7 @@ public class ChannelStreamingReevaluator : IChannelStreamingReevaluator
             targetChannelNumber = channel.MirrorSourceChannel.Number;
         }
 
-        List<Playout> channelPlayouts = await dbContext.Playouts
-            .AsNoTracking()
-            .Where(p => p.Channel.Number == targetChannelNumber && p.IsEnabled)
-            .Include(p => p.CalendarRules)
-            .ToListAsync(cancellationToken);
+        List<Playout> channelPlayouts = await _playoutRepository.GetEnabledPlayoutsByChannelNumber(targetChannelNumber, cancellationToken);
 
         channelPlayouts = channelPlayouts
             .Where(p => p.CompletedAt == null || p.CompletedAt.Value > now)
@@ -114,10 +109,7 @@ public class ChannelStreamingReevaluator : IChannelStreamingReevaluator
 
         Playout playout = (Playout)activePlayout;
 
-        List<PlayoutItem> playoutItems = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Where(pi => pi.PlayoutId == playout.Id)
-            .ToListAsync(cancellationToken);
+        List<PlayoutItem> playoutItems = await _playoutRepository.GetPlayoutItems(playout.Id, cancellationToken);
 
         DateTime utcNow = now.UtcDateTime;
         PlayoutItem activeItem = playoutItems

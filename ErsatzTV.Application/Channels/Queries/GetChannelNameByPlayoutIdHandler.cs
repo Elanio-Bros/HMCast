@@ -1,18 +1,13 @@
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Channels;
 
-public class GetChannelNameByPlayoutIdHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetChannelNameByPlayoutIdHandler(IPlayoutRepository playoutRepository)
     : IRequestHandler<GetChannelNameByPlayoutId, Option<string>>
 {
     public async Task<Option<string>> Handle(GetChannelNameByPlayoutId request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Playouts
-            .Include(p => p.Channel)
-            .SelectOneAsync(p => p.Id, p => p.Id == request.PlayoutId, cancellationToken)
+        return await playoutRepository.GetByIdWithChannel(request.PlayoutId, cancellationToken)
             .MapT(p => p.Channel.Name);
     }
 }

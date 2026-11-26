@@ -4,15 +4,14 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Interfaces.Metadata;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Iptv;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IO;
 
 namespace ErsatzTV.Application.Channels;
 
 public partial class GetChannelGuideHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IChannelRepository channelRepository,
     RecyclableMemoryStreamManager recyclableMemoryStreamManager,
     IFileSystem fileSystem,
     ILocalFileSystem localFileSystem)
@@ -22,11 +21,8 @@ public partial class GetChannelGuideHandler(
         GetChannelGuide request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var hiddenChannelNumbers = dbContext.Channels
-            .Where(c => c.ShowInEpg == false)
-            .Select(c => c.Number)
-            .AsEnumerable()
+        List<string> hiddenNumbers = await channelRepository.GetHiddenChannelNumbers(cancellationToken);
+        var hiddenChannelNumbers = hiddenNumbers
             .Select(n => $"{n}.xml")
             .ToImmutableHashSet();
 

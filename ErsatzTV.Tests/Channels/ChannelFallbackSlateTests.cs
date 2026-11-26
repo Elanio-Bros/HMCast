@@ -112,7 +112,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task CreateChannelHandler_ShouldPersist_DisabledMode()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "1.0",
             "Channel Disabled Fallback",
@@ -140,7 +140,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task CreateChannelHandler_ShouldPersist_SingleMediaMode()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "2.0",
             "Channel SingleMedia Fallback",
@@ -169,7 +169,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task CreateChannelHandler_ShouldPersist_CollectionMode()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "3.0",
             "Channel Collection Fallback",
@@ -198,7 +198,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task CreateChannelHandler_ShouldPersist_PlaylistMode()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "4.0",
             "Channel Playlist Fallback",
@@ -227,7 +227,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task UpdateChannelHandler_ShouldPersist_ModeTransitions()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         // Iniciar com Collection
         CreateChannel createRequest = BuildCreateChannelRequest(
             "5.0",
@@ -239,7 +239,7 @@ public class ChannelFallbackSlateTests
         createResult.IsRight.ShouldBeTrue();
         int channelId = createResult.Match(s => s.ChannelId, _ => 0);
 
-        var updateHandler = new UpdateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var updateHandler = new UpdateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory), _searchTargets);
 
         // 1. Transição: Collection -> SingleMedia
         UpdateChannel updateRequest1 = BuildUpdateChannelRequest(
@@ -346,7 +346,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task ChannelRepository_GetAll_And_GetChannel_ShouldInclude_FallbackSlate()
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel request = BuildCreateChannelRequest(
             "6.0",
             "Repository Fallback Test Channel",
@@ -381,7 +381,7 @@ public class ChannelFallbackSlateTests
     [Test]
     public async Task GetFallbackMediaItems_ShouldReturn_AllMediaItems()
     {
-        var handler = new GetFallbackMediaItemsHandler(_contextFactory);
+        var handler = new GetFallbackMediaItemsHandler(new ChannelRepository(_contextFactory));
         List<NamedMediaItemViewModel> items = await handler.Handle(new GetFallbackMediaItems(), CancellationToken.None);
 
         items.ShouldNotBeEmpty();

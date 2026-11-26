@@ -8,16 +8,17 @@ using System.Threading.Tasks;
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Domain.Filler;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
 using LanguageExt;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using static LanguageExt.Prelude;
 
 namespace ErsatzTV.Application.Channels;
 
-public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetChannelTimelineHandler(
+    IChannelRepository channelRepository,
+    IPlayoutRepository playoutRepository)
     : IRequestHandler<GetChannelTimeline, PagedChannelTimelineViewModel>
 {
     public async Task<PagedChannelTimelineViewModel> Handle(
@@ -33,22 +34,14 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
                 request.PageSize);
         }
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        Option<Channel> maybeChannel = await channelRepository.GetChannel(request.ChannelId);
+        Channel channel = maybeChannel.Match(c => c, () => null);
 
-        Channel channel = await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.FallbackSlate)
-            .FirstOrDefaultAsync(c => c.Id == request.ChannelId, cancellationToken);
-
-        string fallbackTitle = await GetFallbackTitle(dbContext, channel, cancellationToken);
+        string fallbackTitle = await GetFallbackTitle(channel, cancellationToken);
 
         // 1. Carregar todos os playouts do canal com regras de calendário
-        List<Playout> channelPlayouts = await dbContext.Playouts
-            .AsNoTracking()
-            .Include(p => p.CalendarRules)
-            .Include(p => p.ProgramSchedule)
-            .Where(p => p.ChannelId == request.ChannelId)
-            .ToListAsync(cancellationToken);
+        List<Playout> channelPlayouts = await playoutRepository
+            .GetPlayoutsByChannelIdForTimeline(request.ChannelId, cancellationToken);
 
         if (channelPlayouts.Count == 0)
         {
@@ -78,35 +71,14 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
         var playoutIds = channelPlayouts.Select(p => p.Id).ToList();
 
         // 2. Carregar todos os itens dos playouts do canal que possam cobrir a janela
-        List<PlayoutItem> allItems = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Episode).EpisodeMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Episode).Season.Show.ShowMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Episode).Season.SeasonMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Movie).MovieMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as MusicVideo).Artist.ArtistMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as OtherVideo).OtherVideoMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Song).SongMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as Image).ImageMetadata)
-            .Include(i => i.MediaItem)
-                .ThenInclude(mi => (mi as RemoteStream).RemoteStreamMetadata)
-            .Where(i => playoutIds.Contains(i.PlayoutId))
-            .Where(i => i.Start < request.To.UtcDateTime && i.Finish > request.From.UtcDateTime)
-            .OrderBy(i => i.Start)
-            .ToListAsync(cancellationToken);
+        List<PlayoutItem> allItems = await playoutRepository.GetPlayoutItemsInWindow(
+            playoutIds,
+            request.From.UtcDateTime,
+            request.To.UtcDateTime,
+            cancellationToken);
 
         // 3. Obter títulos amigáveis de origem para cada playout
-        Dictionary<int, string> sourceTitles = await GetSourceTitles(dbContext, channelPlayouts, cancellationToken);
+        Dictionary<int, string> sourceTitles = await GetSourceTitles(channelPlayouts, cancellationToken);
 
         // 4. Determinar horizonte da programação já gerada para playouts ativos
         DateTimeOffset? scheduleGeneratedUntil = null;
@@ -117,9 +89,8 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
         if (activePlayouts.Count > 0)
         {
             var activePlayoutIds = activePlayouts.Select(p => p.Id).ToList();
-            DateTime? maxItemFinishUtc = await dbContext.PlayoutItems
-                .Where(i => activePlayoutIds.Contains(i.PlayoutId))
-                .MaxAsync(i => (DateTime?)i.Finish, cancellationToken);
+            DateTime? maxItemFinishUtc = await playoutRepository
+                .GetMaxPlayoutItemFinishUtc(activePlayoutIds, cancellationToken);
 
             if (maxItemFinishUtc.HasValue)
             {
@@ -237,8 +208,7 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
         return $"Playout {playout.Id}";
     }
 
-    private static async Task<Dictionary<int, string>> GetSourceTitles(
-        TvContext dbContext,
+    private async Task<Dictionary<int, string>> GetSourceTitles(
         List<Playout> playouts,
         CancellationToken cancellationToken)
     {
@@ -258,24 +228,15 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
                 switch (playout.SourceKind)
                 {
                     case ProgramScheduleSourceKind.Playlist:
-                        string playlistName = await dbContext.Playlists
-                            .Where(pl => pl.Id == sourceId)
-                            .Select(pl => pl.Name)
-                            .FirstOrDefaultAsync(cancellationToken);
+                        string playlistName = await channelRepository.GetPlaylistName(sourceId, cancellationToken);
                         title = playlistName ?? "Playlist";
                         break;
                     case ProgramScheduleSourceKind.Library:
-                        string libName = await dbContext.Libraries
-                            .Where(l => l.Id == sourceId)
-                            .Select(l => l.Name)
-                            .FirstOrDefaultAsync(cancellationToken);
+                        string libName = await channelRepository.GetLibraryName(sourceId, cancellationToken);
                         title = libName ?? "Biblioteca";
                         break;
                     case ProgramScheduleSourceKind.Collection:
-                        string colName = await dbContext.Collections
-                            .Where(c => c.Id == sourceId)
-                            .Select(c => c.Name)
-                            .FirstOrDefaultAsync(cancellationToken);
+                        string colName = await channelRepository.GetCollectionName(sourceId, cancellationToken);
                         title = colName ?? "Coleção";
                         break;
                     case ProgramScheduleSourceKind.MediaItem:
@@ -309,8 +270,7 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
             duration);
     }
 
-    private static async Task<string> GetFallbackTitle(
-        TvContext dbContext,
+    private async Task<string> GetFallbackTitle(
         Channel channel,
         CancellationToken cancellationToken)
     {
@@ -322,69 +282,25 @@ public class GetChannelTimelineHandler(IDbContextFactory<TvContext> dbContextFac
         switch (channel.FallbackSlate.Mode)
         {
             case FallbackSlateMode.SingleMedia when channel.FallbackSlate.MediaItemId.HasValue:
-                string mediaTitle = await GetMediaItemTitle(dbContext, channel.FallbackSlate.MediaItemId.Value, cancellationToken);
+                string mediaTitle = await channelRepository.GetMediaItemTitle(
+                    channel.FallbackSlate.MediaItemId.Value,
+                    cancellationToken);
                 return $"Fallback: {mediaTitle}";
 
             case FallbackSlateMode.Collection when channel.FallbackSlate.CollectionId.HasValue:
-                string colName = await dbContext.Collections
-                    .Where(c => c.Id == channel.FallbackSlate.CollectionId.Value)
-                    .Select(c => c.Name)
-                    .FirstOrDefaultAsync(cancellationToken);
+                string colName = await channelRepository.GetCollectionName(
+                    channel.FallbackSlate.CollectionId.Value,
+                    cancellationToken);
                 return $"Fallback: {colName ?? "Coleção"}";
 
             case FallbackSlateMode.Playlist when channel.FallbackSlate.PlaylistId.HasValue:
-                string plName = await dbContext.Playlists
-                    .Where(p => p.Id == channel.FallbackSlate.PlaylistId.Value)
-                    .Select(p => p.Name)
-                    .FirstOrDefaultAsync(cancellationToken);
+                string plName = await channelRepository.GetPlaylistName(
+                    channel.FallbackSlate.PlaylistId.Value,
+                    cancellationToken);
                 return $"Fallback: {plName ?? "Playlist"}";
 
             default:
                 return "Sem fallback: o canal mostrará a tela de erro";
         }
-    }
-
-    private static async Task<string> GetMediaItemTitle(
-        TvContext dbContext,
-        int mediaItemId,
-        CancellationToken cancellationToken)
-    {
-        string movieTitle = await dbContext.MovieMetadata
-            .Where(mm => mm.MovieId == mediaItemId)
-            .Select(mm => mm.Title)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(movieTitle))
-        {
-            return movieTitle;
-        }
-
-        string epTitle = await dbContext.EpisodeMetadata
-            .Where(em => em.EpisodeId == mediaItemId)
-            .Select(em => em.Title)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(epTitle))
-        {
-            return epTitle;
-        }
-
-        string songTitle = await dbContext.SongMetadata
-            .Where(sm => sm.SongId == mediaItemId)
-            .Select(sm => sm.Title)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(songTitle))
-        {
-            return songTitle;
-        }
-
-        string otherTitle = await dbContext.OtherVideoMetadata
-            .Where(ovm => ovm.OtherVideoId == mediaItemId)
-            .Select(ovm => ovm.Title)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!string.IsNullOrWhiteSpace(otherTitle))
-        {
-            return otherTitle;
-        }
-
-        return "Mídia";
     }
 }

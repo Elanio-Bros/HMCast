@@ -4,15 +4,14 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.FFmpeg;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Troubleshooting;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace ErsatzTV.Application.Streaming;
 
 public class GetMusicVideoCreditsByPlayoutItemIdHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IPlayoutRepository playoutRepository,
     IMusicVideoCreditsGenerator musicVideoCreditsGenerator,
     ITroubleshootingPlayoutItemStore troubleshootingPlayoutItemStore,
     IFileSystem fileSystem,
@@ -47,37 +46,8 @@ public class GetMusicVideoCreditsByPlayoutItemIdHandler(
             return None;
         }
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<PlayoutItem> maybePlayoutItem = await dbContext.PlayoutItems
-            .AsNoTracking()
-            .Include(pi => pi.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Subtitles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Artists)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Studios)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MusicVideoMetadata)
-            .ThenInclude(mvm => mvm.Directors)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.MediaFiles)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).MediaVersions)
-            .ThenInclude(mv => mv.Streams)
-            .Include(i => i.MediaItem)
-            .ThenInclude(mi => (mi as MusicVideo).Artist)
-            .ThenInclude(mv => mv.ArtistMetadata)
-            .Include(pi => pi.Playout)
-            .ThenInclude(p => p.Channel)
-            .ThenInclude(c => c.FFmpegProfile)
-            .ThenInclude(ff => ff.Resolution)
-            .SingleOrDefaultAsync(pi => pi.Id == request.PlayoutItemId, cancellationToken)
-            .Map(Optional);
+        Option<PlayoutItem> maybePlayoutItem = await playoutRepository
+            .GetPlayoutItemForMusicVideoCredits(request.PlayoutItemId, cancellationToken);
 
         foreach (PlayoutItem playoutItem in maybePlayoutItem)
         {

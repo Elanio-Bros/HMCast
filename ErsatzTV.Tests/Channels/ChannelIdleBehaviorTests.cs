@@ -7,6 +7,7 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Search;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using LanguageExt;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -77,7 +78,7 @@ public class ChannelIdleBehaviorTests
     [TestCase(ChannelIdleBehavior.PreCache)]
     public async Task CreateChannelHandler_ShouldPersist_IdleBehavior(ChannelIdleBehavior idleBehavior)
     {
-        var handler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var handler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         string channelNumber = $"10.{(int)idleBehavior}";
         CreateChannel request = BuildCreateChannelRequest(channelNumber, $"Test Channel {idleBehavior}", idleBehavior);
 
@@ -100,7 +101,7 @@ public class ChannelIdleBehaviorTests
     [Test]
     public async Task UpdateChannelHandler_ShouldPersist_IdleBehavior_Transitions()
     {
-        var createHandler = new CreateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var createHandler = new CreateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new FFmpegProfileRepository(_contextFactory), _searchTargets);
         CreateChannel createRequest = BuildCreateChannelRequest("100", "Initial Channel", ChannelIdleBehavior.StopOnDisconnect);
 
         Either<BaseError, CreateChannelResult> createResult = await createHandler.Handle(createRequest, CancellationToken.None);
@@ -110,7 +111,7 @@ public class ChannelIdleBehaviorTests
             success => channelId = success.ChannelId,
             error => Assert.Fail(error.Value));
 
-        var updateHandler = new UpdateChannelHandler(_channelWriter, _contextFactory, _searchTargets);
+        var updateHandler = new UpdateChannelHandler(_channelWriter, new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory), _searchTargets);
 
         // 1. Transition: StopOnDisconnect -> KeepRunning
         UpdateChannel updateRequest1 = BuildUpdateChannelRequest(channelId, "100", "Updated Channel", ChannelIdleBehavior.KeepRunning);

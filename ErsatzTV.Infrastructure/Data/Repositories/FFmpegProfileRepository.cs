@@ -50,6 +50,14 @@ public class FFmpegProfileRepository : IFFmpegProfileRepository
             .SelectOneAsync(p => p.Id, p => p.Id == id, cancellationToken);
     }
 
+    public async Task<bool> Exists(int id, CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.FFmpegProfiles
+            .AsNoTracking()
+            .AnyAsync(p => p.Id == id, cancellationToken);
+    }
+
     public async Task<bool> ExistsByName(string name, int? excludeId, CancellationToken cancellationToken)
     {
         await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);

@@ -1,14 +1,11 @@
-using System.Data.Common;
 using System.IO.Abstractions;
 using System.Net;
 using System.Xml;
-using Dapper;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Metadata;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Iptv;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.IO;
 using Scriban;
@@ -19,7 +16,7 @@ namespace ErsatzTV.Application.Channels;
 
 public class RefreshChannelListHandler : IRequestHandler<RefreshChannelList>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IChannelRepository _channelRepository;
     private readonly IFileSystem _fileSystem;
     private readonly ILocalFileSystem _localFileSystem;
     private readonly ILogger<RefreshChannelListHandler> _logger;
@@ -27,13 +24,13 @@ public class RefreshChannelListHandler : IRequestHandler<RefreshChannelList>
 
     public RefreshChannelListHandler(
         RecyclableMemoryStreamManager recyclableMemoryStreamManager,
-        IDbContextFactory<TvContext> dbContextFactory,
+        IChannelRepository channelRepository,
         IFileSystem fileSystem,
         ILocalFileSystem localFileSystem,
         ILogger<RefreshChannelListHandler> logger)
     {
         _recyclableMemoryStreamManager = recyclableMemoryStreamManager;
-        _dbContextFactory = dbContextFactory;
+        _channelRepository = channelRepository;
         _fileSystem = fileSystem;
         _localFileSystem = localFileSystem;
         _logger = logger;
@@ -42,8 +39,6 @@ public class RefreshChannelListHandler : IRequestHandler<RefreshChannelList>
     public async Task Handle(RefreshChannelList request, CancellationToken cancellationToken)
     {
         _localFileSystem.EnsureFolderExists(FileSystemLayout.ChannelGuideCacheFolder);
-
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         string templateFileName = Path.Combine(FileSystemLayout.ChannelGuideTemplatesFolder, "channel.sbntxt");
 
@@ -80,7 +75,7 @@ public class RefreshChannelListHandler : IRequestHandler<RefreshChannelList>
             ms,
             new XmlWriterSettings { Async = true, ConformanceLevel = ConformanceLevel.Fragment });
 
-        await foreach (ChannelResult channel in GetChannels(dbContext).WithCancellation(cancellationToken))
+        foreach (ChannelGuideListEntry channel in await _channelRepository.GetChannelGuideList(cancellationToken))
         {
             bool hasLogo = !string.IsNullOrWhiteSpace(channel.ArtworkPath);
             bool hasExternalLogo = hasLogo && Artwork.IsExternalUrl(channel.ArtworkPath);
@@ -117,35 +112,10 @@ public class RefreshChannelListHandler : IRequestHandler<RefreshChannelList>
         File.Move(tempFile, targetFile, true);
     }
 
-    private static async IAsyncEnumerable<ChannelResult> GetChannels(TvContext dbContext)
-    {
-        const string QUERY = @"select C.Number, C.Name, C.Categories, A.Path as ArtworkPath
-                               from Channel C
-                               left outer join Artwork A on C.Id = A.ChannelId and A.ArtworkKind = 2
-                               where (C.Id in (select ChannelId from Playout) or C.MirrorSourceChannelId in (select ChannelId from Playout)) and C.IsEnabled = 1 and C.ShowInEPG = 1
-                               order by CAST(C.Number as double)";
-        // TODO: this needs to be fixed for sqlite/mariadb
-
-        await using var reader = (DbDataReader)await dbContext.Connection.ExecuteReaderAsync(QUERY);
-        Func<DbDataReader, ChannelResult> rowParser = reader.GetRowParser<ChannelResult>();
-
-        while (await reader.ReadAsync())
-        {
-            yield return rowParser(reader);
-        }
-
-        while (await reader.NextResultAsync())
-        {
-        }
-    }
-
     private static List<string> GetCategories(string categories) =>
         (categories ?? string.Empty).Split(',')
         .Map(s => s.Trim())
         .Filter(s => !string.IsNullOrWhiteSpace(s))
         .Distinct()
         .ToList();
-
-    // ReSharper disable once ClassNeverInstantiated.Local
-    private sealed record ChannelResult(string Number, string Name, string Categories, string ArtworkPath);
 }

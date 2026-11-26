@@ -17,6 +17,7 @@ using ErsatzTV.Core.Scheduling;
 using ErsatzTV.Core.Streaming;
 using ErsatzTV.Infrastructure;
 using ErsatzTV.Infrastructure.Data;
+using ErsatzTV.Infrastructure.Data.Repositories;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -495,7 +496,7 @@ public class PlayoutDisableHandlerTests
             await db.SaveChangesAsync();
         }
 
-        var timelineHandler = new GetChannelTimelineHandler(_contextFactory);
+        var timelineHandler = new GetChannelTimelineHandler(new ChannelRepository(_contextFactory), new PlayoutRepository(_contextFactory));
         var disableHandler = new UpdatePlayoutEnabledStatusHandler(
             _contextFactory,
             _workerChannel.Writer,

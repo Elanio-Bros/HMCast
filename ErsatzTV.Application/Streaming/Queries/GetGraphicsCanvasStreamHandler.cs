@@ -5,18 +5,18 @@ using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Extensions;
 using ErsatzTV.Core.FFmpeg.Engine;
 using ErsatzTV.Core.Interfaces.FFmpeg;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Streaming;
 using ErsatzTV.Core.Interfaces.Troubleshooting;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ErsatzTV.Core.FFmpeg;
 
 namespace ErsatzTV.Application.Streaming;
 
 public class GetGraphicsCanvasStreamHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IConfigElementRepository configElementRepository,
+    IChannelRepository channelRepository,
+    IPlayoutRepository playoutRepository,
     IGraphicsEngineContextFactory graphicsEngineContextFactory,
     IGraphicsEngine graphicsEngine,
     IFFmpegSegmenterService ffmpegSegmenterService,
@@ -26,9 +26,7 @@ public class GetGraphicsCanvasStreamHandler(
 {
     public async Task<Option<Stream>> Handle(GetGraphicsCanvasStream request, CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        Option<string> maybeFFmpegPath = await dbContext.ConfigElements
+        Option<string> maybeFFmpegPath = await configElementRepository
             .GetValue<string>(ConfigElementKey.FFmpegPath, cancellationToken);
         if (maybeFFmpegPath.IsNone)
         {
@@ -38,7 +36,7 @@ public class GetGraphicsCanvasStreamHandler(
 
         Option<CanvasItem> maybeCanvasItem = request.ChannelNumber == FileSystemLayout.TranscodeTroubleshootingChannel
             ? troubleshootingPlayoutItemStore.Current().Map(t => new CanvasItem(t.Channel, t.PlayoutItem))
-            : await LoadCanvasItem(dbContext, request, cancellationToken);
+            : await LoadCanvasItem(request, cancellationToken);
 
         foreach ((Channel channel, PlayoutItem playoutItem) in maybeCanvasItem)
         {
@@ -140,18 +138,12 @@ public class GetGraphicsCanvasStreamHandler(
 
     private sealed record CanvasItem(Channel Channel, PlayoutItem PlayoutItem);
 
-    private static async Task<Option<CanvasItem>> LoadCanvasItem(
-        TvContext dbContext,
+    private async Task<Option<CanvasItem>> LoadCanvasItem(
         GetGraphicsCanvasStream request,
         CancellationToken cancellationToken)
     {
-        Option<Channel> maybeChannel = await dbContext.Channels
-            .AsNoTracking()
-            .Include(c => c.FFmpegProfile)
-            .ThenInclude(p => p.Resolution)
-            .Include(c => c.Artwork)
-            .Include(c => c.MirrorSourceChannel)
-            .SelectOneAsync(c => c.Number, c => c.Number == request.ChannelNumber, cancellationToken);
+        Option<Channel> maybeChannel = await channelRepository
+            .GetByNumberWithProfile(request.ChannelNumber, cancellationToken);
 
         foreach (Channel channel in maybeChannel)
         {
@@ -165,13 +157,8 @@ public class GetGraphicsCanvasStreamHandler(
                 playoutOffset = channel.PlayoutOffset ?? TimeSpan.Zero;
             }
 
-            Option<PlayoutItem> maybePlayoutItem = await dbContext.PlayoutItems
-                .AsNoTracking()
-                .Where(i => i.Id == request.PlayoutItemId && i.Playout.Channel.Number == sourceChannelNumber)
-                .IncludeForNextPlayout()
-                .AsSplitQuery()
-                .SingleOrDefaultAsync(cancellationToken)
-                .Map(Optional);
+            Option<PlayoutItem> maybePlayoutItem = await playoutRepository
+                .GetPlayoutItemForNextPlayout(request.PlayoutItemId, sourceChannelNumber, cancellationToken);
 
             foreach (PlayoutItem playoutItem in maybePlayoutItem)
             {

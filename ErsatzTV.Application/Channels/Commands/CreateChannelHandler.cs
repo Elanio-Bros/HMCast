@@ -3,17 +3,16 @@ using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
 namespace ErsatzTV.Application.Channels;
 
 public class CreateChannelHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IDbContextFactory<TvContext> dbContextFactory,
+    IChannelRepository channelRepository,
+    IFFmpegProfileRepository ffmpegProfileRepository,
     ISearchTargets searchTargets)
     : IRequestHandler<CreateChannel, Either<BaseError, CreateChannelResult>>
 {
@@ -21,24 +20,22 @@ public class CreateChannelHandler(
         CreateChannel request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Channel> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(c => PersistChannel(dbContext, c));
+        Validation<BaseError, Channel> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(c => PersistChannel(c, cancellationToken));
     }
 
-    private async Task<CreateChannelResult> PersistChannel(TvContext dbContext, Channel channel)
+    private async Task<CreateChannelResult> PersistChannel(Channel channel, CancellationToken cancellationToken)
     {
-        await dbContext.Channels.AddAsync(channel);
-        await dbContext.SaveChangesAsync();
+        int id = await channelRepository.Create(channel, cancellationToken);
         searchTargets.SearchTargetsChanged();
-        await workerChannel.WriteAsync(new RefreshChannelList());
-        return new CreateChannelResult(channel.Id);
+        await workerChannel.WriteAsync(new RefreshChannelList(), cancellationToken);
+        return new CreateChannelResult(id);
     }
 
-    private static async Task<Validation<BaseError, Channel>> Validate(TvContext dbContext, CreateChannel request, CancellationToken cancellationToken) =>
-        (ValidateName(request), await ValidateNumber(dbContext, request, cancellationToken),
-            await FFmpegProfileMustExist(dbContext, request, cancellationToken),
-            await MirrorSourceMustBeValid(dbContext, request, cancellationToken))
+    private async Task<Validation<BaseError, Channel>> Validate(CreateChannel request, CancellationToken cancellationToken) =>
+        (ValidateName(request), await ValidateNumber(request, cancellationToken),
+            await FFmpegProfileMustExist(request, cancellationToken),
+            await MirrorSourceMustBeValid(request, cancellationToken))
         .Apply((
             name,
             number,
@@ -122,39 +119,35 @@ public class CreateChannelHandler(
         createChannel.NotEmpty(c => c.Name)
             .Bind(_ => createChannel.NotLongerThan(50)(c => c.Name));
 
-    private static async Task<Validation<BaseError, string>> ValidateNumber(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, string>> ValidateNumber(
         CreateChannel createChannel,
         CancellationToken cancellationToken)
     {
-        Option<Channel> maybeExistingChannel = await dbContext.Channels
-            .SelectOneAsync(c => c.Number, c => c.Number == createChannel.Number, cancellationToken);
-        return maybeExistingChannel.Match<Validation<BaseError, string>>(
-            _ => BaseError.New("Channel number must be unique"),
-            () =>
-            {
-                if (Regex.IsMatch(createChannel.Number, Channel.NumberValidator))
-                {
-                    return createChannel.Number;
-                }
+        bool exists = await channelRepository.ExistsByNumber(createChannel.Number, cancellationToken);
+        if (exists)
+        {
+            return BaseError.New("Channel number must be unique");
+        }
 
-                return BaseError.New("Invalid channel number; two decimals are allowed for subchannels");
-            });
+        if (Regex.IsMatch(createChannel.Number, Channel.NumberValidator))
+        {
+            return createChannel.Number;
+        }
+
+        return BaseError.New("Invalid channel number; two decimals are allowed for subchannels");
     }
 
-    private static Task<Validation<BaseError, int>> FFmpegProfileMustExist(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, int>> FFmpegProfileMustExist(
         CreateChannel createChannel,
-        CancellationToken cancellationToken) =>
-        dbContext.FFmpegProfiles
-            .CountAsync(p => p.Id == createChannel.FFmpegProfileId, cancellationToken)
-            .Map(Optional)
-            .Filter(c => c > 0)
-            .MapT(_ => createChannel.FFmpegProfileId)
-            .Map(o => o.ToValidation<BaseError>($"FFmpegProfile {createChannel.FFmpegProfileId} does not exist."));
+        CancellationToken cancellationToken)
+    {
+        bool exists = await ffmpegProfileRepository.Exists(createChannel.FFmpegProfileId, cancellationToken);
+        return exists
+            ? createChannel.FFmpegProfileId
+            : BaseError.New($"FFmpegProfile {createChannel.FFmpegProfileId} does not exist.");
+    }
 
-    private static async Task<Validation<BaseError, Unit>> MirrorSourceMustBeValid(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Unit>> MirrorSourceMustBeValid(
         CreateChannel createChannel,
         CancellationToken cancellationToken)
     {
@@ -163,12 +156,9 @@ public class CreateChannelHandler(
             return Unit.Default;
         }
 
-        Option<Channel> maybeMirrorSource = await dbContext.Channels
-            .AsNoTracking()
-            .SelectOneAsync(
-                c => c.Id == createChannel.MirrorSourceChannelId,
-                c => c.Id == createChannel.MirrorSourceChannelId,
-                cancellationToken);
+        Option<Channel> maybeMirrorSource = createChannel.MirrorSourceChannelId.HasValue
+            ? await channelRepository.GetChannel(createChannel.MirrorSourceChannelId.Value)
+            : None;
 
         if (maybeMirrorSource.IsNone)
         {

@@ -5,10 +5,8 @@ using ErsatzTV.Application.Playouts;
 using ErsatzTV.Application.Subtitles;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
+using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Interfaces.Search;
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
 using static ErsatzTV.Application.Channels.Mapper;
 using Channel = ErsatzTV.Core.Domain.Channel;
 
@@ -16,7 +14,8 @@ namespace ErsatzTV.Application.Channels;
 
 public class UpdateChannelHandler(
     ChannelWriter<IBackgroundServiceRequest> workerChannel,
-    IDbContextFactory<TvContext> dbContextFactory,
+    IChannelRepository channelRepository,
+    IPlayoutRepository playoutRepository,
     ISearchTargets searchTargets)
     : IRequestHandler<UpdateChannel, Either<BaseError, ChannelViewModel>>
 {
@@ -24,13 +23,11 @@ public class UpdateChannelHandler(
         UpdateChannel request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        Validation<BaseError, Channel> validation = await Validate(dbContext, request, cancellationToken);
-        return await validation.Apply(c => ApplyUpdateRequest(dbContext, c, request, cancellationToken));
+        Validation<BaseError, Channel> validation = await Validate(request, cancellationToken);
+        return await validation.Apply(c => ApplyUpdateRequest(c, request, cancellationToken));
     }
 
     private async Task<ChannelViewModel> ApplyUpdateRequest(
-        TvContext dbContext,
         Channel c,
         UpdateChannel update,
         CancellationToken cancellationToken)
@@ -114,14 +111,9 @@ public class UpdateChannelHandler(
         }
         else
         {
-            await dbContext.Entry(c)
-                .Collection(channel => channel.Artwork)
-                .LoadAsync(cancellationToken);
-
             foreach (Artwork artwork in c.Artwork.Where(x => x.ArtworkKind is ArtworkKind.Logo).ToList())
             {
                 c.Artwork.Remove(artwork);
-                dbContext.Artwork.Remove(artwork);
             }
         }
 
@@ -144,14 +136,13 @@ public class UpdateChannelHandler(
         c.PlayoutOffset = update.PlayoutOffset;
         c.NextEngineTextSubtitleMode = update.NextEngineTextSubtitleMode;
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await channelRepository.Update(c, cancellationToken);
 
         searchTargets.SearchTargetsChanged();
 
         if (c.SubtitleMode != ChannelSubtitleMode.None)
         {
-            Option<Playout> maybePlayout = await dbContext.Playouts
-                .SelectOneAsync(p => p.ChannelId, p => p.ChannelId == c.Id, cancellationToken);
+            Option<Playout> maybePlayout = await playoutRepository.GetFirstByChannelId(c.Id, cancellationToken);
 
             foreach (Playout playout in maybePlayout)
             {
@@ -172,29 +163,22 @@ public class UpdateChannelHandler(
         return ProjectToViewModel(c, c.Playouts?.Count ?? 0);
     }
 
-    private static async Task<Validation<BaseError, Channel>> Validate(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Channel>> Validate(
         UpdateChannel request,
         CancellationToken cancellationToken) =>
-        (await ChannelMustExist(dbContext, request, cancellationToken),
+        (await ChannelMustExist(request, cancellationToken),
             ValidateName(request),
-            await ValidateNumber(dbContext, request, cancellationToken),
-            await MirrorSourceMustBeValid(dbContext, request, cancellationToken))
+            await ValidateNumber(request, cancellationToken),
+            await MirrorSourceMustBeValid(request, cancellationToken))
         .Apply((channelToUpdate, _, _, _) => channelToUpdate);
 
-    private static Task<Validation<BaseError, Channel>> ChannelMustExist(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Channel>> ChannelMustExist(
         UpdateChannel updateChannel,
         CancellationToken cancellationToken) =>
-        dbContext.Channels
-            .Include(c => c.Artwork)
-            .Include(c => c.FallbackSlate)
-            .Include(c => c.Playouts)
-            .SelectOneAsync(c => c.Id, c => c.Id == updateChannel.ChannelId, cancellationToken)
-            .Map(o => o.ToValidation<BaseError>("Channel does not exist."));
+        (await channelRepository.GetForUpdate(updateChannel.ChannelId, cancellationToken))
+        .ToValidation<BaseError>("Channel does not exist.");
 
-    private static async Task<Validation<BaseError, Unit>> MirrorSourceMustBeValid(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, Unit>> MirrorSourceMustBeValid(
         UpdateChannel request,
         CancellationToken cancellationToken)
     {
@@ -203,12 +187,9 @@ public class UpdateChannelHandler(
             return Unit.Default;
         }
 
-        Option<Channel> maybeMirrorSource = await dbContext.Channels
-            .AsNoTracking()
-            .SelectOneAsync(
-                c => c.Id == request.MirrorSourceChannelId,
-                c => c.Id == request.MirrorSourceChannelId,
-                cancellationToken);
+        Option<Channel> maybeMirrorSource = request.MirrorSourceChannelId.HasValue
+            ? await channelRepository.GetChannel(request.MirrorSourceChannelId.Value)
+            : None;
 
         if (maybeMirrorSource.IsNone)
         {
@@ -239,14 +220,13 @@ public class UpdateChannelHandler(
         updateChannel.NotEmpty(c => c.Name)
             .Bind(_ => updateChannel.NotLongerThan(50)(c => c.Name));
 
-    private static async Task<Validation<BaseError, string>> ValidateNumber(
-        TvContext dbContext,
+    private async Task<Validation<BaseError, string>> ValidateNumber(
         UpdateChannel updateChannel,
         CancellationToken cancellationToken)
     {
-        int matchId = await dbContext.Channels
-            .SelectOneAsync(c => c.Number, c => c.Number == updateChannel.Number, cancellationToken)
-            .Match(c => c.Id, () => updateChannel.ChannelId);
+        int matchId = await channelRepository
+            .GetIdByNumber(updateChannel.Number, cancellationToken)
+            .IfNoneAsync(updateChannel.ChannelId);
 
         if (matchId == updateChannel.ChannelId)
         {
