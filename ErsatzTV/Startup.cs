@@ -938,6 +938,8 @@ public class Startup
         services.AddScoped<IEmptyScheduleHealthCheck, EmptyScheduleHealthCheck>();
 
         services.AddScoped<IChannelRepository, ChannelRepository>();
+        services.AddScoped<IPlayoutRepository, PlayoutRepository>();
+        services.AddScoped<IResolutionRepository, ResolutionRepository>();
         services.AddScoped<IFFmpegProfileRepository, FFmpegProfileRepository>();
         services.AddScoped<IMediaSourceRepository, MediaSourceRepository>();
         services.AddScoped<IMediaItemRepository, MediaItemRepository>();

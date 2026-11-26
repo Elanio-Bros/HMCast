@@ -3,13 +3,11 @@ using ErsatzTV.Application.Channels;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Configuration;
 
 public class UpdateXmltvSettingsHandler(
-    IDbContextFactory<TvContext> dbContextFactory,
+    IChannelRepository channelRepository,
     IConfigElementRepository configElementRepository,
     ChannelWriter<IBackgroundServiceRequest> workerChannel)
     : IRequestHandler<UpdateXmltvSettings, Either<BaseError, Unit>>
@@ -38,9 +36,7 @@ public class UpdateXmltvSettingsHandler(
         await configElementRepository.Upsert(ConfigElementKey.XmltvDaysToBuild, xmltvSettings.DaysToBuild, cancellationToken);
         await configElementRepository.Upsert(ConfigElementKey.XmltvBlockBehavior, xmltvSettings.BlockBehavior, cancellationToken);
 
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        foreach (string channelNumber in await dbContext.Channels.Map(c => c.Number).ToListAsync(cancellationToken))
+        foreach (string channelNumber in await channelRepository.GetAllNumbers(cancellationToken))
         {
             await workerChannel.WriteAsync(new RefreshChannelData(channelNumber), cancellationToken);
         }

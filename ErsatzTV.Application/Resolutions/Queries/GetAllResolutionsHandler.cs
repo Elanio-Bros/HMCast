@@ -1,23 +1,14 @@
-﻿using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using ErsatzTV.Core.Interfaces.Repositories;
 using static ErsatzTV.Application.Resolutions.Mapper;
 
 namespace ErsatzTV.Application.Resolutions;
 
-public class GetAllResolutionsHandler : IRequestHandler<GetAllResolutions, List<ResolutionViewModel>>
+public class GetAllResolutionsHandler(IResolutionRepository resolutionRepository)
+    : IRequestHandler<GetAllResolutions, List<ResolutionViewModel>>
 {
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
-
-    public GetAllResolutionsHandler(IDbContextFactory<TvContext> dbContextFactory) =>
-        _dbContextFactory = dbContextFactory;
-
     public async Task<List<ResolutionViewModel>> Handle(
         GetAllResolutions request,
-        CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Resolutions
-            .ToListAsync(cancellationToken)
+        CancellationToken cancellationToken) =>
+        await resolutionRepository.GetAll(cancellationToken)
             .Map(list => list.OrderBy(r => r.Width).ThenBy(r => r.Height).Map(ProjectToViewModel).ToList());
-    }
 }

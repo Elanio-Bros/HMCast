@@ -36,6 +36,8 @@ public class SettingsTests
     private DbContextOptions<TvContext> _contextOptions;
     private TestDbContextFactory _contextFactory;
     private IConfigElementRepository _configElementRepository;
+    private IChannelRepository _channelRepository;
+    private IPlayoutRepository _playoutRepository;
     private System.Threading.Channels.Channel<IBackgroundServiceRequest> _channel;
 
     [SetUp]
@@ -58,6 +60,8 @@ public class SettingsTests
         await dbContext.Database.EnsureCreatedAsync();
 
         _configElementRepository = new ConfigElementRepository(_contextFactory);
+        _channelRepository = new ChannelRepository(_contextFactory);
+        _playoutRepository = new PlayoutRepository(_contextFactory);
         _channel = System.Threading.Channels.Channel.CreateUnbounded<IBackgroundServiceRequest>();
     }
 
@@ -155,7 +159,7 @@ public class SettingsTests
         XmltvSettingsViewModel initialSettings = await getHandler.Handle(new GetXmltvSettings(), CancellationToken.None);
         initialSettings.DaysToBuild.ShouldBe(2);
 
-        var updateHandler = new UpdateXmltvSettingsHandler(_contextFactory, _configElementRepository, _channel.Writer);
+        var updateHandler = new UpdateXmltvSettingsHandler(_channelRepository, _configElementRepository, _channel.Writer);
         var newSettings = new XmltvSettingsViewModel
         {
             DaysToBuild = 5,
@@ -175,7 +179,7 @@ public class SettingsTests
     public async Task Xmltv_UpdateInvalidDaysToBuild_ShouldFail()
     {
         // When XMLTV days to build exceeds Playout days to build (2), it should fail
-        var updateHandler = new UpdateXmltvSettingsHandler(_contextFactory, _configElementRepository, _channel.Writer);
+        var updateHandler = new UpdateXmltvSettingsHandler(_channelRepository, _configElementRepository, _channel.Writer);
         var invalidSettings = new XmltvSettingsViewModel { DaysToBuild = 10 };
         Either<BaseError, Unit> updateResult = await updateHandler.Handle(new UpdateXmltvSettings(invalidSettings), CancellationToken.None);
         updateResult.IsLeft.ShouldBeTrue();
@@ -188,7 +192,7 @@ public class SettingsTests
         PlayoutSettingsViewModel initialSettings = await getHandler.Handle(new GetPlayoutSettings(), CancellationToken.None);
         initialSettings.DaysToBuild.ShouldBe(2);
 
-        var updateHandler = new UpdatePlayoutSettingsHandler(_configElementRepository, _contextFactory, _channel.Writer);
+        var updateHandler = new UpdatePlayoutSettingsHandler(_configElementRepository, _playoutRepository, _channel.Writer);
         var newSettings = new PlayoutSettingsViewModel
         {
             DaysToBuild = 4,

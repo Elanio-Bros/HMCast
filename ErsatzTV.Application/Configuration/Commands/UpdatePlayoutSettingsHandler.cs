@@ -1,28 +1,25 @@
-﻿using System.Globalization;
-using System.Threading.Channels;
+﻿using System.Threading.Channels;
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Interfaces.Repositories;
 using ErsatzTV.Core.Scheduling;
-using ErsatzTV.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace ErsatzTV.Application.Configuration;
 
 public class UpdatePlayoutSettingsHandler : IRequestHandler<UpdatePlayoutSettings, Either<BaseError, Unit>>
 {
     private readonly IConfigElementRepository _configElementRepository;
-    private readonly IDbContextFactory<TvContext> _dbContextFactory;
+    private readonly IPlayoutRepository _playoutRepository;
     private readonly ChannelWriter<IBackgroundServiceRequest> _workerChannel;
 
     public UpdatePlayoutSettingsHandler(
         IConfigElementRepository configElementRepository,
-        IDbContextFactory<TvContext> dbContextFactory,
+        IPlayoutRepository playoutRepository,
         ChannelWriter<IBackgroundServiceRequest> workerChannel)
     {
         _configElementRepository = configElementRepository;
-        _dbContextFactory = dbContextFactory;
+        _playoutRepository = playoutRepository;
         _workerChannel = workerChannel;
     }
 
@@ -30,16 +27,13 @@ public class UpdatePlayoutSettingsHandler : IRequestHandler<UpdatePlayoutSetting
         UpdatePlayoutSettings request,
         CancellationToken cancellationToken)
     {
-        await using TvContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         Validation<BaseError, Unit> validation = await Validate(request);
         return await validation.Apply<Unit, Unit>(_ => ApplyUpdate(
-            dbContext,
             request.PlayoutSettings,
             cancellationToken));
     }
 
     private async Task<Unit> ApplyUpdate(
-        TvContext dbContext,
         PlayoutSettingsViewModel playoutSettings,
         CancellationToken cancellationToken)
     {
@@ -59,11 +53,7 @@ public class UpdatePlayoutSettingsHandler : IRequestHandler<UpdatePlayoutSetting
             cancellationToken);
 
         // continue all playouts to proper number of days
-        List<Playout> playouts = await dbContext.Playouts
-            .Include(p => p.Channel)
-            .ToListAsync(cancellationToken);
-        foreach (int playoutId in playouts.OrderBy(p => decimal.Parse(p.Channel.Number, CultureInfo.InvariantCulture))
-                     .Map(p => p.Id))
+        foreach (int playoutId in await _playoutRepository.GetAllPlayoutIdsOrderedByChannelNumber(cancellationToken))
         {
             await _workerChannel.WriteAsync(new BuildPlayout(playoutId, PlayoutBuildMode.Continue), cancellationToken);
         }

@@ -69,4 +69,13 @@ public class ChannelRepository(IDbContextFactory<TvContext> dbContextFactory) : 
             .ThenInclude(p => p.CalendarRules)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<List<string>> GetAllNumbers(CancellationToken cancellationToken)
+    {
+        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Channels
+            .AsNoTracking()
+            .Select(c => c.Number)
+            .ToListAsync(cancellationToken);
+    }
 }

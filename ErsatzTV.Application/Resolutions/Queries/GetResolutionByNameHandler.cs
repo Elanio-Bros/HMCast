@@ -1,18 +1,13 @@
-using ErsatzTV.Infrastructure.Data;
-using ErsatzTV.Infrastructure.Extensions;
-using Microsoft.EntityFrameworkCore;
+using ErsatzTV.Core.Interfaces.Repositories;
 
 namespace ErsatzTV.Application.Resolutions;
 
-public class GetResolutionByNameHandler(IDbContextFactory<TvContext> dbContextFactory)
+public class GetResolutionByNameHandler(IResolutionRepository resolutionRepository)
     : IRequestHandler<GetResolutionByName, Option<ResolutionViewModel>>
 {
-    public async Task<Option<ResolutionViewModel>> Handle(GetResolutionByName request, CancellationToken cancellationToken)
-    {
-        await using TvContext dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.Resolutions
-            .AsNoTracking()
-            .SelectOneAsync(r => r.Name, r => r.Name == request.Name, cancellationToken)
+    public async Task<Option<ResolutionViewModel>> Handle(
+        GetResolutionByName request,
+        CancellationToken cancellationToken) =>
+        await resolutionRepository.GetByName(request.Name, cancellationToken)
             .MapT(Mapper.ProjectToViewModel);
-    }
 }
