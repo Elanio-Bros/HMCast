@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using ErsatzTV.Core.Domain.Filler;
 using LanguageExt;
 
@@ -14,7 +15,7 @@ public record ChannelTimelineItemViewModel(
     string Duration,
     string CustomTitle,
     bool IsGap = false,
-    Option<FillerKind> FillerKind = default,
+    [property: JsonIgnore] Option<FillerKind> FillerKind = default,
     string SchedulingContext = "",
     bool IsScheduleNotGenerated = false,
     bool IsPeriodEnd = false)

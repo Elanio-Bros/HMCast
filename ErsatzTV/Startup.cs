@@ -128,6 +128,10 @@ public class Startup
 
     private IWebHostEnvironment CurrentEnvironment { get; }
 
+    private bool IsApiOnly =>
+        Configuration.GetValue<bool>("ApiOnly") ||
+        Configuration.GetValue<bool>("ETV_API_ONLY");
+
     [SuppressMessage("Performance", "CA1861:Avoid constant arrays as arguments")]
     public void ConfigureServices(IServiceCollection services)
     {
@@ -190,7 +194,11 @@ public class Startup
                 ApiKeyAuthenticationOptions.DefaultScheme,
                 _ => { });
 
-        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+        services.ConfigureHttpJsonOptions(o =>
+        {
+            o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            o.SerializerOptions.Converters.Add(new OptionJsonConverterFactory());
+        });
 
         OidcHelper.Init(Configuration);
         JwtHelper.Init(Configuration);
@@ -376,20 +384,23 @@ public class Startup
 
         services.AddMemoryCache();
 
-        services.AddRazorPages(options =>
+        if (!IsApiOnly)
         {
-            if (OidcHelper.IsEnabled)
+            services.AddRazorPages(options =>
             {
-                options.Conventions.AuthorizeFolder("/");
-            }
-        });
+                if (OidcHelper.IsEnabled)
+                {
+                    options.Conventions.AuthorizeFolder("/");
+                }
+            });
 
-        services.AddServerSideBlazor()
-            .AddHubOptions(hubOptions => hubOptions.MaximumReceiveMessageSize = 1024 * 1024);
+            services.AddServerSideBlazor()
+                .AddHubOptions(hubOptions => hubOptions.MaximumReceiveMessageSize = 1024 * 1024);
 
-        services.AddMudServices();
+            services.AddMudServices();
 
-        services.AddSortable();
+            services.AddSortable();
+        }
 
         var coreAssembly = Assembly.GetAssembly(typeof(LibraryScanProgress));
         if (coreAssembly != null)
@@ -756,47 +767,57 @@ public class Startup
 
         app.UseResponseCompression();
 
-        app.MapWhen(
-            ctx => !IsIptvPath(ctx.Request.Path) && !IsInternalPath(ctx.Request.Path) && !IsApiPath(ctx.Request.Path) &&
-                   !IsArtworkPath(ctx.Request.Path),
-            blazor =>
-            {
-                blazor.UseRouting();
-
-                if (OidcHelper.IsEnabled)
+        if (IsApiOnly || CurrentEnvironment.IsDevelopment())
+        {
+            app.MapWhen(
+                ctx => IsOpenApiPath(ctx.Request.Path),
+                openapi =>
                 {
-                    blazor.UseAuthentication();
-#pragma warning disable ASP0001
-                    blazor.UseAuthorization();
-#pragma warning restore ASP0001
-                }
+                    openapi.UseRouting();
+                    openapi.UseEndpoints(endpoints => endpoints.MapOpenApi());
+                });
+        }
 
-                blazor.UseEndpoints(endpoints =>
+        if (!IsApiOnly)
+        {
+            app.MapWhen(
+                ctx => !IsIptvPath(ctx.Request.Path) && !IsInternalPath(ctx.Request.Path) &&
+                       !IsApiPath(ctx.Request.Path) && !IsArtworkPath(ctx.Request.Path) &&
+                       !IsOpenApiPath(ctx.Request.Path),
+                blazor =>
                 {
-                    endpoints.MapControllers();
-                    endpoints.MapBlazorHub();
-                    endpoints.MapFallbackToPage("/_Host");
+                    blazor.UseRouting();
 
-                    if (CurrentEnvironment.IsDevelopment())
+                    if (OidcHelper.IsEnabled)
                     {
-                        endpoints.MapOpenApi();
+                        blazor.UseAuthentication();
+#pragma warning disable ASP0001
+                        blazor.UseAuthorization();
+#pragma warning restore ASP0001
                     }
 
-                    endpoints.MapScalarApiReference(
-                        "/docs",
-                        options =>
-                        {
-                            options.AddDocument(
-                                "scripted-schedule",
-                                "Scripted Schedule",
-                                "openapi/scripted-schedule-tagged.json");
-                            options.AddDocument("v1", "General", "openapi/v1.json");
-                            options.HideClientButton = true;
-                            options.DocumentDownloadType = DocumentDownloadType.None;
-                            options.Title = "ErsatzTV API Reference";
-                        });
+                    blazor.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapControllers();
+                        endpoints.MapBlazorHub();
+                        endpoints.MapFallbackToPage("/_Host");
+
+                        endpoints.MapScalarApiReference(
+                            "/docs",
+                            options =>
+                            {
+                                options.AddDocument(
+                                    "scripted-schedule",
+                                    "Scripted Schedule",
+                                    "openapi/scripted-schedule-tagged.json");
+                                options.AddDocument("v1", "General", "openapi/v1.json");
+                                options.HideClientButton = true;
+                                options.DocumentDownloadType = DocumentDownloadType.None;
+                                options.Title = "ErsatzTV API Reference";
+                            });
+                    });
                 });
-            });
+        }
 
         app.MapWhen(
             ctx => IsIptvPath(ctx.Request.Path) || IsInternalPath(ctx.Request.Path) || IsArtworkPath(ctx.Request.Path),
@@ -836,6 +857,8 @@ public class Startup
         bool IsInternalPath(PathString path) => path.StartsWithSegments("/internal");
 
         bool IsArtworkPath(PathString path) => path.StartsWithSegments("/artwork");
+
+        bool IsOpenApiPath(PathString path) => path.StartsWithSegments("/openapi");
 
         // troubleshooting endpoints are requested directly by the browser, so they stay on the blazor
         // branch and authorize with the ui cookie instead of the api key

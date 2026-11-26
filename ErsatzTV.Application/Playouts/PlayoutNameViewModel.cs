@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using ErsatzTV.Core.Domain;
 
 namespace ErsatzTV.Application.Playouts;
@@ -29,6 +30,7 @@ public record PlayoutNameViewModel(
     TimeSpan? DailyEndTime = null,
     int ChannelId = 0)
 {
+    [JsonIgnore]
     public Option<TimeSpan> DailyRebuildTime => Optional(DbDailyRebuildTime);
 
     public string ScheduleFile { get; set; } = ScheduleFile;

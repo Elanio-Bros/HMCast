@@ -163,13 +163,24 @@ public class Program
         }
     }
 
-    private static IHostBuilder CreateHostBuilder(string[] args)
+    internal static bool IsApiOnlyArgs(string[] args) =>
+        args is not null && args.Any(a => string.Equals(a, "--api-only", StringComparison.OrdinalIgnoreCase));
+
+    internal static IHostBuilder CreateHostBuilder(string[] args)
     {
         Settings.UiPort = SystemEnvironment.UiPort;
         Settings.StreamingPort = SystemEnvironment.StreamingPort;
 
-        return Host.CreateDefaultBuilder(args)
-            .ConfigureServices(services => services.AddSingleton(LoggingLevelSwitches))
+        IHostBuilder hostBuilder = Host.CreateDefaultBuilder(args)
+            .ConfigureServices(services => services.AddSingleton(LoggingLevelSwitches));
+
+        if (IsApiOnlyArgs(args))
+        {
+            hostBuilder.ConfigureAppConfiguration((_, config) =>
+                config.AddInMemoryCollection(new Dictionary<string, string> { ["ApiOnly"] = "true" }));
+        }
+
+        return hostBuilder
             .ConfigureWebHostDefaults(webBuilder => webBuilder.UseStartup<Startup>()
                 .UseConfiguration(Configuration)
                 .UseKestrel(options =>

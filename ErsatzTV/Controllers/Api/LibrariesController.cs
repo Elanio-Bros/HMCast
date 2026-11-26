@@ -9,6 +9,12 @@ namespace ErsatzTV.Controllers.Api;
 [EndpointGroupName("general")]
 public class LibrariesController(ITelevisionRepository televisionRepository, IMediator mediator)
 {
+    [HttpGet("/api/libraries", Name = "GetLibraries")]
+    [Tags("Libraries")]
+    [EndpointSummary("Get configured libraries")]
+    public async Task<ActionResult<List<LibraryViewModel>>> GetLibraries(CancellationToken cancellationToken) =>
+        new OkObjectResult(await mediator.Send(new GetConfiguredLibraries(), cancellationToken));
+
     [HttpGet("/api/libraries/{id:int}/folders")]
     [Tags("Libraries")]
     [EndpointSummary("Get relative folders containing media in library")]

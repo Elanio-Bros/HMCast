@@ -1,10 +1,12 @@
-﻿using System.Threading.Channels;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Threading.Channels;
 using ErsatzTV.Application;
 using ErsatzTV.Application.Channels;
 using ErsatzTV.Application.Playouts;
 using ErsatzTV.Core.Api.Channels;
 using ErsatzTV.Core.Domain;
 using ErsatzTV.Core.Scheduling;
+using ErsatzTV.Extensions;
 using ErsatzTV.Filters;
 using ErsatzTV.Infrastructure.Data;
 using MediatR;
@@ -20,8 +22,42 @@ public class ChannelController(
     IDbContextFactory<TvContext> dbContextFactory)
 {
     [HttpGet("/api/channels")]
+    [Tags("Channels")]
+    [EndpointSummary("Get all channels")]
     [EndpointGroupName("general")]
     public async Task<List<ChannelResponseModel>> GetAll() => await mediator.Send(new GetAllChannelsForApi());
+
+    [HttpGet("/api/channels/{id:int}", Name = "GetChannelById")]
+    [Tags("Channels")]
+    [EndpointSummary("Get channel by id")]
+    [EndpointGroupName("general")]
+    public Task<IActionResult> GetById(int id, CancellationToken cancellationToken) =>
+        mediator.Send(new GetChannelById(id), cancellationToken).ToActionResult();
+
+    [HttpPost("/api/channels", Name = "CreateChannel")]
+    [Tags("Channels")]
+    [EndpointSummary("Create channel")]
+    [EndpointGroupName("general")]
+    public Task<IActionResult> Create(
+        [Required] [FromBody] CreateChannel request,
+        CancellationToken cancellationToken) =>
+        mediator.Send(request, cancellationToken).ToActionResult();
+
+    [HttpPut("/api/channels", Name = "UpdateChannel")]
+    [Tags("Channels")]
+    [EndpointSummary("Update channel")]
+    [EndpointGroupName("general")]
+    public Task<IActionResult> Update(
+        [Required] [FromBody] UpdateChannel request,
+        CancellationToken cancellationToken) =>
+        mediator.Send(request, cancellationToken).ToActionResult();
+
+    [HttpDelete("/api/channels/{id:int}", Name = "DeleteChannel")]
+    [Tags("Channels")]
+    [EndpointSummary("Delete channel")]
+    [EndpointGroupName("general")]
+    public Task<IActionResult> Delete(int id, CancellationToken cancellationToken) =>
+        mediator.Send(new DeleteChannel(id), cancellationToken).ToActionResult();
 
     [HttpGet("/api/channels/{channelId:int}/timeline")]
     [Tags("Channels")]
