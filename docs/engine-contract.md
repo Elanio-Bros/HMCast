@@ -2,6 +2,8 @@
 
 O HMCast segue o modelo **BYOE (Bring Your Own Engine)**: ele define o contrato de comunicação (formatos JSON de configuração de canal e playout, além de convenções de CLI), permitindo que qualquer binário externo compatível (como o `ersatztv-channel` / ErsatzTV Next) seja utilizado como motor de transmissão.
 
+> **Papel na Arquitetura em 3 Camadas:** dentro da arquitetura do HMCast 3.0, o motor externo BYOE atua na **Camada 3B (Serviços / Motor Externo)**. Ele é isolado das camadas de Apresentação e Aplicação e consome exclusivamente os contratos de configuração e playout gerados a partir dos modelos de domínio. Veja a visão completa das camadas e regras de fronteira em [architecture.md](architecture.md).
+
 ---
 
 ## 1. Resolução do Binário do Motor
